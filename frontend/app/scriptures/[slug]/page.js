@@ -167,7 +167,7 @@ export default function ScriptureDetailPage({ params }) {
                     : 'bg-white dark:bg-[#1A1816] text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-800'
                 }`}
               >
-                All {sections[0].sectionType}s
+                All {topLabels.sectionPlural}
               </button>
             )}
             {sections.map((sec) => (

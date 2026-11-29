@@ -183,7 +183,7 @@ const listBatches = async (req, res) => {
     const aggregated = await IngestionBatch.aggregate([
       { $match: filter },
       { $sort: { createdAt: -1 } },
-      { $limit: 200 },
+      { $limit: 250 },
       {
         $addFields: {
           stagedPassageCount: { $size: { $ifNull: ['$stagedPassageIds', []] } },

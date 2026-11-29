@@ -569,6 +569,7 @@ function buildSpanSlices(passageDocs, units, { maxPerSpan = 8, separator = ' ' }
 }
 
 module.exports = {
+  romanToInt,
   HINDI_PARVA_CONFIGS,
   parseSanskritAdhyayaWikitext,
   parseKmgParvaSections,

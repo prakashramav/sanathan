@@ -1093,4 +1093,194 @@ describe('Phase 2 Bhagavad Gita Ingestion & Sanskrit Processing', () => {
     expect(passRes.body.data.passages).toHaveLength(1);
     expect(passRes.body.data.passages[0].commentaries).toHaveLength(1);
   }, 25000);
+
+  test('Rigveda approveBatch promotes full MandalaSuktaMantra DRAFT Edition over seeded 1-chapter starter cleanly', async () => {
+    await seedSourceRegistry();
+    const editorUser = await User.findOne({ email: 'editor@sanatana-dharma.org' });
+    const saSource = await SourceRegistry.findOne({ sourceKey: 'sanskrit-wikisource-vedas' });
+    const enSource = await SourceRegistry.findOne({ sourceKey: 'griffith-1889-1899-vedas-en' });
+    const hiSource = await SourceRegistry.findOne({ sourceKey: 'dayananda-1870-1883-vedabhashya-hi' });
+
+    const rvScripture = await Scripture.findOne({ slug: 'rigveda-samhita' });
+    expect(rvScripture).toBeTruthy();
+    expect(rvScripture.status).toBe('PUBLISHED');
+    expect(rvScripture.structuralType).toBe('MandalaSuktaMantra');
+
+    const starterEdition = await Edition.findOne({ scriptureId: rvScripture._id, isDefault: true });
+    expect(starterEdition).toBeTruthy();
+
+    const rvDraftEd = await Edition.create({
+      scriptureId: rvScripture._id,
+      name: 'Rigveda Samhita — Complete 10-Mandala Critical Edition',
+      editor: 'Sanskrit Wikisource / Griffith (1896) / Dayananda (1880)',
+      publisher: 'Sanatana Dharma Verified Canonical Edition',
+      license: 'CC BY-SA 4.0',
+      copyrightStatus: 'OPEN_LICENSE',
+      spdxLicenseId: 'CC-BY-SA-4.0',
+      numberingConvention: 'STANDARD',
+      verificationStatus: 'PENDING_REVIEW',
+      isDefault: false,
+      status: 'DRAFT',
+    });
+
+    const mandala1 = await Section.create({
+      editionId: rvDraftEd._id,
+      sectionType: 'Mandala',
+      sectionNumber: 1,
+      title: 'Mandala 1',
+      sanskritTitle: 'मण्डलम् १',
+      order: 1,
+    });
+
+    const sukta1 = await Chapter.create({
+      scriptureId: rvScripture._id,
+      editionId: rvDraftEd._id,
+      sectionId: mandala1._id,
+      sectionNumber: 1,
+      localChapterNumber: 1,
+      chapterNumber: 1,
+      title: 'Mandala 1 — Sukta 1',
+      sanskritTitle: 'मण्डलम् १ — सूक्तम् १',
+      passageCount: 1,
+      order: 1,
+      canonicalChapterCode: 'RV.01.001',
+    });
+
+    const sukta2 = await Chapter.create({
+      scriptureId: rvScripture._id,
+      editionId: rvDraftEd._id,
+      sectionId: mandala1._id,
+      sectionNumber: 1,
+      localChapterNumber: 2,
+      chapterNumber: 2,
+      title: 'Mandala 1 — Sukta 2',
+      sanskritTitle: 'मण्डलम् १ — सूक्तम् २',
+      passageCount: 1,
+      order: 2,
+      canonicalChapterCode: 'RV.01.002',
+    });
+
+    const p1 = await Passage.create({
+      scriptureId: rvScripture._id,
+      editionId: rvDraftEd._id,
+      chapterId: sukta1._id,
+      sectionNumber: 1,
+      localChapterNumber: 1,
+      passageNumber: 1,
+      displayReference: 'RV 1.1.1',
+      passageType: 'Mantra',
+      sanskritText: 'अग्निमीळे पुरोहितं यज्ञस्य देवमृत्विजम् । होतारं रत्नधातमम् ॥',
+      transliteration: 'agnimīḻe purohitaṃ yajñasya devamṛtvijam | hotāraṃ ratnadhātamam ||',
+      teluguScript: 'అగ్నిమీళే పురోహితం యజ్ఞస్య దేవమృత్విజమ్ | హోతారం రత్నధాతమమ్ ||',
+      status: 'IN_REVIEW',
+      verificationStatus: 'PENDING_REVIEW',
+      canonicalVerseId: 'RV.01.001.001',
+      rawSourceText: 'अग्निमीळे पुरोहितं यज्ञस्य देवमृत्विजम् । होतारं रत्नधातमम् ॥',
+      sourceId: saSource._id,
+    });
+
+    const p2 = await Passage.create({
+      scriptureId: rvScripture._id,
+      editionId: rvDraftEd._id,
+      chapterId: sukta2._id,
+      sectionNumber: 1,
+      localChapterNumber: 2,
+      passageNumber: 1,
+      displayReference: 'RV 1.2.1',
+      passageType: 'Mantra',
+      sanskritText: 'वायवा याहि दर्शतेमे सोमा अरङ्कृताः । तेषां पाहि श्रुधी हवम् ॥',
+      transliteration: 'vāyavā yāhi darśateme somā araṅkṛtāḥ | teṣāṃ pāhi śrudhī havam ||',
+      teluguScript: 'వాయవా యాహి దర్శతేమే సోమా అరఙ్కృతాః | తేషాం పాహి శ్రుధీ హవమ్ ||',
+      status: 'IN_REVIEW',
+      verificationStatus: 'PENDING_REVIEW',
+      canonicalVerseId: 'RV.01.002.001',
+      rawSourceText: 'वायवा याहि दर्शतेमे सोमा अरङ्कृताः । तेषां पाहि श्रुधी हवम् ॥',
+      sourceId: saSource._id,
+    });
+
+    const tEn = await Translation.create({
+      passageId: p1._id,
+      language: 'en',
+      translatedText: 'I laud Agni, the chosen Priest, God, minister of sacrifice, the hotar, lavishest of wealth.',
+      translationType: 'Literal',
+      translator: 'Ralph T. H. Griffith (1896)',
+      attributionSource: 'griffith-1889-1899-vedas-en',
+      status: 'IN_REVIEW',
+      verificationStatus: 'PENDING_REVIEW',
+      canonicalVerseId: 'RV.01.001.001',
+      canonicalSpanIds: ['RV.01.001.001'],
+      editionId: rvDraftEd._id,
+      sourceId: enSource._id,
+      isMachineGenerated: false,
+    });
+
+    const tHi = await Translation.create({
+      passageId: p1._id,
+      language: 'hi',
+      translatedText: 'मैं सब विद्याओं के प्रकाशक, यज्ञ के देव और रत्नों को धारण करने वाले अग्नि की स्तुति करता हूँ।',
+      translationType: 'Interpretive',
+      translator: 'Maharshi Dayananda Saraswati (1880)',
+      attributionSource: 'dayananda-1870-1883-vedabhashya-hi',
+      status: 'IN_REVIEW',
+      verificationStatus: 'PENDING_REVIEW',
+      canonicalVerseId: 'RV.01.001.001',
+      canonicalSpanIds: ['RV.01.001.001'],
+      editionId: rvDraftEd._id,
+      sourceId: hiSource._id,
+      isMachineGenerated: false,
+    });
+
+    const rvBatch = await IngestionBatch.create({
+      batchCode: 'RV-M01-TEST',
+      sourceId: saSource._id,
+      scriptureId: rvScripture._id,
+      editionId: rvDraftEd._id,
+      batchLabel: 'Rigveda Mandala 1 Promotion Test',
+      scriptureSlug: 'rigveda-samhita',
+      targetSections: [1],
+      targetChapters: [1, 2],
+      numberingConvention: 'STANDARD',
+      fileFormat: 'JSON',
+      status: 'REVIEW_SUBMITTED',
+      stagedSectionIds: [mandala1._id],
+      stagedChapterIds: [sukta1._id, sukta2._id],
+      stagedPassageIds: [p1._id, p2._id],
+      stagedTranslationIds: [tEn._id, tHi._id],
+      stagedCommentaryIds: [],
+      createdBy: editorUser._id,
+    });
+
+    await ContentReview.create({
+      entityType: 'IngestionBatch',
+      entityId: rvBatch._id,
+      ingestionBatchId: rvBatch._id,
+      submittedBy: editorUser._id,
+      status: 'PENDING',
+      comments: 'Approve Rigveda promotion test batch',
+    });
+
+    const approveRes = await request(app)
+      .post(`/api/v1/admin/ingestion/${rvBatch._id}/approve-batch`)
+      .set('Authorization', `Bearer ${reviewerToken}`)
+      .send({ confirmApprove: true, reviewComments: 'Verified Rigveda M1 mantras & Griffith/Dayananda translations.' });
+    expect(approveRes.status).toBe(200);
+
+    const updatedScripture = await Scripture.findById(rvScripture._id).lean();
+    expect(updatedScripture.status).toBe('PUBLISHED');
+    expect(updatedScripture.totalChapters).toBe(10);
+    expect(updatedScripture.totalPassages).toBe(2);
+
+    const promotedEd = await Edition.findById(rvDraftEd._id).lean();
+    expect(promotedEd.status).toBe('PUBLISHED');
+    expect(promotedEd.isDefault).toBe(true);
+
+    const demotedStarter = await Edition.findById(starterEdition._id).lean();
+    expect(demotedStarter.isDefault).toBe(false);
+
+    const passRes = await request(app).get(`/api/v1/passages/chapter/${sukta1._id}`);
+    expect(passRes.status).toBe(200);
+    expect(passRes.body.data.passages).toHaveLength(1);
+    expect(passRes.body.data.passages[0].displayReference).toBe('RV 1.1.1');
+    expect(passRes.body.data.passages[0].translations).toHaveLength(2);
+  }, 25000);
 });

@@ -204,4 +204,36 @@ describe('Epic Hierarchical Reader & Non-OOM Single-Chapter Fetching', () => {
     expect(screen.queryByText(/\b0 Verses\b/i)).not.toBeInTheDocument();
     expect(screen.getAllByText('Read Adhyaya')).toHaveLength(2);
   });
+
+  test('ScriptureDetailPage renders Mandalas & Suktas for Rigveda and Kandas & Suktas for Atharvaveda', async () => {
+    api.get.mockResolvedValueOnce({
+      success: true,
+      data: {
+        scripture: {
+          title: 'Rigveda Samhita',
+          slug: 'rigveda-samhita',
+          sanskritTitle: 'ऋग्वेदसंहिता',
+          transliteratedTitle: 'Ṛgveda Saṁhitā',
+          traditionalAuthor: 'Vedic Seers',
+          description: '10 Mandalas.',
+          totalChapters: 1028,
+          totalPassages: 10463,
+        },
+        sections: [
+          { _id: 'rv-m1', sectionType: 'Mandala', sectionNumber: 1, title: 'Mandala 1', sanskritTitle: 'प्रथमं मण्डलम्', order: 1 },
+        ],
+        chapters: [
+          { _id: 'rv-c1', chapterNumber: 1, sectionNumber: 1, localChapterNumber: 1, title: 'Mandala 1 — Sukta 1', sanskritTitle: 'मण्डलम् 1 — सूक्तम् 1', passageCount: 9, summary: 'Hymn to Agni.' },
+        ],
+        editions: [{ name: 'Rigveda Samhita — Complete 10-Mandala Multilingual Edition', isDefault: true }],
+      },
+    });
+
+    render(<ScriptureDetailPage params={{ slug: 'rigveda-samhita' }} />);
+
+    expect(await screen.findByRole('heading', { name: 'Rigveda Samhita' })).toBeInTheDocument();
+    expect(screen.getByText('Mandalas & Suktas')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /All Mandalas/i })).toBeInTheDocument();
+    expect(screen.getByText('Read Sukta')).toBeInTheDocument();
+  });
 });

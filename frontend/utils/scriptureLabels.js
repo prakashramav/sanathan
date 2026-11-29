@@ -26,6 +26,39 @@ export function getEpicUnitLabels(sectionType) {
     };
   }
 
+  if (sectionType === 'Mandala') {
+    return {
+      sectionType: 'Mandala',
+      sectionPlural: 'Mandalas',
+      unitSingular: 'Sukta',
+      unitPlural: 'Suktas',
+      unitShort: 'Sukta',
+      readAction: 'Read Sukta',
+    };
+  }
+
+  if (sectionType === 'Book') {
+    return {
+      sectionType: 'Kanda',
+      sectionPlural: 'Kandas',
+      unitSingular: 'Sukta',
+      unitPlural: 'Suktas',
+      unitShort: 'Sukta',
+      readAction: 'Read Sukta',
+    };
+  }
+
+  if (sectionType === 'Ashtaka') {
+    return {
+      sectionType: 'Part',
+      sectionPlural: 'Parts',
+      unitSingular: 'Section',
+      unitPlural: 'Sections',
+      unitShort: 'Sec.',
+      readAction: 'Read Section',
+    };
+  }
+
   return {
     sectionType: sectionType || 'Chapter',
     sectionPlural: sectionType ? `${sectionType}s` : 'Chapters',
