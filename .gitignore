@@ -1,0 +1,30 @@
+node_modules/
+.next/
+dist/
+build/
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+Thumbs.db
+coverage/
+.turbo/
+
+# Python / AI virtual environments & caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Generated scripture download caches, quarantined uploads & local logs
+backend/storage/pilots/
+backend/storage/quarantine/
+backend/uploads/
+*.log
+*.pem
+*.key

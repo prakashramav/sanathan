@@ -1,0 +1,195 @@
+# CONTENT VERIFICATION REPORT: SANATANA DHARMA SCRIPTURES
+
+**Verification Date**: November 27, 2026  
+**Audit Tooling**: `backend/src/services/scriptureAuditService.js` & `backend/scripts/verifyScriptureData.js`  
+**Verified Sources Inspected**:
+- Live MongoDB database (`localhost:27017/sanatana_dharma`)
+- Canonical seed initializer (`backend/scripts/seedDataFunc.js`)
+- Seed JSON corpora (`data/scriptures/bhagavad-gita-core.json`, `data/scriptures/isha-upanishad.json`, `data/scriptures/rigveda-samhita.json`)
+
+> **Zero-Fabrication Notice**: No missing verses, translations, or commentaries were generated during this audit. All counts below reflect exact queries against the existing database and seed files.
+
+---
+
+## 1. Executive Summary & Live vs. Seed Inventory
+
+### 1.1 Scripture Completeness Matrix
+
+| Scripture | Category | Canonical Chapters | Canonical Verses | Live DB Chapters | Seed (`seedDataFunc`) Chapters | Seeded Passages | Missing Passages | Verification Summary |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **Bhagavad Gita** (`bhagavad-gita`) | Itihasas | 18 | 700 | 3 (Ch. 1, 2, 4) | 18 (headers) | **10** (1.43%) | **690** | Partial seed; Chapters 3 & 5–18 have 0 verses |
+| **Isha Upanishad** (`isha-upanishad`) | Upanishads | 1 | 18 | 1 (Ch. 1) | 1 (Ch. 1) | **18** (100%) | **0** | All 18 mantras complete (`Isha Up. 1–18`) |
+| **Rigveda Samhita** (`rigveda-samhita`) | Vedic Literature | 10 Mandalas | 10,552 | 1 (Mandala 3) | 1 (Mandala 3) | **1** (0.01%) | **10,551** | Representative Gayatri Mantra (`RV 3.62.10`) only |
+
+### 1.2 Global Totals Observed
+
+| Collection | Live MongoDB (`localhost/sanatana_dharma`) | Fresh `runSeed()` (`seedDataFunc.js`) |
+| :--- | :---: | :---: |
+| Categories | 3 | 5 |
+| Scriptures | 3 | 3 |
+| Editions | 3 | 3 |
+| Chapters | 5 | 20 |
+| Passages | 29 | 29 |
+| Translations (`en`, `te`, `hi`) | 87 (29 per language; `sa`: 0) | 87 (29 per language; `sa`: 0) |
+| Commentaries | 5 | 5 |
+| Audio Recordings | 0 | 2 |
+| Reading Plans | 0 | 1 |
+
+---
+
+## 2. Verse-by-Verse Completeness & Script Verification
+
+### 2.1 Bhagavad Gita (`bhagavad-gita`)
+- **Chapters & Verses Present (10 / 700)**:
+  - **Chapter 1** (*Arjuna Vishada Yoga*): **3 / 47** verses (`BG 1.1`, `BG 1.2`, `BG 1.47`) — **44 missing** (`1.3–1.46`).
+  - **Chapter 2** (*Sankhya Yoga*): **5 / 72** verses (`BG 2.11`, `BG 2.20`, `BG 2.47`, `BG 2.48`, `BG 2.71`) — **67 missing** (`2.1–2.10`, `2.12–2.19`, `2.21–2.46`, `2.49–2.70`, `2.72`).
+  - **Chapter 4** (*Jnana Karma Sannyasa Yoga*): **2 / 42** verses (`BG 4.7`, `BG 4.8`) — **40 missing** (`4.1–4.6`, `4.9–4.42`).
+  - **Chapters 3 & 5–18**: **0 / 539** verses across 15 chapters (note: live MongoDB also lacks `Chapter` metadata records for Chapters `3` and `5–18`, whereas `seedDataFunc.js` seeds all 18 chapter headers).
+- **Sanskrit, IAST, & Telugu Script**: **10 / 10** seeded passages contain non-empty Devanagari (`sanskritText`), IAST (`transliteration`), and Telugu script (`teluguScript`).
+- **Translations (`en`, `te`, `hi`)**: **10 / 10** seeded passages contain all three translation languages (`0` missing translations). No Sanskrit (`sa`) `Translation` records exist.
+- **Word-by-Word (`wordByWordMeaning`)**: Present on 4 verses (`BG 1.1`, `BG 2.20`, `BG 2.47`, `BG 4.7`); **missing on 6 / 10** seeded verses (`BG 1.2`, `BG 1.47`, `BG 2.11`, `BG 2.48`, `BG 2.71`, `BG 4.8`).
+- **Commentaries**: Present on 2 verses (`BG 2.20`, `BG 2.47`, totaling 3 commentary records); **missing on 8 / 10** seeded verses.
+
+### 2.2 Isha Upanishad (`isha-upanishad`)
+- **Mantras Present**: **18 / 18** (`Isha Up. 1` through `Isha Up. 18` — **complete**).
+- **Sanskrit, IAST, & Telugu Script**: **18 / 18** passages contain Devanagari (`sanskritText`), IAST (`transliteration`), and Telugu script (`teluguScript`).
+- **Translations (`en`, `te`, `hi`)**: **18 / 18** mantras contain English, Telugu, and Hindi translations (`54` records; `0` missing translations).
+- **Word-by-Word (`wordByWordMeaning`)**: Present on `Isha Up. 1` only; **missing on 17 / 18** mantras (`Isha Up. 2–18`).
+- **Commentaries**: Present on `Isha Up. 1` (`Adi Shankaracharya`, translated by Swami Gambhirananda); **missing on 17 / 18** mantras (`Isha Up. 2–18`).
+- **Seed Orthography Defect**: In `backend/scripts/seedDataFunc.js` (line 266), `Chapter.sanskritTitle` for Isha Upanishad reads `'ईशावास्योपनिषత్ सम्पूर्णम्'`, mixing Telugu Unicode characters (`షత్`) inside Devanagari text (the JSON source `data/scriptures/isha-upanishad.json` contains clean Devanagari `'ईशावास्योपनिषद् सम्पूर्णम्'`).
+
+### 2.3 Rigveda Samhita (`rigveda-samhita`)
+- **Mandalas & Mantras Present**: **1 / 10 Mandalas** (`Mandala 3` header only; Mandalas `1–2` and `4–10` absent) and **1 / 10,552 mantras** (`RV 3.62.10` — Gayatri Mantra; **10,551 mantras missing**).
+- **Content Quality on `RV 3.62.10`**: Complete Devanagari, IAST, Telugu script, word-by-word padavibhaga, Sāyaṇa Bhāṣya commentary (`1`), and `en`/`te`/`hi` translations.
+
+---
+
+## 3. Edition Attribution & Translation Licensing Findings
+
+### 3.1 Edition Records Verified
+All three scriptures have linked `Edition` records with `name`, `editor`, `publisher`, `publicationYear`, `copyrightStatus: PUBLIC_DOMAIN`, `spdxLicenseId: CC-PD-Mark`, and `verificationStatus: VERIFIED`:
+1. **Bhagavad Gita**: *Bhandarkar Oriental Research Institute (BORI) Critical Edition Standard Text* (Pandit S. D. Satavalekar & BORI Editorial Board, 1945).
+2. **Isha Upanishad**: *Shukla Yajurveda Kanva Recension Standard Edition* — Live DB lists editor `"Traditional Vedic Scholars Council"` / `"Public Domain Vedic Scripture Archives"` (`1879`); `isha-upanishad.json` lists `"Traditional Vedic Scholars Council / F. Max Müller"` / `"Oxford University Press / Anandashrama Sanskrit Series"` (`1879`).
+3. **Rigveda Samhita**: Live DB lists `"Shakalya Shakha Standard Vedic Recension"` / `"Vedic Research Council"` / `"Vedic Heritage Foundation"` (`1890`); `rigveda-samhita.json` lists `"Shakala Shakha Standard Samhita Text"` / `"F. Max Müller & Theodor Aufrecht"` / `"Vedic Heritage Foundation / Chowkhamba Sanskrit Series"` (`1890`).
+
+### 3.2 Attribution & Licensing Gaps Discovered
+
+1. **Stale Pre-Refactor Metadata in Live MongoDB (`localhost/sanatana_dharma`)**:
+   - **27 / 29 Passages** in live MongoDB (`BG 1.1`, `1.2`, `1.47`, `2.11`, `2.20`, `2.47`, `2.48`, `2.71`, all `Isha Up. 1–18`, and `RV 3.62.10`) have an empty `sourceCitation` field.
+   - Pre-refactor `Translation` documents in live MongoDB have `copyrightStatus` and `spdxLicenseId` unset (`UNSET (NO-SPDX)`), whereas `backend/scripts/seedDataFunc.js` sets these fields on fresh seeds. Because `scripts/ingest-book.js` skips updating pre-existing `Passage` and `Translation` documents (`if (!passage)` / `if (!existsT)`), running incremental ingestion did not backfill missing `sourceCitation` or licensing fields.
+2. **Edition-Level Copyright Inheritance onto Modern Translations & Commentaries**:
+   - None of the seed JSON files (`bhagavad-gita-core.json`, `isha-upanishad.json`, `rigveda-samhita.json`) specify per-translation `publicationYear`, `copyrightStatus`, or `spdxLicenseId`.
+   - `seedDataFunc.js` and `scripts/ingest-book.js` default every `Translation` to `copyrightStatus: "PUBLIC_DOMAIN"`, `spdxLicenseId: "CC-PD-Mark"`, and the parent `Edition`'s `publicationYear` (`1879`, `1890`, or `1945`).
+   - Attributed works include 20th-century publications and institutional editions whose public-domain status varies by jurisdiction and author term rather than matching the 19th-century Sanskrit text edition, including:
+     - Dr. S. Radhakrishnan (*The Bhagavadgita*, 1948; *The Principal Upanisads*)
+     - Swami Nikhilananda (*The Upanishads*, Harper & Brothers, 1949)
+     - Swami Gambhirananda (*Bhagavad Gita with Sankara Bhashya*; *Eight Upanishads*, Advaita Ashrama)
+     - Sri Aurobindo (*Isha Upanishad*, Sri Aurobindo Ashram)
+     - Gita Press Gorakhpur & Sri Ramakrishna Math Telugu/Hindi translations
+     - Swami Ramsukhdas (*Sādhaka Sañjīvanī Commentary*, tagged `publicationYear: 1985` with `copyrightStatus: PUBLIC_DOMAIN` / `CC-PD-Mark` in `bhagavad-gita-core.json`)
+   - **Action Required**: Do not assume blanket `CC-PD-Mark` public-domain clearance for post-1920s translations and commentaries; obtain explicit copyright verification or publisher permissions (`PERMISSION_GRANTED` / open-license replacement such as Swami Swarupananda 1909, F. Max Müller 1879, Ralph T.H. Griffith 1896) prior to public production launch.
+
+---
+
+## 4. Recommended Next Data Actions (Non-Fabricated)
+
+1. Run `backend/scripts/seedDataFunc.js` (or update `scripts/ingest-book.js` to backfill `sourceCitation`, `copyrightStatus`, `spdxLicenseId`, and `Chapter` summaries idempotently) after backing up any live user records in `localhost/sanatana_dharma`.
+2. Fix the mixed Devanagari/Telugu typo in `backend/scripts/seedDataFunc.js` line 266 (`ईशावास्योपनिषత్` -> `ईशावास्योपनिषद्`).
+3. Ingest complete verified texts for Bhagavad Gita Chapters 1–18 (remaining 690 verses) and additional Upanishads / Rigveda Suktas via verified open-license datasets and peer review.
+4. Expand `wordByWordMeaning` (missing on 23/29 seeded passages) and separate `Commentary` records (missing on 25/29 seeded passages), and audit every translation's `copyrightStatus` and `spdxLicenseId` individually.
+
+---
+
+## 5. Phase 2 Pilot Execution Status (November 27, 2026)
+
+- **Schema & Canonical Backfill**: All 10 pre-existing Bhagavad Gita verses in live `localhost/sanatana_dharma` now carry `BG.CC.VVV` canonical IDs, immutable `rawSourceText`, and SHA-256 `sourceChecksum`; `seedDataFunc.js` & `scriptureAuditService.js` Chapter 13 canonical count (`34`) and Isha Upanishad mixed-script Devanagari typo (`ईशावास्योपनिषद्`) are fixed cleanly without reseeding production.
+- **Source Registry (`10` records seeded)**: Explicitly blocks GRETIL (`REJECTED`), Sanskrit Documents (`REJECTED`), IIT Kanpur (`CONDITIONAL`), Radhakrishnan 1948 (`REJECTED`), and Gita Press (`REJECTED`).
+- **Chapter 1 Controlled Pilot (`backend/scripts/pilotChapter1.js`)**:
+  - Staged **47 / 47** verses (`BG.01.001–BG.01.047`) on an isolated Pilot `Edition` (`status: 'DRAFT'`) with verses & translations placed strictly in **`IN_REVIEW`** inside `ContentReview`.
+  - Sanskrit Devanagari sourced from Sanskrit Wikisource (`sa.wikisource.org/wiki/भगवद्गीता/अर्जुनविषादयोगः`, pinned `revid=343151`, `CC-BY-SA-4.0`); deterministic draft IAST & Telugu-script Sanskrit staged for human orthography review.
+  - English translations (`47 / 47`) aligned from Swami Swarupananda's 1909 Advaita Ashrama Public Domain edition (`archive.org/details/in.ernet.dli.2015.237563`), preserving grouped verse spans (`1.4–6`, `1.21–22`, `1.24–25`, `1.28–29`, `1.32–34`, `1.38–39`).
+  - Live public catalog remains unchanged (`10` published Gita passages) pending human editorial approval and user sign-off on Chapters 2–18 bulk source licensing (`CC BY-SA 4.0` vs print scan) & Telugu/Hindi translation sourcing.
+
+---
+
+## 6. Phase 2 Chapters 2–18 Rollout Verification Status (November 27, 2026)
+
+- **Owner Approvals Applied (`2026-11-27`)**:
+  - **A1 (Chapter 1 Pilot)**: Preserved untouched (`47/47` verses in `IN_REVIEW`, Batch `BG-1795794186722-9O8Y`) for human review before publishing.
+  - **A2 (Sanskrit Base Ch. 2–18)**: Approved **Sanskrit Wikisource (`CC-BY-SA-4.0`)** in `SourceRegistry`, `GITA_LICENSE_REGISTER.md`, and `GITA_SOURCE_CATALOG.md` with pinned per-chapter `revid` (`oldid`) provenance across all 17 chapters (`pageid 165–181`).
+  - **A3 (English + Radhakrishnan Replacement)**: Approved **Swami Swarupananda (`1909/1916`, `CC-PD-Mark`)** for Chapters 2–18 and staged **4 Public Domain replacement candidates** (`IN_REVIEW`) against core `PUBLISHED` `Dr. S. Radhakrishnan (1948)` passages (`BG.01.001`, `BG.01.047`, `BG.02.048`, `BG.04.007`) without mutating live published records.
+  - **A4 (Hindi & Telugu Hold)**: Held `hi` and `te` prose translations at `0` (copyrighted Gita Press & unreviewed machine translations strictly excluded).
+- **Chapters 2–18 Rollout Batch (`backend/scripts/ingestGitaChapters2To18.js`)**:
+  - Staged **653 / 653** verses (`BG.02.001–BG.18.078`) into dedicated Rollout `Edition` (`status: 'DRAFT'`) and transitioned all staged verses & English translations strictly to **`IN_REVIEW`** (`Batch ID: 6b09ac66439209372378f834`, `REVIEW_SUBMITTED`, `704` total `PENDING` items in `ContentReview`).
+  - Combined canonical validation across Chapter 1 Pilot + Chapters 2–18 Rollout passes **700 / 700 (`100%`)** across all 18 chapters (`[47, 72, 43, 42, 29, 47, 30, 28, 34, 42, 55, 20, 34, 27, 20, 24, 28, 78]`), **0 missing verses**, **0 mixed-script anomalies**.
+  - **Chapter 13 Regression Fix**: Updated `canonicalMapper.js` (`CH13_ARJUNA_OPENING_RE`) so Krishna's `BG.13.019` (*प्रकृतिं पुरुषं चैव विद्ध्यनादी उभावपि*) is no longer misclassified as the 701-verse opening verse `BG.13.000`, while retaining explicit `BG.13.000` support for genuine 701-verse `प्रकृतिं पुरुषं चैव क्षेत्रं क्षेत्रज्ञमेव च` openings.
+  - **Automated Verification (`verifyScriptureData.js` & Test Suites)**: `0` missing English translations across all 700 Gita verses (`714` total Gita `en` translations); `backend` Jest (`6/6` suites, `50/50` tests passed); `frontend` Node helpers (`20/20` passed) & React UI Jest (`3/3` suites, `8/8` tests passed).
+
+---
+
+## 7. Multilingual Public Domain Staging & Reader Duplicate Fix (November 29, 2026)
+
+- **Reader Chapter Scoping Fix (`scriptureController.js` & `chapterController.js`)**: Scoped `Chapter` lookups via `resolveActivePublishedChapters` so unapproved `DRAFT` editions (`Pilot Ch.1` & `Rollout Ch.2–18`) never appear as duplicate `(0 Verses)` entries alongside published chapters on `/scriptures/bhagavad-gita` or `/scriptures/bhagavad-gita/chapter/:chapterNum`.
+- **Multilingual Alignment Into `IN_REVIEW` (`stageMultilingualGitaTranslations.js`)**:
+  - **Telugu (`te`)**: Aligned **700 / 700** proofread Unicode verses from *ఆంధ్ర భగవద్గీత* (Taduri Lakshminarasimha Rayakavi 1856–1936, `1911` print via `te.wikisource.org`, `CC-PD-Mark`).
+  - **Sanskrit Classical Tika (`sa`)**: Aligned **684 / 700** classic Sanskrit verse commentaries (*Sridhara Swami Subodhini* / *Nilakantha* / *Dhanapati* / *Ramanuja* / *Shankara* via `sa.wikisource.org`, `CC-BY-SA-4.0`); `16` verses lacking commentary blocks on Wikisource (`2.59–2.72`, `13.1` commentary gap, `18.78`) remain blank cleanly without fabrication.
+  - **Hindi (`hi`)**: Aligned **605 / 700** OCR-derived Hindi verses from *सरल गीता / Saral Geeta* (Lakshman Narayan Garde 1889–1960, `1912` Kashi print via Archive.org `in.ernet.dli.2015.404397`, `CC-PD-Mark`, strictly tagged `[1912 OCR ड्राफ्ट — प्रूफरीडिंग अपेक्षित]` in `IN_REVIEW`); `95` verses with illegible OCR numerals require human entry/cleanup before publish.
+- **Human-Triggered Batch Approval Gate (`POST /api/v1/admin/ingestion/:id/approve-batch`)**: Added strict `reviewer`/`admin`/`super_admin` (`403` for `editor`/`user`) batch approval & unified 18-chapter edition consolidation in `ingestionController.js` and `/admin/ingestion` Step D UI. All `700` newly staged verses and `2,700+` staged translations remain strictly in `IN_REVIEW` awaiting human review.
+
+---
+
+## 8. Phase 3 Epic Architecture & Controlled Pilots — Valmiki Ramayana & Vyasa Mahabharata (November 29, 2026)
+
+- **Source & License Audit ([EPIC_SOURCE_AND_LICENSE_REGISTER.md](file:///C:/Users/arjun/Desktop/Sanathan/EPIC_SOURCE_AND_LICENSE_REGISTER.md))**: Registered `11` epic source entries in `SourceRegistry` (`23` total active entries). Approved **Sanskrit Wikisource** (`CC BY-SA 4.0`), **Ralph T. H. Griffith 1870** & **M. N. Dutt 1891** (Ramayana English, `CC-PD-Mark`), **Kisari Mohan Ganguli 1883–1896** (Mahabharata English, `CC-PD-Mark`), and **Benares 1926 Hindi** (`CC0-1.0` / Archive.org OCR drafts). Explicitly **rejected** `te.wikisource.org` Gita Press (`2019`) & IITK-attributed Telugu Ramayana plus `sanskritdocuments.org` BORI Telugu-script Sanskrit mirror (`te-wikisource-sansdocs-mahabharata`), and deferred modern **Viswanatha Satyanarayana (`1976`)** copyright-encumbered notes (`te-kavitraya-andhra-mahabharata`) & noisy `2015` DLI Telugu OCR (`te-gopinatha-1916-ramayana`).
+- **3-Level Epic Architecture (`Section -> Chapter -> Passage`, non-OOM)**:
+  - Extended `Edition`, `Chapter`, `Passage`, `IngestionBatch`, `sanskritValidator.js`, `canonicalMapper.js` (`VR.KK.SSS.VVV` / `MB.PP.AAA.VVV`, 7 Kandas & 18 Parvas in `EPIC_STRUCTURES`), `extractJson.js`, `ingestionWorker.js`, and `ingestionController.js` (`submitForReview`, `validateBatch`, `rollbackBatch`, chunked `ContentVersion` inserts, `consolidateEpicPublishedEdition`).
+  - Upgraded `scriptureController.js` and frontend `[slug]/page.js` + `[slug]/chapter/[chapterNum]/page.js` so large epics load lightweight section/chapter indices plus single-chapter `/passages/chapter/:chapterId` payloads instead of `/full`.
+- **Controlled Pilot Staging Into `IN_REVIEW` (Never Auto-Published)**:
+  - **Valmiki Ramayana (`backend/scripts/ingestValmikiRamayana.js`)**: Staged `Scripture` (`valmiki-ramayana`, `DRAFT`), Pilot `Edition` (`DRAFT`), `7 / 7` Kanda `Section` outlines, and **100 / 100** shlokas (`VR.01.001.001–VR.01.001.100`) from Bala Kanda Sarga 1 (*Samkshepa Ramayana*) with deterministic **IAST** (`100`) + **Telugu-script Sanskrit** (`100`, `teluguScript`), **Griffith 1870 English** (`100` grouped span entries), and **57 Pt. Chandra Shekara Shastri 1926 Hindi OCR drafts** (strictly prefixed `[1926 OCR ड्राफ्ट — प्रूफरीडिंग अपेक्षित]`; noisy column-garbled segments honestly omitted). Batch `VR-1795902587809-G80T` is queued in `REVIEW_SUBMITTED` / `IN_REVIEW`.
+  - **Vyasa Mahabharata (`backend/scripts/ingestVyasaMahabharata.js`)**: Staged `Scripture` (`vyasa-mahabharata`, `DRAFT`), Pilot `Edition` (`DRAFT`), `18 / 18` Parva `Section` outlines, and **300** shlokas (`MB.01.001.001–MB.01.001.301`, with Vulgate combined `182–183` & speaker cues preserved) from Adi Parva Adhyaya 1 (*Anukramanika Parva*) with deterministic **IAST** (`300`) + **Telugu-script Sanskrit** (`300`, `teluguScript`), **64 Nilakantha Chaturdhara Sanskrit Tippana** notes (`Commentary` in `IN_REVIEW`), and **300 Kisari Mohan Ganguli 1883 English** grouped prose alignments. Batch `MB-1795902609014-A0QN` (`6b0b4c913ac481a2d69fb1fe`) is queued in `REVIEW_SUBMITTED` / `IN_REVIEW`; Adi Parva Hindi & Telugu prose are honestly held at `0` pending clean Public Domain source clearance.
+
+---
+
+## 9. Complete 7-Kanda Valmiki Ramayana Rollout Staging (`IN_REVIEW`, November 29, 2026)
+
+- **Added Public Domain Source (`mishra-1903-valmiki-ramayana-hi`)**: Registered Pandit Jwala Prasad Mishra (`d. 1916`) *Piyushadhara Bhasha Tika* (`1903` Khemraj Shrikrishnadas Mumbai, `CC0-1.0`) covering Kandas 1–4, 6, and 7, paired with Pt. Chandra Shekara Shastri (`1926`, `CC0-1.0`) for Kanda 5 (*Sundara Kanda*) (`24` total active `SourceRegistry` entries).
+- **Full 7-Kanda Ingestion ([ingestValmikiRamayanaAll7.js](file:///C:/Users/arjun/Desktop/Sanathan/backend/scripts/ingestValmikiRamayanaAll7.js))**: Staged unified Rollout `Edition` (`DRAFT`, `VR_VULGATE`) with `7` Kanda `Section` docs, **`645` Sargas (`Chapters`)**, and **`23,844` Shlokas (`Passages`, `IN_REVIEW`)** into 7 per-Kanda batches (`VR-K01` through `VR-K07`, all `REVIEW_SUBMITTED`):
+  - **Kanda 1 (Bala Kanda, `VR-K01-1795905374754-G9D4`)**: `77` Sargas | `2,269` shlokas | EN covered: `2,198` | HI matched: `1,538`
+  - **Kanda 2 (Ayodhya Kanda, `VR-K02-1795905376178-TGI5`)**: `119` Sargas | `4,340` shlokas | EN covered: `4,040` | HI matched: `2,665`
+  - **Kanda 3 (Aranya Kanda, `VR-K03-1795905378245-CNYF`)**: `75` Sargas | `2,465` shlokas | EN covered: `2,279` | HI matched: `1,651`
+  - **Kanda 4 (Kishkindha Kanda, `VR-K04-1795905379487-66PL`)**: `67` Sargas | `2,462` shlokas | EN covered: `1,941` | HI matched: `1,488`
+  - **Kanda 5 (Sundara Kanda, `VR-K05-1795905380640-J6O7`)**: `68` Sargas | `2,865` shlokas | EN covered: `2,541` | HI matched: `1,002`
+  - **Kanda 6 (Yuddha Kanda, `VR-K06-1795905381950-NVBU`)**: `128` Sargas | `5,874` shlokas | EN covered: `5,186` | HI matched: `3,088`
+  - **Kanda 7 (Uttara Kanda, `VR-K07-1795905384651-U58P`)**: `111` Sargas | `3,569` shlokas | EN covered: `2,973` | HI matched: `2,291`
+- **Combined Totals (`valmiki-ramayana` Full Edition)**: **`23,844`** Sanskrit shlokas + IAST + Telugu-script Sanskrit (`teluguScript`), **`21,158`** shlokas covered by M. N. Dutt `1891–1894` (`CC-PD-Mark`) English spans, **`13,723`** 1903/1926 Hindi (`CC0-1.0`) OCR drafts, and **`0`** Telugu prose (`te` held until clean/licensed Telugu prose is supplied).
+- **Performance & Span Upgrades**: Added `canonicalSpanIds` resolution in `passageController.js` (`Translation` index on `editionId, status, canonicalSpanIds`), lightweight `listBatches` count aggregation in `ingestionController.js` (`stagedPassageCount`/`stagedTranslationCount`), and default edition upgrade handling in `consolidateEpicPublishedEdition`.
+
+---
+
+## 10. Complete 18-Parva Vyasa Mahabharata Rollout Staging (`IN_REVIEW`, November 29, 2026)
+
+- **Verified Legal & Archive Inventory ([EPIC_SOURCE_AND_LICENSE_REGISTER.md](file:///C:/Users/arjun/Desktop/Sanathan/EPIC_SOURCE_AND_LICENSE_REGISTER.md))**:
+  - **Sanskrit (`sa`) + Nilakantha Tippana (`sa`)**: Cached all 18 Parvas cleanly via batched `sa.wikisource.org` API queries (`CC-BY-SA-4.0`); updated [mahabharataParser.js](file:///C:/Users/arjun/Desktop/Sanathan/backend/scripts/lib/mahabharataParser.js) to handle `<table>` rows, `<poem>` blocks (`P-A-V`, `\tN`, `||N||`, `॥N॥`, Devanagari tags), Nilakantha *Bhāratabhāvadīpa* Tippana notes, and empty stub filtering (`महाभारतम्-12-शांतिपर्व-290`).
+  - **English (`en`)**: Cached complete 18-Parva Kisari Mohan Ganguli translation (`archive.org/details/mahatxt_202008`, `mahatxt.zip` -> `maha01.txt`–`maha18.txt`, `CC-PD-Mark`).
+  - **Hindi (`hi`)**: Registered & cached verified pre-1929 / `CC0-1.0` Public Domain Archive.org/DLI scans across all 18 Parvas (`1852`–`1928` Naval Kishore Press / Kalicharan Sharma / Kunjavihari Lalji / Lala Ramditta Lal / Pt. Ramswarup Sharma / Pt. Ganga Prasad Shastri `1910` Drona / Pt. Mahavir Prasad Malviya `1924`; total `27` active `SourceRegistry` entries). Strictly bounded multi-work volumes (splitting P13 Anushasana & P14 Ashvamedhika cleanly away from attached catalogs and Harivamsa).
+  - **Telugu (`te`)**: `Passage.teluguScript` is **100% deterministically populated (`96,541 / 96,541`)**; Telugu prose translations (`te`) remain cleanly held at **`0`** after verifying Archive.org `tel_b_*` scans contain unusable OCR corruption, Vavilla `1905–1915` preserves Kavitraya *Asvasam* poetry rather than Sanskrit Adhyayas, and Wikisource uploads bundle modern Viswanatha Satyanarayana (`1976`) notes.
+- **Full 18-Parva Staging ([ingestVyasaMahabharataAll18.js](file:///C:/Users/arjun/Desktop/Sanathan/backend/scripts/ingestVyasaMahabharataAll18.js))**: Staged unified Draft `Edition` (`Vyasa Mahabharata — Complete 18-Parva Multilingual Edition`, `status: 'DRAFT'`, `isDefault: false`) with **`18` Parvas**, **`2,310` non-empty Adhyayas (`emptyChapters: 0`)**, **`96,541` Sanskrit Shlokas + IAST + Telugu-script Sanskrit (`IN_REVIEW`)**, **`12,587` Nilakantha Tippana commentaries (`IN_REVIEW`)**, **`41,695` KMG English (`en`) spans**, and **`61,843` Pre-1929/CC0 Hindi (`hi`) OCR spans** across 18 `REVIEW_SUBMITTED` batches (`18` `PENDING` `ContentReview` tasks):
+  - `MB-P01-029A` **Adi Parva**: `260` Adhyayas | `10,996` shlokas | `4,415` EN | `10,089` HI | `1,256` Tippana
+  - `MB-P02-044E` **Sabha Parva**: `103` Adhyayas | `4,372` shlokas | `1,628` EN | `1,280` HI | `174` Tippana
+  - `MB-P03-7BE1` **Aranyaka (Vana) Parva**: `315` Adhyayas | `12,231` shlokas | `5,036` EN | `7,265` HI | `2,362` Tippana
+  - `MB-P04-9758` **Virata Parva**: `78` Adhyayas | `3,496` shlokas | `1,183` EN | `3,496` HI | `90` Tippana
+  - `MB-P05-6E06` **Udyoga Parva**: `196` Adhyayas | `6,712` shlokas | `3,015` EN | `6,712` HI | `1,133` Tippana
+  - `MB-P06-04B8` **Bhishma Parva**: `122` Adhyayas | `5,920` shlokas | `2,476` EN | `3,217` HI | `446` Tippana
+  - `MB-P07-20D5` **Drona Parva**: `203` Adhyayas | `10,068` shlokas | `4,266` EN | `8,066` HI | `929` Tippana
+  - `MB-P08-65AD` **Karna Parva**: `100` Adhyayas | `5,008` shlokas | `2,454` EN | `2,609` HI | `450` Tippana
+  - `MB-P09-79D5` **Shalya Parva**: `66` Adhyayas | `3,685` shlokas | `1,655` EN | `3,196` HI | `244` Tippana
+  - `MB-P10-39C1` **Sauptika Parva**: `18` Adhyayas | `816` shlokas | `400` EN | `150` HI | `96` Tippana
+  - `MB-P11-0479` **Stri Parva**: `27` Adhyayas | `839` shlokas | `395` EN | `85` HI | `142` Tippana
+  - `MB-P12-16D2` **Shanti Parva**: `371` Adhyayas | `14,849` shlokas | `6,660` EN | `7,854` HI | `3,465` Tippana
+  - `MB-P13-F193` **Anushasana Parva**: `274` Adhyayas | `11,156` shlokas | `5,509` EN | `4,926` HI | `1,392` Tippana
+  - `MB-P14-5879` **Ashvamedhika Parva**: `118` Adhyayas | `4,546` shlokas | `1,629` EN | `1,982` HI | `228` Tippana
+  - `MB-P15-BBA1` **Ashramavasika Parva**: `41` Adhyayas | `1,098` shlokas | `558` EN | `534` HI | `88` Tippana
+  - `MB-P16-8589` **Mausala Parva**: `9` Adhyayas | `301` shlokas | `172` EN | `136` HI | `38` Tippana
+  - `MB-P17-5031` **Mahaprasthanika Parva**: `3` Adhyayas | `111` shlokas | `66` EN | `65` HI | `22` Tippana
+  - `MB-P18-2CC5` **Svargarohana Parva**: `6` Adhyayas | `337` shlokas | `178` EN | `181` HI | `32` Tippana
+- **Backend & Frontend Label Fixes**: Updated `approveBatch` in `backend/src/controllers/ingestionController.js` to transition staged `Commentary` records (`Nilakantha Tippana`) from `IN_REVIEW` -> `PUBLISHED` on batch approval, and extracted shared `getEpicUnitLabels` (`Parva -> Adhyayas / Read Adhyaya`, `Kanda -> Sargas / Read Sarga`) across the reader overview and chapter view without showing `0 Verses`.

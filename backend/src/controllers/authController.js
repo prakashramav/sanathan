@@ -1,0 +1,205 @@
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const config = require('../config/env');
+const { User, AuditLog } = require('../models');
+const { successResponse, errorResponse } = require('../utils/response');
+const { extractTokenFromRequest } = require('../middleware/authMiddleware');
+
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+function parseDurationMs(duration) {
+  if (typeof duration === 'number' && Number.isFinite(duration) && duration > 0) {
+    return duration;
+  }
+  if (typeof duration !== 'string') {
+    return SEVEN_DAYS_MS;
+  }
+  const match = duration.trim().match(/^(\d+)\s*(ms|s|m|h|d)$/i);
+  if (!match) {
+    return SEVEN_DAYS_MS;
+  }
+  const value = parseInt(match[1], 10);
+  const unit = match[2].toLowerCase();
+  const multipliers = {
+    ms: 1,
+    s: 1000,
+    m: 60 * 1000,
+    h: 60 * 60 * 1000,
+    d: 24 * 60 * 60 * 1000,
+  };
+  return value * multipliers[unit];
+}
+
+function getBaseCookieOptions() {
+  return {
+    httpOnly: true,
+    path: '/',
+    secure: Boolean(config.cookieSecure),
+    sameSite: config.cookieSameSite || 'lax',
+  };
+}
+
+const generateToken = (user) => {
+  return jwt.sign(
+    {
+      id: user._id,
+      role: user.role,
+      tv: user.tokenVersion ?? 0,
+    },
+    config.jwtSecret,
+    {
+      expiresIn: config.jwtExpiresIn,
+    }
+  );
+};
+
+const sendTokenResponse = (user, statusCode, res, message = 'Success') => {
+  const token = generateToken(user);
+  const maxAgeMs = parseDurationMs(config.jwtExpiresIn);
+
+  res.cookie('jwt', token, {
+    ...getBaseCookieOptions(),
+    maxAge: maxAgeMs,
+    expires: new Date(Date.now() + maxAgeMs),
+  });
+
+  return successResponse(
+    res,
+    {
+      user: {
+        _id: user._id,
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        preferences: user.preferences,
+        readingStreak: user.readingStreak,
+      },
+      token,
+    },
+    message,
+    statusCode
+  );
+};
+
+const register = async (req, res, next) => {
+  try {
+    const { name, email, password, preferredLanguage } = req.body;
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const existingUser = await User.findOne({ email: normalizedEmail });
+    if (existingUser) {
+      return errorResponse(res, 'An account with this email address already exists.', 409, 'USER_EXISTS');
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const passwordHash = await bcrypt.hash(password, salt);
+
+    const user = await User.create({
+      name,
+      email: normalizedEmail,
+      passwordHash,
+      role: 'user',
+      preferences: {
+        preferredLanguage: preferredLanguage || 'en',
+      },
+    });
+
+    await AuditLog.create({
+      userId: user._id,
+      action: 'USER_REGISTER',
+      targetEntity: 'User',
+      targetId: user._id,
+      ipAddress: req.ip || '',
+    });
+
+    return sendTokenResponse(user, 201, res, 'Account created successfully.');
+  } catch (error) {
+    next(error);
+  }
+};
+
+const login = async (req, res, next) => {
+  try {
+    const normalizedEmail = req.body.email.trim().toLowerCase();
+    const { password } = req.body;
+
+    const user = await User.findOne({ email: normalizedEmail }).select('+passwordHash');
+    if (!user) {
+      return errorResponse(res, 'Invalid email or password.', 401, 'INVALID_CREDENTIALS');
+    }
+
+    const isMatch = await bcrypt.compare(password, user.passwordHash);
+    if (!isMatch) {
+      return errorResponse(res, 'Invalid email or password.', 401, 'INVALID_CREDENTIALS');
+    }
+
+    if (!user.isActive) {
+      return errorResponse(res, 'This account has been deactivated.', 403, 'ACCOUNT_DEACTIVATED');
+    }
+
+    return sendTokenResponse(user, 200, res, 'Signed in successfully.');
+  } catch (error) {
+    next(error);
+  }
+};
+
+const logout = async (req, res) => {
+  try {
+    const token = extractTokenFromRequest(req);
+    if (token) {
+      const decoded = jwt.verify(token, config.jwtSecret);
+      if (decoded?.id) {
+        await User.updateOne({ _id: decoded.id }, { $inc: { tokenVersion: 1 } });
+        await AuditLog.create({
+          userId: decoded.id,
+          action: 'USER_LOGOUT',
+          targetEntity: 'User',
+          targetId: decoded.id,
+          ipAddress: req.ip || '',
+        });
+      }
+    }
+  } catch {
+    // Even if token is expired or malformed, still clear the client cookie cleanly
+  }
+
+  res.clearCookie('jwt', getBaseCookieOptions());
+  return successResponse(res, {}, 'Logged out successfully.');
+};
+
+const getMe = async (req, res) => {
+  return successResponse(res, { user: req.user }, 'Current user profile retrieved.');
+};
+
+const updateProfile = async (req, res, next) => {
+  try {
+    const { name, avatarUrl, preferences } = req.body;
+    const user = await User.findById(req.user._id);
+
+    if (!user) {
+      return errorResponse(res, 'User not found.', 404, 'NOT_FOUND');
+    }
+
+    if (name) user.name = name;
+    if (avatarUrl !== undefined) user.avatarUrl = avatarUrl;
+    if (preferences) {
+      user.preferences = { ...user.preferences.toObject(), ...preferences };
+    }
+
+    await user.save();
+    return successResponse(res, { user }, 'Profile updated successfully.');
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = {
+  register,
+  login,
+  logout,
+  getMe,
+  updateProfile,
+  getBaseCookieOptions,
+  parseDurationMs,
+};

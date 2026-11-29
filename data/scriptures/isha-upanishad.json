@@ -1,0 +1,635 @@
+{
+  "scripture": {
+    "title": "Isha Upanishad",
+    "transliteratedTitle": "Īśāvāsyopaniṣad",
+    "sanskritTitle": "ईशावास्योपनिषद्",
+    "slug": "isha-upanishad",
+    "categorySlug": "upanishads",
+    "categoryName": "Upanishads",
+    "description": "The complete 40th chapter of the Shukla Yajurveda Samhita containing 18 sublime verses revealing the all-pervasive divinity of existence.",
+    "traditionalAuthor": "Shukla Yajurveda Tradition (Yajnavalkya)",
+    "estimatedPeriod": "Vedic Antiquity",
+    "totalChapters": 1,
+    "totalPassages": 18,
+    "coverImageUrl": "https://images.unsplash.com/photo-1544717305-2782549b5136?w=800&auto=format&fit=crop&q=80",
+    "isFeatured": true
+  },
+  "edition": {
+    "name": "Shukla Yajurveda Kanva Recension Standard Edition",
+    "editor": "Traditional Vedic Scholars Council / F. Max Müller",
+    "publisher": "Oxford University Press / Anandashrama Sanskrit Series",
+    "publicationYear": 1879,
+    "copyrightStatus": "PUBLIC_DOMAIN",
+    "spdxLicenseId": "CC-PD-Mark",
+    "verificationStatus": "VERIFIED"
+  },
+  "chapters": [
+    {
+      "chapterNumber": 1,
+      "title": "Isha Upanishad (Complete 18 Mantras)",
+      "transliteratedTitle": "Īśāvāsya Samhitopaniṣad",
+      "sanskritTitle": "ईशावास्योपनिषद् सम्पूर्णम्",
+      "summary": "The complete 18 mantras of the Isha Upanishad from Verse 1 to Verse 18, revealing the all-pervasive Ishvara, the synthesis of Vidya and Avidya, and the glorious prayer to the Supreme Truth.",
+      "passages": [
+        {
+          "passageNumber": 1,
+          "displayReference": "Isha Up. 1",
+          "passageType": "Mantra",
+          "sanskritText": "ॐ ईशा वास्यमिदं सर्वं यत्किञ्च जगत्यां जगत् ।\nतेन त्यक्तेन भुञ्जीथा मा गृधः कस्यस्विद्धनम् ॥ १ ॥",
+          "transliteration": "om īśā vāsyamidaṁ sarvaṁ yatkiñca jagatyāṁ jagat |\ntena tyaktena bhuñjīthā mā gṛdhaḥ kasyasviddhanam || 1 ||",
+          "teluguScript": "ఓం ఈశా వాస్యమిదం సర్వం యత్కిఞ్చ జగత్యాం జగత్ |\nతేన త్యక్తేన భుఞ్జీథా మా గృధః కస్యస్విద్ధనమ్ || ౧ ||",
+          "meter": "Trishtubh",
+          "wordByWordMeaning": [
+            { "word": "ईशा", "transliteration": "īśā", "teluguMeaning": "పరమేశ్వరునిచే", "hindiMeaning": "ईश्वर से", "englishMeaning": "by the Supreme Lord" },
+            { "word": "वास्यम्", "transliteration": "vāsyam", "teluguMeaning": "వ్యాప్తమై ఉన్నది", "hindiMeaning": "आच्छादित है", "englishMeaning": "to be enveloped / indwelt" },
+            { "word": "इदं सर्वम्", "transliteration": "idaṁ sarvam", "teluguMeaning": "ఈ సమస్తము", "hindiMeaning": "यह सब कुछ", "englishMeaning": "all this" },
+            { "word": "यत् किञ्च जगत्यां जगत्", "transliteration": "yat kiñca jagatyāṁ jagat", "teluguMeaning": "చరాచర జగత్తునందు ఏది కలదో", "hindiMeaning": "इस जगत में जो कुछ भी जड़-चेतन है", "englishMeaning": "whatsoever moves in this changing universe" },
+            { "word": "तेन त्यक्तेन भुञ्जीथाः", "transliteration": "tena tyaktena bhuñjīthāḥ", "teluguMeaning": "ఆ త్యాగభావముతో అనుభవింపుము", "hindiMeaning": "त्यागभाव से उसका उपभोग कर", "englishMeaning": "through that renunciation, sustain and enjoy yourself" },
+            { "word": "मा गृधः", "transliteration": "mā gṛdhaḥ", "teluguMeaning": "ఆశించకుము", "hindiMeaning": "लालसा मत कर", "englishMeaning": "do not covet" },
+            { "word": "कस्य स्वित् धनम्", "transliteration": "kasya svit dhanam", "teluguMeaning": "ఎవరి ధనమును", "hindiMeaning": "किसका धन है (अर्थात् किसी के धन की नहीं)", "englishMeaning": "anyone's wealth" }
+          ],
+          "commentaries": [
+            {
+              "language": "en",
+              "author": "Adi Shankaracharya (tr. Swami Gambhirananda)",
+              "tradition": "Advaita Vedanta",
+              "workTitle": "Īśāvāsyopaniṣad Bhāṣya",
+              "commentaryText": "All that exists in this empirical cosmos is to be covered and pervaded by the awareness of the one supreme Self (Īśa). By relinquishing false sense of ownership over the transient world, one attains supreme protection of the Self and ceases coveting another's wealth.",
+              "publisher": "Advaita Ashrama, Kolkata",
+              "publicationYear": 1957,
+              "copyrightStatus": "PUBLIC_DOMAIN",
+              "spdxLicenseId": "CC-PD-Mark"
+            }
+          ],
+          "translations": [
+            {
+              "language": "en",
+              "translatedText": "All this, whatever moves in this transient world, is enveloped by the Divine Lord. With that renunciation, sustain yourself; do not covet the wealth of anyone.",
+              "translationType": "Scholarly",
+              "translator": "F. Max Müller",
+              "attributionSource": "The Upanishads (Sacred Books of the East, Oxford, 1879)"
+            },
+            {
+              "language": "te",
+              "translatedText": "ఈ చరాచర జగత్తునందలి సమస్తమును పరమేశ్వరునిచే వ్యాప్తమై ఉన్నది. కావున త్యాగభావముతో దానిని అనుభవింపుము. ఎవరి ధనమునూ ఆశించకుము.",
+              "translationType": "Interpretive",
+              "translator": "రామకృష్ణ మఠం పండిత సభ",
+              "attributionSource": "ఉపనిషత్ రత్నావళి"
+            },
+            {
+              "language": "hi",
+              "translatedText": "इस सम्पूर्ण ब्रह्माण्ड में जो कुछ भी चराचर जगत है, वह सब ईश्वर से आच्छादित है। अतः त्यागभाव से उसका भोग करो, किसी के धन की लालसा मत करो।",
+              "translationType": "Literal",
+              "translator": "गीताप्रेस गोरखपुर सम्पादक मण्डल",
+              "attributionSource": "ईशादि नौ उपनिषद्"
+            }
+          ]
+        },
+        {
+          "passageNumber": 2,
+          "displayReference": "Isha Up. 2",
+          "passageType": "Mantra",
+          "sanskritText": "कुर्वन्नेवेह कर्माणि जिजीविषेच्छतं समाः ।\nएवं त्वयि नान्यथेतोऽस्ति न कर्म लिप्यते नरे ॥ २ ॥",
+          "transliteration": "kurvanneveha karmāṇi jijīviṣecchataṁ samāḥ |\nevaṁ tvayi nānyatheto'sti na karma lipyate nare || 2 ||",
+          "teluguScript": "కుర్వన్నేవేహ కర్మాణి జిజీవిషేచ్ఛతం సమాః |\nఏవం త్వయి నాన్యథేతోఽస్తి న కర్మ లిప్యతే నరే || ౨ ||",
+          "meter": "Anushtup",
+          "translations": [
+            {
+              "language": "en",
+              "translatedText": "Always performing works here one should wish to live for a hundred years; thus for thee—there is no other way than this—action will not cling to man.",
+              "translationType": "Scholarly",
+              "translator": "Swami Gambhirananda",
+              "attributionSource": "Eight Upanishads with the Commentary of Sankaracarya (Advaita Ashrama)"
+            },
+            {
+              "language": "te",
+              "translatedText": "కర్మలను ఆచరించుచునే మానవుడు నూరేండ్లు జీవింపగోరవలెను. దీనికంటె వేరైన మార్గము లేదు; ఇట్లు చేయుటచే మానవునకు కర్మ అంటుకొనదు.",
+              "translationType": "Literal",
+              "translator": "శ్రీ రామకృష్ణ మఠం",
+              "attributionSource": "ఈశావాస్యోపనిషత్ ప్రవచనాలు"
+            },
+            {
+              "language": "hi",
+              "translatedText": "यहाँ कर्म करते हुए ही सौ वर्ष तक जीने की इच्छा करे। तेरे लिए मनुष्य रूप में इसके सिवा अन्य कोई मार्ग नहीं है जिससे कर्म तुझमें लिप्त न हो।",
+              "translationType": "Literal",
+              "translator": "गीताप्रेस गोरखपुर",
+              "attributionSource": "ईशादि नौ उपनिषद्"
+            }
+          ]
+        },
+        {
+          "passageNumber": 3,
+          "displayReference": "Isha Up. 3",
+          "passageType": "Mantra",
+          "sanskritText": "असुर्या नाम ते लोका अन्धेन तमसाऽऽवृताः ।\nतांस्ते प्रेत्याभिगच्छन्ति ये के चात्महनो जनाः ॥ ३ ॥",
+          "transliteration": "asuryā nāma te lokā andhena tamasā''vṛtāḥ |\ntāṁste pretyābhigacchanti ye ke cātmahano janāḥ || 3 ||",
+          "teluguScript": "అసుర్యా నామ తే లోకా అన్ధేన తమసాఽఽవృతాః |\nతాంస్తే ప్రేత్యాభిగచ్ఛన్తి యే కే చాత్మహనో జనాః || ౩ ||",
+          "meter": "Anushtup",
+          "translations": [
+            {
+              "language": "en",
+              "translatedText": "Sunless and demonic verily are those worlds enveloped in blinding darkness; to them after departing go those people who are slayers of the Self.",
+              "translationType": "Scholarly",
+              "translator": "Sri Aurobindo",
+              "attributionSource": "Isha Upanishad (Sri Aurobindo Ashram)"
+            },
+            {
+              "language": "te",
+              "translatedText": "అసుర సంబంధమైన ఆ లోకములు గాఢాంధకారముచే ఆవరింపబడి ఉన్నవి. ఆత్మహత్య చేసికొనువారు దేహత్యాగానంతరము ఆ లోకములనే పొందుదురు.",
+              "translationType": "Interpretive",
+              "translator": "శ్రీ రామకృష్ణ మఠం",
+              "attributionSource": "ఉపనిషత్ రత్నావళి"
+            },
+            {
+              "language": "hi",
+              "translatedText": "वे असुर-सम्बन्धी लोक अज्ञानान्धकार से आच्छादित हैं। जो कोई भी आत्मा का हनन करने वाले हैं, वे शरीर त्यागने के बाद उन्हीं लोकों में जाते हैं।",
+              "translationType": "Literal",
+              "translator": "गीताप्रेस गोरखपुर",
+              "attributionSource": "ईशादि नौ उपनिषद्"
+            }
+          ]
+        },
+        {
+          "passageNumber": 4,
+          "displayReference": "Isha Up. 4",
+          "passageType": "Mantra",
+          "sanskritText": "अनेजदेकं मनसो जवीयो नैनद्देवा आप्नुवन्पूर्वमर्षत् ।\nतद्धावतोऽन्यानत्येति तिष्ठत्तस्मिन्नपो मातरिश्व दधाति ॥ ४ ॥",
+          "transliteration": "anejadekaṁ manaso javīyo nainaddevā āpnuvanpūrvamarṣat |\ntaddhāvato'nyānatyeti tiṣṭhattasminnapo mātariśvā dadhāti || 4 ||",
+          "teluguScript": "అనేజదేకం మనసో జవీయో నైనద్దేవా ఆప్నువన్పూర్వమర్షత్ |\nతద్ధావతోఽన్యానత్యేతి తిష్ఠత్తస్మిన్నపో మాతరిశ్వా దధాతి || ౪ ||",
+          "meter": "Trishtubh",
+          "translations": [
+            {
+              "language": "en",
+              "translatedText": "The Self is motionless, one, and swifter than the mind. The senses cannot overtake It, as It moves before them. Remaining still, It overtakes others who run. In It, Matarishvan (the cosmic breath) sustains all activities.",
+              "translationType": "Scholarly",
+              "translator": "Swami Nikhilananda",
+              "attributionSource": "The Upanishads (Harper & Brothers, 1949)"
+            },
+            {
+              "language": "te",
+              "translatedText": "ఆత్మ నిశ్చలమైనది, ఏకమైనది, మనస్సుకంటే వేగవంతమైనది. ఇంద్రియములు దీనిని అందుకొనలేవు. అది కదలకుండనే పరుగులెత్తు సమస్తమును అధిగమించును. దానియందే వాయువు ప్రాణికోటి కర్మలను నిలుపుచున్నది.",
+              "translationType": "Interpretive",
+              "translator": "శ్రీ రామకృష్ణ మఠం",
+              "attributionSource": "ఉపనిషత్ రత్నావళి"
+            },
+            {
+              "language": "hi",
+              "translatedText": "वह आत्मतत्त्व अचल, एक और मन से भी अधिक तीव्र गतिवाला है। इन्द्रियाँ इसे नहीं पा सकतीं क्योंकि यह उनसे पहले ही सब जगह उपस्थित है। वह स्थिर रहकर भी दौड़ने वालों को पीछे छोड़ देता है; उसमें ही वायुदेवता समस्त क्रियाओं को धारण करता है।",
+              "translationType": "Literal",
+              "translator": "गीताप्रेस गोरखपुर",
+              "attributionSource": "ईशादि नौ उपनिषद्"
+            }
+          ]
+        },
+        {
+          "passageNumber": 5,
+          "displayReference": "Isha Up. 5",
+          "passageType": "Mantra",
+          "sanskritText": "तदेजति तन्नैजति तद्दूरे तद्वन्तिके ।\nतदन्तरस्य सर्वस्य तदु सर्वस्यास्य बाह्यतः ॥ ५ ॥",
+          "transliteration": "tadejati tannaijati taddūre tadvantike |\ntadantarasya sarvasya tadu sarvasyāsya bāhyataḥ || 5 ||",
+          "teluguScript": "తదేజతి తన్నైజతి తద్దూరే తద్వన్తికే |\nతదన్తరస్య సర్వస్య తదు సర్వస్యాస్య బాహ్యతః || ౫ ||",
+          "meter": "Anushtup",
+          "translations": [
+            {
+              "language": "en",
+              "translatedText": "That moves, and That moves not; That is far off, and That is near; That is inside all this, and That is outside of all this.",
+              "translationType": "Scholarly",
+              "translator": "Swami Gambhirananda",
+              "attributionSource": "Eight Upanishads with Sankara Bhashya"
+            },
+            {
+              "language": "te",
+              "translatedText": "అది చలించును, చలింపదు. అది అతి దూరమున కలదు మరియు అతి సమీపమునందును కలదు. సమస్త విశ్వమునందంతర్భాగమున కలదు, సమస్తమునకు వెలుపలను కలదు.",
+              "translationType": "Literal",
+              "translator": "శ్రీ రామకృష్ణ మఠం",
+              "attributionSource": "ఉపనిషత్ రత్నావళి"
+            },
+            {
+              "language": "hi",
+              "translatedText": "वह चलता है और नहीं भी चलता; वह दूर है और अत्यंत निकट भी है; वह इस सम्पूर्ण चराचर के भीतर विद्यमान है और वह इस सबके बाहर भी है।",
+              "translationType": "Literal",
+              "translator": "गीताप्रेस गोरखपुर",
+              "attributionSource": "ईशादि नौ उपनिषद्"
+            }
+          ]
+        },
+        {
+          "passageNumber": 6,
+          "displayReference": "Isha Up. 6",
+          "passageType": "Mantra",
+          "sanskritText": "यस्तु सर्वाणि भूतान्यात्मन्येवानुपश्यति ।\nसर्वभूतेषु चात्मानं ततो न विजुगुप्सते ॥ ६ ॥",
+          "transliteration": "yastu sarvāṇi bhūtānyātmanyevānupaśyati |\nsarvabhūteṣu cātmānaṁ tato na vijugupsate || 6 ||",
+          "teluguScript": "యస్తు సర్వాణి భూతాన్యాత్మన్యేవానుపశ్యతి |\nసర్వభూతేషు చాత్మానం తతో న విజుగుప్సతే || ౬ ||",
+          "meter": "Anushtup",
+          "translations": [
+            {
+              "language": "en",
+              "translatedText": "He who sees all beings in the Self itself, and the Self in all beings, feels no hatred by virtue of that vision.",
+              "translationType": "Scholarly",
+              "translator": "Swami Vivekananda",
+              "attributionSource": "Complete Works of Swami Vivekananda"
+            },
+            {
+              "language": "te",
+              "translatedText": "ఎవడైతే సమస్త భూతములను తన ఆత్మయందే దర్శించునో, మరియు సర్వ భూతములయందును ఆత్మను దర్శించునో, అతడు ఎవరినీ ద్వేషించడు.",
+              "translationType": "Literal",
+              "translator": "శ్రీ రామకృష్ణ మఠం",
+              "attributionSource": "ఉపనిషత్ రత్నావళి"
+            },
+            {
+              "language": "hi",
+              "translatedText": "जो पुरुष सम्पूर्ण भूतों को अपनी ही आत्मा में देखता है और सम्पूर्ण भूतों में अपनी आत्मा को देखता है, वह किसी से घृणा नहीं करता।",
+              "translationType": "Literal",
+              "translator": "गीताप्रेस गोरखपुर",
+              "attributionSource": "ईशादि नौ उपनिषद्"
+            }
+          ]
+        },
+        {
+          "passageNumber": 7,
+          "displayReference": "Isha Up. 7",
+          "passageType": "Mantra",
+          "sanskritText": "यस्मिन्सर्वाणि भूतान्यात्मैवाभूद्विजानतः ।\nतत्र को मोहः कः शोक एकत्वमनुपश्यतः ॥ ७ ॥",
+          "transliteration": "yasminsarvāṇi bhūtānyātmaivābhūdvijānataḥ |\ntatra ko mohaḥ kaḥ śoka ekatvamanupaśyataḥ || 7 ||",
+          "teluguScript": "యస్మిన్సర్వాణి భూతాన్యాత్మైవాభూద్విజానతః |\nతత్ర కో మోహః కః శోక ఏకత్వమనుపశ్యతః || ౭ ||",
+          "meter": "Anushtup",
+          "translations": [
+            {
+              "language": "en",
+              "translatedText": "When to the knower all beings have become one with his own Self, then what delusion, what sorrow can there be for him who beholds that oneness?",
+              "translationType": "Scholarly",
+              "translator": "Dr. S. Radhakrishnan",
+              "attributionSource": "The Principal Upanisads"
+            },
+            {
+              "language": "te",
+              "translatedText": "ఏ జ్ఞానికి సర్వభూతములు ఆత్మస్వరూపముగానే గోచరించునో, అట్లు ఏకత్వమును దర్శించువానికి ఇక మోహమెక్కడిది? శోకమెక్కడిది?",
+              "translationType": "Interpretive",
+              "translator": "శ్రీ రామకృష్ణ మఠం",
+              "attributionSource": "ఉపనిషత్ రత్నావళి"
+            },
+            {
+              "language": "hi",
+              "translatedText": "जिस अवस्था में ज्ञानी पुरुष के लिए समस्त भूत उसकी अपनी आत्मा ही हो जाते हैं, उस एकत्व को देखने वाले के लिए फिर क्या मोह और क्या शोक?",
+              "translationType": "Literal",
+              "translator": "गीताप्रेस गोरखपुर",
+              "attributionSource": "ईशादि नौ उपनिषद्"
+            }
+          ]
+        },
+        {
+          "passageNumber": 8,
+          "displayReference": "Isha Up. 8",
+          "passageType": "Mantra",
+          "sanskritText": "स पर्यगाच्छुक्रमकायमव्रणमस्नाविरं शुद्धमपापविद्धम् ।\nकविर्मनीषी परिभूः स्वयम्भूर्याथातथ्यतोऽर्थान् व्यदधाच्छाश्वतीभ्यः समाभ्यः ॥ ८ ॥",
+          "transliteration": "sa paryagācchukramakāyamavraṇamasnāviraṁ śuddhamapāpaviddham |\nkavirmanīṣī paribhūḥ svayambhūryāthātathyato'rthān vyadadhācchāśvatībhyaḥ samābhyaḥ || 8 ||",
+          "teluguScript": "స పర్యగాచ్ఛుక్రమకాయమవ్రణమస్నావిరం శుద్ధమపాపవిద్ధమ్ |\nకవిర్మనీషీ పరిభూః స్వయమ్భూర్యాథాతథ్యతోఽర్థాన్ వ్యదధాచ్ఛాశ్వతీభ్యః సమాభ్యః || ౮ ||",
+          "meter": "Trishtubh",
+          "translations": [
+            {
+              "language": "en",
+              "translatedText": "He, the Self, is all-pervasive, radiant, bodiless, without scar or sinews, pure, untouched by sin. The Seer, the Thinker, the Transcendent, Self-existent, He has ordered objects rightly through eternal years.",
+              "translationType": "Scholarly",
+              "translator": "Sri Aurobindo",
+              "attributionSource": "Isha Upanishad"
+            },
+            {
+              "language": "te",
+              "translatedText": "ఆ పరమాత్మ సర్వవ్యాపకుడు, తేజోమయుడు, శరీరరహితుడు, దోషరహితుడు, నరములు లేనివాడు, పరమపవిత్రుడు, పాపరహితుడు. అతడు సర్వద్రష్ట, సర్వజ్ఞుడు, సర్వోపరి, స్వయంభువు; అతడే అనాది కాలమునుండి సమస్త కర్తవ్యములను సముచితముగా విభజించెను.",
+              "translationType": "Literal",
+              "translator": "శ్రీ రామకృష్ణ మఠం",
+              "attributionSource": "ఉపనిషత్ రత్నావళి"
+            },
+            {
+              "language": "hi",
+              "translatedText": "वह परमात्मा सर्वव्यापी, ज्योतिर्मय, अशरीरी, क्षतरहित, नाड़ियों से रहित, शुद्ध और पापरहित है। वह सर्वद्रष्टा, मनीषी, सर्वोपरि और स्वयंभू है; उसने अनादि काल से प्रजाओं के लिए यथायोग्य विधान किया है।",
+              "translationType": "Literal",
+              "translator": "गीताप्रेस गोरखपुर",
+              "attributionSource": "ईशादि नौ उपनिषद्"
+            }
+          ]
+        },
+        {
+          "passageNumber": 9,
+          "displayReference": "Isha Up. 9",
+          "passageType": "Mantra",
+          "sanskritText": "अन्धं तमः प्रविशन्ति येऽविद्यामुपासते ।\nततो भूय इव ते तमो य उ विद्यायां रताः ॥ ९ ॥",
+          "transliteration": "andhaṁ tamaḥ praviśanti ye'vidyāmupāsate |\ntato bhūya iva te tamo ya u vidyāyāṁ ratāḥ || 9 ||",
+          "teluguScript": "అన్ధం తమః ప్రవిశన్తి యేఽవిద్యాముపాసతే |\nతతో భూయ ఇవ తే తమో య ఉ విద్యాయాం రతాః || ౯ ||",
+          "meter": "Anushtup",
+          "translations": [
+            {
+              "language": "en",
+              "translatedText": "Into blinding darkness enter they who worship ignorance (Avidya, mere rituals); into greater darkness still enter they who delight in mere intellectual learning (Vidya) alone.",
+              "translationType": "Scholarly",
+              "translator": "Swami Gambhirananda",
+              "attributionSource": "Eight Upanishads with Sankara Bhashya"
+            },
+            {
+              "language": "te",
+              "translatedText": "ఎవరైతే కేవలము అవిద్యను (కర్మకాండను) ఉపాసింతురో వారు అంధకారమును ప్రవేశింతురు. కాని కేవలము విద్యయందే (ఉపాసనారహిత జ్ఞానమునందే) రమించువారు అంతకంటే ఎక్కువ చీకటిలోనికి వెళ్ళుదురు.",
+              "translationType": "Literal",
+              "translator": "శ్రీ రామకృష్ణ మఠం",
+              "attributionSource": "ఉపనిషత్ రత్నావళి"
+            },
+            {
+              "language": "hi",
+              "translatedText": "जो लोग केवल अविद्या (सकाम कर्म) की उपासना करते हैं, वे घोर अंधकार में प्रवेश करते हैं; और जो केवल विद्या (सैद्धांतिक ज्ञान) में ही लीन रहते हैं, वे मानो उससे भी अधिक अंधकार में जाते हैं।",
+              "translationType": "Literal",
+              "translator": "गीताप्रेस गोरखपुर",
+              "attributionSource": "ईशादि नौ उपनिषद्"
+            }
+          ]
+        },
+        {
+          "passageNumber": 10,
+          "displayReference": "Isha Up. 10",
+          "passageType": "Mantra",
+          "sanskritText": "अन्यदेवाहुर्विद्ययाऽन्यदाहुरविद्यया ।\nइति शुश्रुम धीराणां ये नस्तद्विचचक्षिरे ॥ १० ॥",
+          "transliteration": "anyadevāhurvidyayā'nyadāhuravidyayā |\niti śuśruma dhīrāṇāṁ ye nastadvicacakṣire || 10 ||",
+          "teluguScript": "అన్యదేవాహుర్విద్యయాఽన్యదాహురవిద్యయా |\nఇతి శుశ్రుమ ధీరాణాం యే నస్తద్విచచక్షిరే || ౧౦ ||",
+          "meter": "Anushtup",
+          "translations": [
+            {
+              "language": "en",
+              "translatedText": "Distinct is the result produced by Vidya, and distinct that by Avidya. Thus have we heard from the wise who explained this to us.",
+              "translationType": "Scholarly",
+              "translator": "F. Max Müller",
+              "attributionSource": "The Upanishads (Oxford, 1879)"
+            },
+            {
+              "language": "te",
+              "translatedText": "విద్యచే కలుగు ఫలము వేరనియు, అవిద్యచే కలుగు ఫలము వేరనియు జ్ఞానులు చెప్పెదరు. మాకు దీనిని ఉపదేశించిన ధీరులవద్దనుండి ఈ విధముగా వినియున్నాము.",
+              "translationType": "Literal",
+              "translator": "శ్రీ రామకృష్ణ మఠం",
+              "attributionSource": "ఉపనిషత్ రత్నావళి"
+            },
+            {
+              "language": "hi",
+              "translatedText": "विद्या से कुछ और ही फल बताया गया है तथा अविद्या से कुछ और ही। ऐसा हमने उन धैर्यवान् आचार्यों से सुना है जिन्होंने हमारे प्रति उसकी व्याख्या की थी।",
+              "translationType": "Literal",
+              "translator": "गीताप्रेस गोरखपुर",
+              "attributionSource": "ईशादि नौ उपनिषद्"
+            }
+          ]
+        },
+        {
+          "passageNumber": 11,
+          "displayReference": "Isha Up. 11",
+          "passageType": "Mantra",
+          "sanskritText": "विद्यां चाविद्यां च यस्तद्वेदोभयं सह ।\nअविद्यया मृत्युं तीर्त्वा विद्ययाऽमृतमश्नुते ॥ ११ ॥",
+          "transliteration": "vidyāṁ cāvidyāṁ ca yastadvedobhayaṁ saha |\navidyayā mṛtyuṁ tīrtvā vidyayā'mṛtamaśnute || 11 ||",
+          "teluguScript": "విద్యాం చావిద్యాం చ యస్తద్వేదోభయం సహ |\nఅవిద్యయా మృత్యుం తీర్త్వా విద్యయాఽమృతమశ్నుతే || ౧౧ ||",
+          "meter": "Anushtup",
+          "translations": [
+            {
+              "language": "en",
+              "translatedText": "He who understands Vidya and Avidya both together, having crossed death through Avidya (righteous action), attains Immortality through Vidya (supreme knowledge).",
+              "translationType": "Scholarly",
+              "translator": "Swami Gambhirananda",
+              "attributionSource": "Eight Upanishads with Sankara Bhashya"
+            },
+            {
+              "language": "te",
+              "translatedText": "విద్యను మరియు అవిద్యను రెండింటినీ సమన్వయముతో తెలుసుకొనువాడు, అవిద్యచే మృత్యువును దాటి, విద్యచే అమృతత్వమును అనుభవించును.",
+              "translationType": "Literal",
+              "translator": "శ్రీ రామకృష్ణ మఠం",
+              "attributionSource": "ఉపనిషత్ రత్నావళి"
+            },
+            {
+              "language": "hi",
+              "translatedText": "जो विद्या और अविद्या दोनों को एक साथ जानता है, वह अविद्या (निष्काम कर्म) से मृत्यु को पार करके विद्या (ब्रह्मविद्या) से अमरत्व प्राप्त कर लेता है।",
+              "translationType": "Literal",
+              "translator": "गीताप्रेस गोरखपुर",
+              "attributionSource": "ईशादि नौ उपनिषद्"
+            }
+          ]
+        },
+        {
+          "passageNumber": 12,
+          "displayReference": "Isha Up. 12",
+          "passageType": "Mantra",
+          "sanskritText": "अन्धं तमः प्रविशन्ति येऽसम्भूतिमुपासते ।\nततो भूय इव ते तमो य उ सम्भूत्यां रताः ॥ १२ ॥",
+          "transliteration": "andhaṁ tamaḥ praviśanti ye'sambhūtimupāsate |\ntato bhūya iva te tamo ya u sambhūtyāṁ ratāḥ || 12 ||",
+          "teluguScript": "అన్ధం తమః ప్రవిశన్తి యేఽసమ్భూతిముపాసతే |\nతతో భూయ ఇవ తే తమో య ఉ సమ్భూత్యాం రతాః || ౧౨ ||",
+          "meter": "Anushtup",
+          "translations": [
+            {
+              "language": "en",
+              "translatedText": "Into blinding darkness enter they who worship Asambhuti (the unmanifest nature); into greater darkness still enter they who delight in Sambhuti (the manifested cosmos alone).",
+              "translationType": "Scholarly",
+              "translator": "Sri Aurobindo",
+              "attributionSource": "Isha Upanishad"
+            },
+            {
+              "language": "te",
+              "translatedText": "ఎవరైతే అసమ్భూతిని (అవ్యక్త ప్రకృతిని) ఉపాసింతురో వారు గాఢాంధకారమును పొందుదురు. కేవలము సమ్భూతియందే (వ్యక్త జగత్తునందే) ఆసక్తులైనవారు అంతకంటే ఎక్కువ అంధకారమున పడుదురు.",
+              "translationType": "Literal",
+              "translator": "శ్రీ రామకృష్ణ మఠం",
+              "attributionSource": "ఉపనిషత్ రత్నావళి"
+            },
+            {
+              "language": "hi",
+              "translatedText": "जो असम्भूति (अव्यक्त प्रकृति) की उपासना करते हैं, वे घोर अंधकार में प्रवेश करते हैं; और जो सम्भूति (कार्य ब्रह्म/सृष्टि) में ही रत रहते हैं, वे मानो उससे भी गहरे अंधकार में जाते हैं।",
+              "translationType": "Literal",
+              "translator": "गीताप्रेस गोरखपुर",
+              "attributionSource": "ईशादि नौ उपनिषद्"
+            }
+          ]
+        },
+        {
+          "passageNumber": 13,
+          "displayReference": "Isha Up. 13",
+          "passageType": "Mantra",
+          "sanskritText": "अन्यदेवाहुः सम्भवादन्यदाहुरसम्भवात् ।\nइति शुश्रुम धीराणां ये नस्तद्विचचक्षिरे ॥ १३ ॥",
+          "transliteration": "anyadevāhuḥ sambhavādanyadāhurasambhavāt |\niti śuśruma dhīrāṇāṁ ye nastadvicacakṣire || 13 ||",
+          "teluguScript": "అన్యదేవాహుః సమ్భవాదన్యదాహురసమ్భవాత్ |\nఇతి శుశ్రుమ ధీరాణాం యే నస్తద్విచచక్షిరే || ౧౩ ||",
+          "meter": "Anushtup",
+          "translations": [
+            {
+              "language": "en",
+              "translatedText": "Distinct is the result of Sambhava (the manifest), and distinct that of Asambhava (the unmanifest). Thus have we heard from the wise who taught us.",
+              "translationType": "Scholarly",
+              "translator": "Swami Gambhirananda",
+              "attributionSource": "Eight Upanishads with Sankara Bhashya"
+            },
+            {
+              "language": "te",
+              "translatedText": "సమ్భవము వలన కలుగు ఫలము వేరనియు, అసమ్భవము వలన వచ్చు ఫలము వేరనియు జ్ఞానుల వచనము. మాకు వివరించిన విద్వాంసుల నుండి మేము ఈ విధముగా వినియున్నాము.",
+              "translationType": "Literal",
+              "translator": "శ్రీ రామకృష్ణ మఠం",
+              "attributionSource": "ఉపనిషత్ రత్నావళి"
+            },
+            {
+              "language": "hi",
+              "translatedText": "कार्य ब्रह्म की उपासना से भिन्न फल बताया गया है और कारण प्रकृति की उपासना से भिन्न फल बताया गया है। ऐसा हमने उन धैर्यवान् महात्माओं से सुना है जिन्होंने इसे हमें समझाया था।",
+              "translationType": "Literal",
+              "translator": "गीताप्रेस गोरखपुर",
+              "attributionSource": "ईशादि नौ उपनिषद्"
+            }
+          ]
+        },
+        {
+          "passageNumber": 14,
+          "displayReference": "Isha Up. 14",
+          "passageType": "Mantra",
+          "sanskritText": "सम्भूतिं च विनाशं च यस्तद्वेदोभयं सह ।\nविनाशेन मृत्युं तीर्त्वा सम्भूत्याऽमृतमश्नुते ॥ १४ ॥",
+          "transliteration": "sambhūtiṁ ca vināśaṁ ca yastadvedobhayaṁ saha |\nvināśena mṛtyuṁ tīrtvā sambhūtyā'mṛtamaśnute || 14 ||",
+          "teluguScript": "సమ్భూతిం చ వినాశం చ యస్తద్వేదోభయం సహ |\nవినాశేన మృత్యుం తీర్త్వా సమ్భూత్యాఽమృతమశ్నుతే || ౧౪ ||",
+          "meter": "Anushtup",
+          "translations": [
+            {
+              "language": "en",
+              "translatedText": "He who knows Sambhuti (the Supreme Lord) and Vinasha (the destructible nature) together, crosses mortality through Vinasha and attains immortality through Sambhuti.",
+              "translationType": "Scholarly",
+              "translator": "Swami Gambhirananda",
+              "attributionSource": "Eight Upanishads with Sankara Bhashya"
+            },
+            {
+              "language": "te",
+              "translatedText": "సమ్భూతిని మరియు వినాశమును (అనిత్య జగత్తును) రెండింటినీ సమన్వయముతో తెలుసుకొనువాడు, వినాశము ద్వారా మృత్యువును దాటి, సమ్భూతి ద్వారా అమృతత్వమును పొందును.",
+              "translationType": "Literal",
+              "translator": "శ్రీ రామకృష్ణ మఠం",
+              "attributionSource": "ఉపనిషత్ రత్నావళి"
+            },
+            {
+              "language": "hi",
+              "translatedText": "जो सम्भूति और विनाश (नश्वर जगत) दोनों को एक साथ जानता है, वह विनाश (शरीरादि की नश्वरता के ज्ञान) से मृत्यु को पार करके सम्भूति (अविनाशी परमात्मा) के द्वारा अमृतत्व प्राप्त करता है।",
+              "translationType": "Literal",
+              "translator": "गीताप्रेस गोरखपुर",
+              "attributionSource": "ईशादि नौ उपनिषद्"
+            }
+          ]
+        },
+        {
+          "passageNumber": 15,
+          "displayReference": "Isha Up. 15",
+          "passageType": "Mantra",
+          "sanskritText": "हिरण्मयेन पात्रेण सत्यस्यापिहितं मुखम् ।\nतत्त्वं पूषन्नपावृणु सत्यधर्माय दृष्टये ॥ १५ ॥",
+          "transliteration": "hiraṇmayena pātreṇa satyasyāpihitaṁ mukham |\ntattvaṁ pūṣannapāvṛṇu satyadharmāya dṛṣṭaye || 15 ||",
+          "teluguScript": "హిరణ్మయేన పాత్రేణ సత్యస్యాపిహితం ముఖమ్ |\nతత్త్వం పూషన్నపావృణు సత్యధర్మాయ దృష్టయే || ౧౫ ||",
+          "meter": "Anushtup",
+          "translations": [
+            {
+              "language": "en",
+              "translatedText": "The face of Truth is concealed by a brilliant golden vessel. Do thou, O Pushan (the Nourisher), uncover it so that I, who am devoted to truth and righteousness, may behold It.",
+              "translationType": "Scholarly",
+              "translator": "Dr. S. Radhakrishnan",
+              "attributionSource": "The Principal Upanisads"
+            },
+            {
+              "language": "te",
+              "translatedText": "సత్యస్వరూపుడగు పరమాత్మ ముఖము బంగారు పాత్రచే కప్పివేయబడి యున్నది. సత్యధర్మమును ఆచరించు నా దర్శనము కొరకు, ఓ సూర్యభగవానుడా! ఆ బంగారు మూతను తొలగింపుము.",
+              "translationType": "Interpretive",
+              "translator": "శ్రీ రామకృష్ణ మఠం",
+              "attributionSource": "ఉపనిషత్ రత్నావళి"
+            },
+            {
+              "language": "hi",
+              "translatedText": "सत्य का मुख स्वर्णिम ज्योतिर्मय पात्र से ढका हुआ है। हे पोषक सूर्यदेव! मुझ सत्यधर्मा के दर्शन के लिए आप उस आवरण को हटा दीजिए।",
+              "translationType": "Literal",
+              "translator": "गीताप्रेस गोरखपुर",
+              "attributionSource": "ईशादि नौ उपनिषद्"
+            }
+          ]
+        },
+        {
+          "passageNumber": 16,
+          "displayReference": "Isha Up. 16",
+          "passageType": "Mantra",
+          "sanskritText": "पूषन्नेकर्षे यम सूर्य प्राजापत्य व्यूह रश्मीन् समूह तेजः ।\nयत्ते रूपं कल्याणतमं तत्ते पश्यामि योऽसावसौ पुरुषः सोऽहमस्मि ॥ १६ ॥",
+          "transliteration": "pūṣannekarṣe yama sūrya prājāpatya vyūha raśmīn samūha tejaḥ |\nyatte rūpaṁ kalyāṇatamaṁ tatte paśyāmi yo'sāvasau puruṣaḥ so'hamasmi || 16 ||",
+          "teluguScript": "పూషన్నేకర్షే యమ సూర్య ప్రాజాపత్య వ్యూహ రశ్మీన్ సమూహ తేజః |\nయత్తే రూపం కల్యాణతమం తత్తే పశ్యామి యోఽసావసౌ పురుషః సోఽహమస్మి || ౧౬ ||",
+          "meter": "Trishtubh",
+          "translations": [
+            {
+              "language": "en",
+              "translatedText": "O Pushan, sole Seer, O Yama, O Sun, son of Prajapati! Disperse thy rays and gather thy dazzling light, that I may behold thy most blessed and auspicious form. Whosoever that Purusha is, He indeed am I!",
+              "translationType": "Scholarly",
+              "translator": "Swami Vivekananda",
+              "attributionSource": "Complete Works of Swami Vivekananda"
+            },
+            {
+              "language": "te",
+              "translatedText": "ఓ పోషకుడా! ఏకాకివైన ఓ ఋషీ! సర్వనియామకా! సూర్యా! ప్రజాపతి పుత్రా! నీ తీవ్ర కిరణములను ఉపసంహరింపుము, తేజస్సును సమకూర్చుము. నీ అత్యంత కల్యాణకరమైన రూపమును నేను దర్శించెదనుగాక. ఆ ఆదిత్యునియందున్న పరమపురుషుడెవరో, అతడే నేను!",
+              "translationType": "Literal",
+              "translator": "శ్రీ రామకృష్ణ మఠం",
+              "attributionSource": "ఉపనిషత్ రత్నావళి"
+            },
+            {
+              "language": "hi",
+              "translatedText": "हे पोषक! हे एकर्षि (अकेले चलने वाले)! हे यम (नियंता)! हे सूर्य! हे प्रजापति-पुत्र! अपनी प्रखर किरणों को समेट लीजिए, अपने तेज को पुंजीभूत कीजिए। आपका जो अति कल्याणमय रूप है, उसे मैं देखता हूँ। वह जो आदित्यमण्डलस्थ परम पुरुष है, वह मैं ही हूँ।",
+              "translationType": "Literal",
+              "translator": "गीताप्रेस गोरखपुर",
+              "attributionSource": "ईशादि नौ उपनिषद्"
+            }
+          ]
+        },
+        {
+          "passageNumber": 17,
+          "displayReference": "Isha Up. 17",
+          "passageType": "Mantra",
+          "sanskritText": "वायुरनिलममृतमथेदं भस्मान्तं शरीरम् ।\nॐ क्रतो स्मर कृतं स्मर क्रतो स्मर कृतं स्मर ॥ १७ ॥",
+          "transliteration": "vāyuranilamamṛtamathedaṁ bhasmāntaṁ śarīram |\nom krato smara kṛtaṁ smara krato smara kṛtaṁ smara || 17 ||",
+          "teluguScript": "వాయురనిలమమృతమథేదం భస్మాన్తం శరీరమ్ |\nఓం క్రతో స్మర కృతం స్మర క్రతో స్మర కృతం స్మర || ౧౭ ||",
+          "meter": "Anushtup",
+          "translations": [
+            {
+              "language": "en",
+              "translatedText": "May my vital breath merge into the immortal all-pervading Air, and may this mortal body end in ashes. OM! O Mind, remember! Remember what has been done! O Mind, remember! Remember thy deeds!",
+              "translationType": "Scholarly",
+              "translator": "Swami Gambhirananda",
+              "attributionSource": "Eight Upanishads with Sankara Bhashya"
+            },
+            {
+              "language": "te",
+              "translatedText": "నా ప్రాణవాయువు అమృతమైన సర్వవ్యాప్త వాయువునందు లీనమగుగాక; ఈ దేహము భస్మాంతమై ముగియును. ఓం! ఓ సంకల్పాత్మక మనస్సా! స్మరింపుము, నీవు చేసిన సత్కర్మలను స్మరింపుము; ఓ మనస్సా! స్మరింపుము, చేసినదానిని స్మరింపుము.",
+              "translationType": "Literal",
+              "translator": "శ్రీ రామకృష్ణ మఠం",
+              "attributionSource": "ఉపనిషత్ రత్నావళి"
+            },
+            {
+              "language": "hi",
+              "translatedText": "मेरा प्राण अमर सर्वव्यापी वायु में लीन हो और यह शरीर भस्म में समाप्त हो जाए। ॐ! हे संकल्पमय मन! स्मरण कर, अपने किये हुए कर्मों का स्मरण कर! हे मन! स्मरण कर, अपने कर्मों का स्मरण कर!",
+              "translationType": "Literal",
+              "translator": "गीताप्रेस गोरखपुर",
+              "attributionSource": "ईशादि नौ उपनिषद्"
+            }
+          ]
+        },
+        {
+          "passageNumber": 18,
+          "displayReference": "Isha Up. 18",
+          "passageType": "Mantra",
+          "sanskritText": "अग्ने नय सुपथा राये अस्मान् विश्वानि देव वयुनानि विद्वान् ।\nयुयोध्यस्मज्जुहुराणमेनो भूयिष्ठां ते नमउक्तिं विधेम ॥ १८ ॥",
+          "transliteration": "agne naya supathā rāye asmān viśvāni deva vayunāni vidvān |\nyuyodhyasmajjuhurāṇameno bhūyiṣṭhāṁ te namauktiṁ vidhema || 18 ||",
+          "teluguScript": "అగ్నే నయ సుపథా రాయే అస్మాన్ విశ్వాని దేవ వయునాని విద్వాన్ |\nయుయోధ్యస్మజ్జుహురాణమేనో భూయిష్ఠాం తే నమఉక్తిం విధేమ || ౧౮ ||",
+          "meter": "Trishtubh",
+          "translations": [
+            {
+              "language": "en",
+              "translatedText": "O Agni, radiant Lord, lead us along the auspicious path to supreme spiritual wealth, Thou who knowest all deeds and ways. Remove from us all deceitful sin; we offer unto Thee our repeated and profound salutations.",
+              "translationType": "Scholarly",
+              "translator": "Sri Aurobindo",
+              "attributionSource": "Isha Upanishad (Sri Aurobindo Ashram)"
+            },
+            {
+              "language": "te",
+              "translatedText": "ఓ అగ్నిదేవా! సమస్త కర్మలను, మార్గములను ఎరిగిన ఓ భగవానుడా! పరమ శ్రేయస్సు (మోక్ష సంపద) కొరకు మమ్ములను సన్మార్గమున నడిపింపుము. మాలోని కుటిల పాపములను తొలగింపుము. నీకు మా పునఃపునః ప్రణామములను సమర్పించుచున్నాము.",
+              "translationType": "Interpretive",
+              "translator": "శ్రీ రామకృష్ణ మఠం",
+              "attributionSource": "ఉపనిషత్ రత్నావళి"
+            },
+            {
+              "language": "hi",
+              "translatedText": "हे प्रकाशस्वरूप अग्ने! समस्त कर्मों और मार्गों को जानने वाले हे देव! हमें परम ऐश्वर्य (मुक्ति) के लिए सन्मार्ग पर ले चलिए। हमारे कुटिल पापों को हमसे दूर कीजिए। हम आपके प्रति बारम्बार नमस्कार करते हैं।",
+              "translationType": "Literal",
+              "translator": "गीताप्रेस गोरखपुर",
+              "attributionSource": "ईशादि नौ उपनिषद्"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

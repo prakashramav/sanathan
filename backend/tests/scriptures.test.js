@@ -1,0 +1,131 @@
+const request = require('supertest');
+const app = require('../src/app');
+const runSeed = require('../scripts/seedDataFunc');
+const { ScriptureCategory, Scripture, Chapter, Passage, Translation } = require('../src/models');
+const { auditScriptureDatabase, compressNumberRanges } = require('../src/services/scriptureAuditService');
+
+describe('Scripture & Content API (/api/v1)', () => {
+  let category, scripture, chapter, passage;
+
+  beforeEach(async () => {
+    category = await ScriptureCategory.create({
+      name: 'Itihasas',
+      slug: 'itihasas',
+      sanskritName: 'इतिहास',
+      traditionalClassification: 'Itihasa',
+    });
+
+    scripture = await Scripture.create({
+      title: 'Bhagavad Gita',
+      transliteratedTitle: 'Śrīmadbhagavadgītā',
+      sanskritTitle: 'श्रीमद्भगवद्गीता',
+      slug: 'bhagavad-gita',
+      categoryId: category._id,
+      status: 'PUBLISHED',
+      isFeatured: true,
+    });
+
+    chapter = await Chapter.create({
+      scriptureId: scripture._id,
+      editionId: new (require('mongoose')).Types.ObjectId(),
+      chapterNumber: 2,
+      title: 'Sankhya Yoga',
+      transliteratedTitle: 'Sāṅkhyayogaḥ',
+      sanskritTitle: 'साङ्ख्ययोगः',
+    });
+
+    passage = await Passage.create({
+      scriptureId: scripture._id,
+      editionId: chapter.editionId,
+      chapterId: chapter._id,
+      passageNumber: 47,
+      displayReference: 'BG 2.47',
+      sanskritText: 'कर्मण्येवाधिकारस्ते मा फलेषु कदाचन ।',
+      transliteration: 'karmaṇyevādhikāraste mā phaleṣu kadācana',
+      status: 'PUBLISHED',
+    });
+
+    await Translation.create({
+      passageId: passage._id,
+      language: 'en',
+      translatedText: 'Your right is to work only, never to its fruits.',
+      translator: 'Swami Swarupananda',
+      attributionSource: 'Srimad Bhagavad-Gita (1909)',
+      status: 'PUBLISHED',
+    });
+  });
+
+  test('GET /api/v1/categories should list active categories', async () => {
+    const res = await request(app).get('/api/v1/categories');
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.categories.length).toBeGreaterThan(0);
+    expect(res.body.data.categories[0].slug).toBe('itihasas');
+  });
+
+  test('GET /api/v1/scriptures/featured should return featured scriptures', async () => {
+    const res = await request(app).get('/api/v1/scriptures/featured');
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.scriptures[0].slug).toBe('bhagavad-gita');
+  });
+
+  test('GET /api/v1/passages/daily/shloka should return authenticated daily shloka', async () => {
+    const res = await request(app).get('/api/v1/passages/daily/shloka');
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.shloka).toBeDefined();
+    expect(res.body.data.shloka.sanskritText).toContain('कर्मण्येवाधिकारस्ते');
+    expect(res.body.data.shloka.translations.length).toBe(1);
+    expect(res.body.data.shloka.translations[0].language).toBe('en');
+  });
+
+  test('GET /api/v1/search should find passage by Sanskrit or transliterated keyword', async () => {
+    const res = await request(app).get('/api/v1/search?q=karma');
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.passages.length).toBeGreaterThan(0);
+    expect(res.body.data.passages[0].displayReference).toBe('BG 2.47');
+  });
+
+  test('auditScriptureDatabase accurately measures completeness, translations, licensing, and missing canonical verses of runSeed()', async () => {
+    expect(compressNumberRanges([3, 5, 6, 7, 10])).toEqual(['3', '5-7', '10']);
+
+    await runSeed();
+    const audit = await auditScriptureDatabase();
+
+    expect(audit.totals.scriptures).toBe(3);
+    expect(audit.totals.editions).toBe(3);
+    expect(audit.totals.passages).toBe(29);
+    expect(audit.totals.translations).toBe(87);
+
+    const isha = audit.scriptures.find((s) => s.slug === 'isha-upanishad');
+    expect(isha).toBeDefined();
+    expect(isha.seededPassages).toBe(18);
+    expect(isha.missingPassagesCount).toBe(0);
+    expect(isha.passagesMissingSanskrit).toEqual([]);
+    expect(isha.passagesMissingIast).toEqual([]);
+    expect(isha.passagesMissingTranslations).toEqual([]);
+    expect(isha.editions[0].spdxLicenseId).toBe('CC-PD-Mark');
+    expect(isha.passagesMissingEditionOrCitation).toEqual([]);
+    expect(isha.translationsMissingAttribution).toEqual([]);
+    expect(isha.translationsMissingLicensing).toEqual([]);
+
+    const gita = audit.scriptures.find((s) => s.slug === 'bhagavad-gita');
+    expect(gita).toBeDefined();
+    expect(gita.seededChapters).toBe(18);
+    expect(gita.seededPassages).toBe(10);
+    expect(gita.missingPassagesCount).toBe(690);
+    expect(gita.passagesMissingSanskrit).toEqual([]);
+    expect(gita.passagesMissingIast).toEqual([]);
+    expect(gita.passagesMissingTranslations).toEqual([]);
+
+    // Clean seed produces zero mixed-script anomalies; verify detector catches injected Telugu-in-Devanagari contamination
+    expect(audit.mixedScriptAnomalies).toEqual([]);
+
+    const ch = await Chapter.findOne({ title: /Isha Upanishad/i });
+    await Chapter.updateOne({ _id: ch._id }, { $set: { sanskritTitle: 'ईशावास्योपनिషత్ सम्पूर्णम्' } });
+    const auditWithAnomaly = await auditScriptureDatabase();
+    expect(auditWithAnomaly.mixedScriptAnomalies.some((a) => a.ref === 'isha-upanishad ch.1')).toBe(true);
+  });
+});
