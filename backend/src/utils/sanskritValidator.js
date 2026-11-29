@@ -13,7 +13,7 @@ const DEVANAGARI_RE = /[\u0900-\u097F]/;
 const NON_DEVANAGARI_INDIC_RE = /[\u0980-\u09FF\u0A00-\u0A7F\u0A80-\u0AFF\u0B00-\u0B7F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F]/g;
 const TELUGU_RE = /[\u0C00-\u0C7F]/;
 const IAST_DIACRITICS_RE = /[āīūṛṝḷḹṃḥṭḍṇśṣñṅṁĀĪŪṚṜḶḸṂḤṬḌṆŚṢÑṄṀ]/;
-const TELUGU_PROSE_HINT_RE = /(?:^|[\s:;,।॥!?])(పలికెను|చెప్పెను|కొరకు|యొక్క|ద్వారా|వలన|కాని|చేయుచున్న|మాత్రమే)(?=$|[\s:;,।॥!?])/u;
+const TELUGU_PROSE_HINT_RE = /(?:^|[\s:;,।॥!?])(పలికెను|చెప్పెను|కొరకు|యొక్క|వలన|చేయుచున్న|మాత్రమే)(?=$|[\s:;,।॥!?])/u;
 
 /**
  * Normalize line endings and apply Unicode NFC normalization WITHOUT removing

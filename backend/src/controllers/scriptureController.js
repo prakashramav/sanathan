@@ -3,7 +3,7 @@ const { successResponse, errorResponse } = require('../utils/response');
 
 const listScriptures = async (req, res, next) => {
   try {
-    const { category, page = 1, limit = 150 } = req.query;
+    const { category, page = 1, limit = 300 } = req.query;
     const query = { status: 'PUBLISHED' };
 
     if (category) {

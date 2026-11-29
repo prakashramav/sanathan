@@ -236,4 +236,222 @@ describe('Epic Hierarchical Reader & Non-OOM Single-Chapter Fetching', () => {
     expect(screen.getByRole('button', { name: /All Mandalas/i })).toBeInTheDocument();
     expect(screen.getByText('Read Sukta')).toBeInTheDocument();
   });
+
+  test('ScriptureDetailPage renders Skandhas & Adhyayas for Srimad Bhagavata Purana', async () => {
+    api.get.mockResolvedValueOnce({
+      success: true,
+      data: {
+        scripture: {
+          title: 'Srimad Bhagavata Purana',
+          slug: 'bhagavata-purana',
+          sanskritTitle: 'श्रीमद्भागवतपुराणम्',
+          transliteratedTitle: 'Śrīmadbhāgavatapurāṇam',
+          traditionalAuthor: 'Maharshi Veda Vyasa',
+          description: '12 Skandhas.',
+          totalChapters: 335,
+          totalPassages: 14100,
+        },
+        sections: [
+          { _id: 'bg-s1', sectionType: 'Skandha', sectionNumber: 1, title: 'Skandha 1', sanskritTitle: 'प्रथमः स्कन्धः', order: 1 },
+        ],
+        chapters: [
+          { _id: 'bg-c1', chapterNumber: 1, sectionNumber: 1, localChapterNumber: 1, title: 'Skandha 1 — Adhyaya 1', sanskritTitle: 'स्कन्धः १ — अध्यायः १', passageCount: 23, summary: 'Questions of the Sages.' },
+        ],
+        editions: [{ name: 'Srimad Bhagavata Purana — Critical Edition', isDefault: true }],
+      },
+    });
+
+    render(<ScriptureDetailPage params={{ slug: 'bhagavata-purana' }} />);
+
+    expect(await screen.findByRole('heading', { name: 'Srimad Bhagavata Purana' })).toBeInTheDocument();
+    expect(screen.getByText('Skandhas & Adhyayas')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /All Skandhas/i })).toBeInTheDocument();
+    expect(screen.getByText('Read Adhyaya')).toBeInTheDocument();
+  });
+
+  test('ScriptureDetailPage distinguishes Kautilya Arthashastra (Adhikaranas & Adhyayas) from Atharvaveda (Kandas & Suktas) on Book sections', async () => {
+    api.get.mockResolvedValueOnce({
+      success: true,
+      data: {
+        scripture: {
+          title: 'Kautilya Arthashastra',
+          slug: 'kautilya-arthashastra',
+          sanskritTitle: 'कौटिलीयम् अर्थशास्त्रम्',
+          transliteratedTitle: 'Kauṭilīyam Arthaśāstram',
+          traditionalAuthor: 'Acharya Kautilya',
+          description: '15 Adhikaranas.',
+          totalChapters: 150,
+          totalPassages: 5421,
+        },
+        sections: [
+          { _id: 'kar-b1', sectionType: 'Book', sectionNumber: 1, title: 'Book I — Concerning Discipline', sanskritTitle: 'प्रथममधिकरणम् — विनयाधिकारिकम्', order: 1 },
+        ],
+        chapters: [
+          { _id: 'kar-c1', chapterNumber: 1, sectionNumber: 1, localChapterNumber: 1, title: 'Book 1 — Chapter 1', sanskritTitle: 'अधिकरणम् 1 — अध्यायः 1', passageCount: 24, summary: 'Enumeration of sciences.' },
+        ],
+        editions: [{ name: 'Kautilya Arthashastra — Canonical Multilingual Edition', isDefault: true }],
+      },
+    });
+
+    render(<ScriptureDetailPage params={{ slug: 'kautilya-arthashastra' }} />);
+
+    expect(await screen.findByRole('heading', { name: 'Kautilya Arthashastra' })).toBeInTheDocument();
+    expect(screen.getByText('Adhikaranas & Adhyayas')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /All Adhikaranas/i })).toBeInTheDocument();
+    expect(screen.getByText('Read Adhyaya')).toBeInTheDocument();
+  });
+
+  test('ScriptureDetailPage renders Adhyayas & Padas for Panini Ashtadhyayi without altering epic Ramayana Kandas & Sargas', async () => {
+    api.get.mockResolvedValueOnce({
+      success: true,
+      data: {
+        scripture: {
+          title: 'Panini Ashtadhyayi',
+          slug: 'panini-ashtadhyayi',
+          sanskritTitle: 'अष्टाध्यायी',
+          transliteratedTitle: 'Aṣṭādhyāyī',
+          traditionalAuthor: 'Maharshi Panini',
+          description: '8 Adhyayas / 32 Padas.',
+          totalChapters: 32,
+          totalPassages: 3979,
+        },
+        sections: [
+          { _id: 'ast-a1', sectionType: 'Part', sectionNumber: 1, title: 'Adhyaya 1 (Prathama Adhyaya)', sanskritTitle: 'अध्यायः १', order: 1 },
+        ],
+        chapters: [
+          { _id: 'ast-c1', chapterNumber: 1, sectionNumber: 1, localChapterNumber: 1, title: 'Adhyaya 1 — Pada 1', sanskritTitle: 'अध्यायः १ — पादः १', passageCount: 75, summary: 'Technical definitions.' },
+        ],
+        editions: [{ name: 'Panini Ashtadhyayi — Canonical Multilingual Edition', isDefault: true }],
+      },
+    });
+
+    render(<ScriptureDetailPage params={{ slug: 'panini-ashtadhyayi' }} />);
+
+    expect(await screen.findByRole('heading', { name: 'Panini Ashtadhyayi' })).toBeInTheDocument();
+    expect(screen.getByText('Adhyayas & Padas')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /All Adhyayas/i })).toBeInTheDocument();
+    expect(screen.getByText('Read Pada')).toBeInTheDocument();
+  });
+
+  test('ScriptureDetailPage renders Adhyayas & Ahnikas for Nyaya Sutras and Adhyayas & Padas for Brahma Sutras', async () => {
+    api.get.mockResolvedValueOnce({
+      success: true,
+      data: {
+        scripture: {
+          title: 'Nyaya Sutras',
+          slug: 'nyaya-sutras',
+          sanskritTitle: 'न्यायसूत्राणि',
+          transliteratedTitle: 'Nyāyasūtrāṇi',
+          traditionalAuthor: 'Maharshi Akshapada Gautama',
+          description: '5 Adhyayas / 10 Ahnikas.',
+          totalChapters: 10,
+          totalPassages: 530,
+        },
+        sections: [
+          { _id: 'nys-a1', sectionType: 'Part', sectionNumber: 1, title: 'Adhyaya 1', sanskritTitle: 'अध्यायः १', order: 1 },
+        ],
+        chapters: [
+          { _id: 'nys-c1', chapterNumber: 1, sectionNumber: 1, localChapterNumber: 1, title: 'Adhyaya 1 — Ahnika 1', sanskritTitle: 'प्रथमाध्यायस्य प्रथममाह्निकम्', passageCount: 41, summary: '' },
+        ],
+        editions: [{ name: 'Nyaya Sutras — Canonical Multilingual Edition', isDefault: true }],
+      },
+    });
+
+    const first = render(<ScriptureDetailPage params={{ slug: 'nyaya-sutras' }} />);
+    expect(await screen.findByRole('heading', { name: 'Nyaya Sutras' })).toBeInTheDocument();
+    expect(screen.getByText('Adhyayas & Ahnikas')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /All Adhyayas/i })).toBeInTheDocument();
+    expect(screen.getByText('Read Ahnika')).toBeInTheDocument();
+    first.unmount();
+
+    api.get.mockResolvedValueOnce({
+      success: true,
+      data: {
+        scripture: {
+          title: 'Brahma Sutras (Vedanta Sutras)',
+          slug: 'brahma-sutras',
+          sanskritTitle: 'वेदान्तदर्शनम् (ब्रह्मसूत्रम्)',
+          transliteratedTitle: 'Brahmasūtram (Vedāntadarśanam)',
+          traditionalAuthor: 'Maharshi Badarayana Vyasa',
+          description: '4 Adhyayas / 16 Padas.',
+          totalChapters: 16,
+          totalPassages: 556,
+        },
+        sections: [
+          { _id: 'brs-a1', sectionType: 'Part', sectionNumber: 1, title: 'Adhyaya 1', sanskritTitle: 'प्रथमोऽध्यायः', order: 1 },
+        ],
+        chapters: [
+          { _id: 'brs-c1', chapterNumber: 1, sectionNumber: 1, localChapterNumber: 1, title: 'Adhyaya 1 — Pada 1', sanskritTitle: 'प्रथमोऽध्यायः — प्रथमः पादः', passageCount: 31, summary: '' },
+        ],
+        editions: [{ name: 'Brahma Sutras — Canonical Multilingual Edition', isDefault: true }],
+      },
+    });
+
+    render(<ScriptureDetailPage params={{ slug: 'brahma-sutras' }} />);
+    expect(await screen.findByRole('heading', { name: 'Brahma Sutras (Vedanta Sutras)' })).toBeInTheDocument();
+    expect(screen.getByText('Adhyayas & Padas')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /All Adhyayas/i })).toBeInTheDocument();
+    expect(screen.getByText('Read Pada')).toBeInTheDocument();
+  });
+
+  test('ScriptureDetailPage renders Adhyayas & Prakaranas for Yajnavalkya Smriti and Parts & Titles for Narada Smriti', async () => {
+    api.get.mockResolvedValueOnce({
+      success: true,
+      data: {
+        scripture: {
+          title: 'Yajnavalkya Smriti',
+          slug: 'yajnavalkya-smriti',
+          sanskritTitle: 'याज्ञवल्क्यस्मृतिः',
+          transliteratedTitle: 'Yājñavalkyasmṛtiḥ',
+          traditionalAuthor: 'Maharshi Yajnavalkya',
+          description: '3 Adhyayas / 44 Prakaranas.',
+          totalChapters: 44,
+          totalPassages: 1011,
+        },
+        sections: [
+          { _id: 'yjv-a1', sectionType: 'Part', sectionNumber: 1, title: 'Adhyaya 1 — Achara Adhyaya', sanskritTitle: 'आचाराध्यायः', order: 1 },
+        ],
+        chapters: [
+          { _id: 'yjv-c1', chapterNumber: 1, sectionNumber: 1, localChapterNumber: 1, title: 'Achara 1 — उपोद्घातप्रकरणम्', sanskritTitle: 'उपोद्घातप्रकरणम्', passageCount: 9, summary: '' },
+        ],
+        editions: [{ name: 'Yajnavalkya Smriti — Canonical Multilingual Edition', isDefault: true }],
+      },
+    });
+
+    const first = render(<ScriptureDetailPage params={{ slug: 'yajnavalkya-smriti' }} />);
+    expect(await screen.findByRole('heading', { name: 'Yajnavalkya Smriti' })).toBeInTheDocument();
+    expect(screen.getByText('Adhyayas & Prakaranas')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /All Adhyayas/i })).toBeInTheDocument();
+    expect(screen.getByText('Read Prakarana')).toBeInTheDocument();
+    first.unmount();
+
+    api.get.mockResolvedValueOnce({
+      success: true,
+      data: {
+        scripture: {
+          title: 'Narada Smriti',
+          slug: 'narada-smriti',
+          sanskritTitle: 'नारदस्मृतिः',
+          transliteratedTitle: 'Nāradasmṛtiḥ',
+          traditionalAuthor: 'Devarshi Narada Tradition',
+          description: 'Matrikas & Vyavaharapadani.',
+          totalChapters: 22,
+          totalPassages: 932,
+        },
+        sections: [
+          { _id: 'nrd-p1', sectionType: 'Part', sectionNumber: 1, title: 'Part I — Matrikas', sanskritTitle: 'मातृकाः', order: 1 },
+        ],
+        chapters: [
+          { _id: 'nrd-c1', chapterNumber: 1, sectionNumber: 1, localChapterNumber: 1, title: 'Matrika 1 — व्यवहारः', sanskritTitle: 'व्यवहारः', passageCount: 74, summary: '' },
+        ],
+        editions: [{ name: 'Narada Smriti — Canonical Multilingual Edition', isDefault: true }],
+      },
+    });
+
+    render(<ScriptureDetailPage params={{ slug: 'narada-smriti' }} />);
+    expect(await screen.findByRole('heading', { name: 'Narada Smriti' })).toBeInTheDocument();
+    expect(screen.getByText('Parts & Titles')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /All Parts/i })).toBeInTheDocument();
+    expect(screen.getByText('Read Title')).toBeInTheDocument();
+  });
 });

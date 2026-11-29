@@ -86,7 +86,7 @@ describe('Scripture & Content API (/api/v1)', () => {
     const res = await request(app).get('/api/v1/scriptures');
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
-    expect(res.body.meta.limit).toBe(150);
+    expect(res.body.meta.limit).toBe(300);
     expect(res.body.data.scriptures.length).toBe(25);
   });
 

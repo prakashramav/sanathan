@@ -73,7 +73,7 @@ export default function ScriptureDetailPage({ params }) {
   }
 
   const primaryEdition = editions[0];
-  const topLabels = getEpicUnitLabels(sections[0]?.sectionType);
+  const topLabels = getEpicUnitLabels(sections[0]?.sectionType, scripture.slug);
   const firstChapterNum = chapters[0]?.chapterNumber || 1;
   const firstLocalNum = chapters[0]?.localChapterNumber || firstChapterNum;
   const sectionById = new Map(sections.map((s) => [s._id, s]));
@@ -191,7 +191,7 @@ export default function ScriptureDetailPage({ params }) {
             const sec = ch.sectionId
               ? sectionById.get(ch.sectionId)
               : sections.find((s) => s.sectionNumber === ch.sectionNumber);
-            const chapterLabels = getEpicUnitLabels(sec?.sectionType || sections[0]?.sectionType);
+            const chapterLabels = getEpicUnitLabels(sec?.sectionType || sections[0]?.sectionType, scripture.slug);
             const badgeNum = ch.localChapterNumber || ch.chapterNumber;
             return (
             <Link

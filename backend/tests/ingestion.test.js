@@ -1283,4 +1283,912 @@ describe('Phase 2 Bhagavad Gita Ingestion & Sanskrit Processing', () => {
     expect(passRes.body.data.passages[0].displayReference).toBe('RV 1.1.1');
     expect(passRes.body.data.passages[0].translations).toHaveLength(2);
   }, 25000);
+
+  test('Purana approveBatch promotes DRAFT SkandhaAdhyayaShloka Bhagavata Edition with EN & Potana TE translations to PUBLISHED', async () => {
+    await seedSourceRegistry();
+    const editorUser = await User.findOne({ email: 'editor@sanatana-dharma.org' });
+    const saSource = await SourceRegistry.findOne({ sourceKey: 'sanskrit-wikisource-puranas' });
+    const enSource = await SourceRegistry.findOne({ sourceKey: 'subbarau-1928-bhagavata-purana-en' });
+    const teSource = await SourceRegistry.findOne({ sourceKey: 'potana-te-bhagavatam' });
+
+    const puranaCat =
+      (await ScriptureCategory.findOne({ slug: 'puranas' })) ||
+      (await ScriptureCategory.create({
+        name: 'Puranas',
+        slug: 'puranas',
+        sanskritName: 'पुराणानि',
+        traditionalClassification: 'Purana',
+      }));
+
+    const bgpScripture = await Scripture.create({
+      title: 'Srimad Bhagavata Purana',
+      transliteratedTitle: 'Śrīmadbhāgavatapurāṇam',
+      sanskritTitle: 'श्रीमद्भागवतपुराणम्',
+      slug: 'bhagavata-purana',
+      categoryId: puranaCat._id,
+      structuralType: 'SkandhaAdhyayaShloka',
+      status: 'DRAFT',
+      totalChapters: 0,
+      totalPassages: 0,
+    });
+
+    const bgpEdition = await Edition.create({
+      scriptureId: bgpScripture._id,
+      name: 'Srimad Bhagavata Purana — Canonical Multilingual Critical Edition',
+      editor: 'sa.wikisource.org + S. Subba Rau (1928) + Bammera Potana',
+      publisher: 'Sanatana Dharma Verified Canonical Digital Preservation',
+      license: 'CC BY-SA 4.0',
+      copyrightStatus: 'OPEN_LICENSE',
+      spdxLicenseId: 'CC-BY-SA-4.0',
+      numberingConvention: 'STANDARD',
+      verificationStatus: 'PENDING_REVIEW',
+      isDefault: false,
+      status: 'DRAFT',
+    });
+
+    const skandha1 = await Section.create({
+      editionId: bgpEdition._id,
+      sectionType: 'Skandha',
+      sectionNumber: 1,
+      title: 'Skandhaḥ 1',
+      sanskritTitle: 'स्कन्धः १',
+      order: 1,
+    });
+
+    const adh1 = await Chapter.create({
+      scriptureId: bgpScripture._id,
+      editionId: bgpEdition._id,
+      sectionId: skandha1._id,
+      sectionNumber: 1,
+      localChapterNumber: 1,
+      chapterNumber: 1,
+      title: 'Skandha 1 — Adhyaya 1',
+      sanskritTitle: 'स्कन्धः १ — अध्यायः १',
+      passageCount: 1,
+      order: 1,
+      canonicalChapterCode: 'BGP.01.001',
+    });
+
+    const p1 = await Passage.create({
+      scriptureId: bgpScripture._id,
+      editionId: bgpEdition._id,
+      chapterId: adh1._id,
+      sectionNumber: 1,
+      localChapterNumber: 1,
+      passageNumber: 1,
+      displayReference: 'BGP 1.1.1',
+      passageType: 'Shloka',
+      sanskritText: 'जन्माद्यस्य यतोऽन्वयादितरतश्चार्थेष्वभिज्ञः स्वराट् । सत्यं परं धीमहि ॥ १ ॥',
+      transliteration: 'janmādyasya yato’nvayāditarataścārtheṣvabhijñaḥ svarāṭ | satyaṃ paraṃ dhīmahi || 1 ||',
+      teluguScript: 'జన్మాద్యస్య యతోఽన్వయాదితరతశ్చార్థేష్వభిజ్ఞః స్వరాట్ | సత్యం పరం ధీమహి || ౧ ||',
+      status: 'IN_REVIEW',
+      verificationStatus: 'PENDING_REVIEW',
+      canonicalVerseId: 'BGP.01.001.001',
+      rawSourceText: 'जन्माद्यस्य यतोऽन्वयादितरतश्चार्थेष्वभिज्ञः स्वराट् । सत्यं परं धीमहि ॥ १ ॥',
+      sourceId: saSource._id,
+    });
+
+    const tEn = await Translation.create({
+      passageId: p1._id,
+      language: 'en',
+      translatedText: 'We meditate on the Supreme Truth from Whom originate creation, sustenance, and dissolution.',
+      translationType: 'Literal',
+      translator: 'S. Subba Rau (1928)',
+      attributionSource: 'subbarau-1928-bhagavata-purana-en',
+      status: 'IN_REVIEW',
+      verificationStatus: 'PENDING_REVIEW',
+      canonicalVerseId: 'BGP.01.001.001',
+      canonicalSpanIds: ['BGP.01.001.001'],
+      editionId: bgpEdition._id,
+      sourceId: enSource._id,
+      isMachineGenerated: false,
+    });
+
+    const tTe = await Translation.create({
+      passageId: p1._id,
+      language: 'te',
+      translatedText: 'శ్రీమద్భాగవత ప్రథమ స్కంధ అవతారిక — బమ్మెర పోతన తెలుగు పద్యభాగవతము.',
+      translationType: 'Interpretive',
+      translator: 'Bammera Potana (15th c., Andhra Maha Bhagavatam)',
+      attributionSource: 'potana-te-bhagavatam',
+      status: 'IN_REVIEW',
+      verificationStatus: 'PENDING_REVIEW',
+      canonicalVerseId: 'BGP.01.001.001',
+      canonicalSpanIds: ['BGP.01.001.001'],
+      editionId: bgpEdition._id,
+      sourceId: teSource._id,
+      isMachineGenerated: false,
+    });
+
+    const bgpBatch = await IngestionBatch.create({
+      batchCode: 'BGP-B01-TEST',
+      sourceId: saSource._id,
+      scriptureId: bgpScripture._id,
+      editionId: bgpEdition._id,
+      batchLabel: 'Srimad Bhagavata Purana Test',
+      scriptureSlug: 'bhagavata-purana',
+      targetSections: [1],
+      targetChapters: [1],
+      numberingConvention: 'STANDARD',
+      fileFormat: 'JSON',
+      status: 'REVIEW_SUBMITTED',
+      stagedSectionIds: [skandha1._id],
+      stagedChapterIds: [adh1._id],
+      stagedPassageIds: [p1._id],
+      stagedTranslationIds: [tEn._id, tTe._id],
+      stagedCommentaryIds: [],
+      createdBy: editorUser._id,
+    });
+
+    await ContentReview.create({
+      entityType: 'IngestionBatch',
+      entityId: bgpBatch._id,
+      ingestionBatchId: bgpBatch._id,
+      submittedBy: editorUser._id,
+      status: 'PENDING',
+      comments: 'Approve Bhagavata Purana test batch',
+    });
+
+    const approveRes = await request(app)
+      .post(`/api/v1/admin/ingestion/${bgpBatch._id}/approve-batch`)
+      .set('Authorization', `Bearer ${reviewerToken}`)
+      .send({ confirmApprove: true, reviewComments: 'Verified Bhagavata Purana Skandha 1 shloka + EN + Potana TE.' });
+    expect(approveRes.status).toBe(200);
+
+    const updatedScripture = await Scripture.findById(bgpScripture._id).lean();
+    expect(updatedScripture.status).toBe('PUBLISHED');
+    expect(updatedScripture.totalChapters).toBe(1);
+    expect(updatedScripture.totalPassages).toBe(1);
+
+    const promotedEd = await Edition.findById(bgpEdition._id).lean();
+    expect(promotedEd.status).toBe('PUBLISHED');
+    expect(promotedEd.isDefault).toBe(true);
+
+    const passRes = await request(app).get(`/api/v1/passages/chapter/${adh1._id}`);
+    expect(passRes.status).toBe(200);
+    expect(passRes.body.data.passages).toHaveLength(1);
+    expect(passRes.body.data.passages[0].displayReference).toBe('BGP 1.1.1');
+    expect(passRes.body.data.passages[0].translations).toHaveLength(2);
+  }, 25000);
+
+  test('Upavedas parser & approveBatch: SourceRegistry gates, 4-Pada/Adhikarana extraction, and Kautilya Arthashastra promotion', async () => {
+    const { UPAVEDAS_CATALOG } = require('../scripts/lib/upavedaCatalog');
+    const { parseSanskritUpavedaTree } = require('../scripts/lib/upavedaParser');
+
+    await seedSourceRegistry();
+    const editorUser = await User.findOne({ email: 'editor@sanatana-dharma.org' });
+    const saSource = await SourceRegistry.findOne({ sourceKey: 'sanskrit-wikisource-upavedas' });
+    const enSource = await SourceRegistry.findOne({ sourceKey: 'en-wikisource-shamasastry-arthashastra' });
+    const blocked = await SourceRegistry.findOne({ sourceKey: 'excluded-upavedas-post1929-policy' });
+    expect(saSource?.ingestionAllowed).toBe(true);
+    expect(enSource?.ingestionAllowed).toBe(true);
+    expect(blocked?.ingestionAllowed).toBe(false);
+
+    // Verify 4-Pada Vasishtha Dhanurveda synthetic extraction splits without \b Indic bug
+    const vdDef = UPAVEDAS_CATALOG.find((u) => u.key === 'vasishtha_dhanurveda');
+    const vdTree = parseSanskritUpavedaTree(vdDef, {
+      pages: [{
+        title: vdDef.saPrefix,
+        wikitext: [
+          'अथैकदा विजिगीषुर्विश्वामित्रो राजर्षिः गुरुमुवाच १.१',
+          'शिष्याय धनुर्वेदं वक्ष्ये १.२',
+          'शार्ङ्गं च वैष्णवं धनुरिति २.१',
+          'लक्ष्यभेदनप्रकारं शृणु २.२',
+          'नाराचबाणसन्धानं वक्ष्ये ३.१',
+          'इति राहुयुक्ता योगिनी उपग्राह्या ३.९',
+          'ये राजपुत्राः सामन्ता रक्षायै स्थापयेन्नृपः १',
+          'तस्माद्धैर्यं विधातव्यं हन्तव्या परवाहिनी ६६',
+        ].join('\n'),
+      }],
+    });
+    expect(vdTree.chapters).toHaveLength(4);
+    expect(vdTree.chapters.every((c) => c.passages.length >= 1 && c.passages[0].teluguScript && c.passages[0].transliteration)).toBe(true);
+
+    // Stage & approve Kautilya Arthashastra DRAFT batch
+    const upavedaCat =
+      (await ScriptureCategory.findOne({ slug: 'upavedas' })) ||
+      (await ScriptureCategory.create({
+        name: 'Upavedas',
+        slug: 'upavedas',
+        sanskritName: 'उपवेदाः',
+        traditionalClassification: 'Upaveda',
+        displayOrder: 6,
+      }));
+
+    const karScripture = await Scripture.create({
+      title: 'Kautilya Arthashastra',
+      transliteratedTitle: 'Kauṭilīyam Arthaśāstram',
+      sanskritTitle: 'कौटिलीयम् अर्थशास्त्रम्',
+      slug: 'kautilya-arthashastra',
+      categoryId: upavedaCat._id,
+      structuralType: 'Custom',
+      status: 'DRAFT',
+      totalChapters: 0,
+      totalPassages: 0,
+    });
+
+    const karEdition = await Edition.create({
+      scriptureId: karScripture._id,
+      name: 'Kautilya Arthashastra — Canonical Multilingual Edition (SA + Shamasastry 1915 EN)',
+      editor: 'sa.wikisource.org / R. Shamasastry (1915)',
+      publisher: 'Sanatana Dharma Verified Canonical Digital Preservation',
+      license: 'CC BY-SA 4.0',
+      copyrightStatus: 'OPEN_LICENSE',
+      spdxLicenseId: 'CC-BY-SA-4.0',
+      numberingConvention: 'STANDARD',
+      verificationStatus: 'PENDING_REVIEW',
+      isDefault: false,
+      status: 'DRAFT',
+    });
+
+    const book1 = await Section.create({
+      editionId: karEdition._id,
+      sectionType: 'Book',
+      sectionNumber: 1,
+      title: 'Book I — Concerning Discipline',
+      sanskritTitle: 'प्रथममधिकरणम् — विनयाधिकारिकम्',
+      order: 1,
+    });
+
+    const adh1 = await Chapter.create({
+      scriptureId: karScripture._id,
+      editionId: karEdition._id,
+      sectionId: book1._id,
+      sectionNumber: 1,
+      localChapterNumber: 1,
+      chapterNumber: 1,
+      title: 'Book 1 — Chapter 1',
+      sanskritTitle: 'अधिकरणम् 1 — अध्यायः 1',
+      passageCount: 1,
+      order: 1,
+      canonicalChapterCode: 'KAR.01.001',
+    });
+
+    const s1 = await Passage.create({
+      scriptureId: karScripture._id,
+      editionId: karEdition._id,
+      chapterId: adh1._id,
+      sectionNumber: 1,
+      localChapterNumber: 1,
+      passageNumber: 1,
+      displayReference: 'KAR 1.1.1',
+      passageType: 'Sutra',
+      sanskritText: '॥ ओं नमः शुक्र-बृहस्पतिभ्याम् ॥ पृथिव्या लाभे पालने च यावन्त्यर्थ-शास्त्राणि ॥',
+      transliteration: '|| oṃ namaḥ śukra-bṛhaspatibhyām || pṛthivyā lābhe pālane ca yāvantyartha-śāstrāṇi ||',
+      teluguScript: '|| ఓం నమః శుక్ర-బృహస్పతిభ్యామ్ || పృథివ్యా లాభే పాలనే చ యావన్త్యర్థ-శాస్త్రాణి ||',
+      status: 'IN_REVIEW',
+      verificationStatus: 'PENDING_REVIEW',
+      canonicalVerseId: 'KAR.01.001.001',
+      rawSourceText: 'ओं नमः शुक्र-बृहस्पतिभ्याम्',
+      sourceId: saSource._id,
+    });
+
+    const tEn = await Translation.create({
+      passageId: s1._id,
+      language: 'en',
+      translatedText: 'Salutation to Sukra and Brihaspati. This Arthasastra is made as a compendium of ancient treatises on the acquisition and protection of the earth.',
+      translationType: 'Literal',
+      translator: 'R. Shamasastry (1915)',
+      attributionSource: 'en-wikisource-shamasastry-arthashastra',
+      status: 'IN_REVIEW',
+      verificationStatus: 'PENDING_REVIEW',
+      canonicalVerseId: 'KAR.01.001.001',
+      canonicalSpanIds: ['KAR.01.001.001'],
+      editionId: karEdition._id,
+      sourceId: enSource._id,
+      isMachineGenerated: false,
+    });
+
+    const karBatch = await IngestionBatch.create({
+      batchCode: 'UPV-KAR-TEST',
+      sourceId: saSource._id,
+      scriptureId: karScripture._id,
+      editionId: karEdition._id,
+      batchLabel: 'Kautilya Arthashastra Test',
+      scriptureSlug: 'kautilya-arthashastra',
+      targetSections: [1],
+      targetChapters: [1],
+      numberingConvention: 'STANDARD',
+      fileFormat: 'JSON',
+      status: 'REVIEW_SUBMITTED',
+      stagedSectionIds: [book1._id],
+      stagedChapterIds: [adh1._id],
+      stagedPassageIds: [s1._id],
+      stagedTranslationIds: [tEn._id],
+      stagedCommentaryIds: [],
+      createdBy: editorUser._id,
+    });
+
+    await ContentReview.create({
+      entityType: 'IngestionBatch',
+      entityId: karBatch._id,
+      ingestionBatchId: karBatch._id,
+      submittedBy: editorUser._id,
+      status: 'PENDING',
+      comments: 'Approve Kautilya Arthashastra test batch',
+    });
+
+    const approveRes = await request(app)
+      .post(`/api/v1/admin/ingestion/${karBatch._id}/approve-batch`)
+      .set('Authorization', `Bearer ${reviewerToken}`)
+      .send({ confirmApprove: true, reviewComments: 'Verified Kautilya Arthashastra Adhikarana 1 sutra + Shamasastry 1915 EN.' });
+    expect(approveRes.status).toBe(200);
+
+    const updatedScripture = await Scripture.findById(karScripture._id).lean();
+    expect(updatedScripture.status).toBe('PUBLISHED');
+    expect(updatedScripture.totalChapters).toBe(1);
+    expect(updatedScripture.totalPassages).toBe(1);
+
+    const promotedEd = await Edition.findById(karEdition._id).lean();
+    expect(promotedEd.status).toBe('PUBLISHED');
+    expect(promotedEd.isDefault).toBe(true);
+
+    const passRes = await request(app).get(`/api/v1/passages/chapter/${adh1._id}`);
+    expect(passRes.status).toBe(200);
+    expect(passRes.body.data.passages).toHaveLength(1);
+    expect(passRes.body.data.passages[0].displayReference).toBe('KAR 1.1.1');
+    expect(passRes.body.data.passages[0].translations).toHaveLength(1);
+  }, 25000);
+
+  test('Vedangas parser & approveBatch: SourceRegistry gates, Vedanga Jyotisha recensions, and Panini Ashtadhyayi promotion', async () => {
+    const { VEDANGAS_CATALOG } = require('../scripts/lib/vedangaCatalog');
+    const { parseSanskritVedangaTree } = require('../scripts/lib/vedangaParser');
+
+    await seedSourceRegistry();
+    const editorUser = await User.findOne({ email: 'editor@sanatana-dharma.org' });
+    const saSource = await SourceRegistry.findOne({ sourceKey: 'sanskrit-wikisource-vedangas' });
+    const vasuSource = await SourceRegistry.findOne({ sourceKey: 'vasu-1891-ashtadhyayi-en' });
+    const blocked = await SourceRegistry.findOne({ sourceKey: 'excluded-vedangas-post1929-policy' });
+    expect(saSource?.ingestionAllowed).toBe(true);
+    expect(vasuSource?.ingestionAllowed).toBe(true);
+    expect(blocked?.ingestionAllowed).toBe(false);
+
+    // Verify dual-recension Vedanga Jyotisha synthetic extraction
+    const vdjDef = VEDANGAS_CATALOG.find((v) => v.key === 'vedanga_jyotisha');
+    const vdjTree = parseSanskritVedangaTree(vdjDef, {
+      pages: [{
+        title: vdjDef.saPrefix,
+        wikitext: [
+          '== आर्चज्योतिषम् ==',
+          'पञ्चसंवत्सरमयं युगाध्यक्षं प्रजापतिम् । दिनर्त्वयनमासाङ्गं प्रणम्य शिरसा शुचिः ॥ १ ॥',
+          '== याजुषज्योतिषम् ==',
+          'यथा शिखा मयूराणां नागानां मणयो यथा । तद्वद्वेदाङ्गशास्त्राणां ज्यौतिषं मूर्धनि स्थितम् ॥ ४ ॥',
+        ].join('\n'),
+      }],
+    });
+    expect(vdjTree.chapters).toHaveLength(2);
+    expect(vdjTree.chapters.every((c) => c.passages.length === 1 && c.passages[0].teluguScript && c.passages[0].transliteration)).toBe(true);
+
+    // Stage & approve Panini Ashtadhyayi DRAFT batch
+    const vedangaCat =
+      (await ScriptureCategory.findOne({ slug: 'vedangas' })) ||
+      (await ScriptureCategory.create({
+        name: 'Vedangas',
+        slug: 'vedangas',
+        sanskritName: 'वेदाङ्गानि',
+        traditionalClassification: 'Vedanga',
+        displayOrder: 7,
+      }));
+
+    const astScripture = await Scripture.create({
+      title: 'Panini Ashtadhyayi',
+      transliteratedTitle: 'Aṣṭādhyāyī',
+      sanskritTitle: 'अष्टाध्यायी',
+      slug: 'panini-ashtadhyayi',
+      categoryId: vedangaCat._id,
+      structuralType: 'Custom',
+      status: 'DRAFT',
+      totalChapters: 0,
+      totalPassages: 0,
+    });
+
+    const astEdition = await Edition.create({
+      scriptureId: astScripture._id,
+      name: 'Panini Ashtadhyayi — Canonical Multilingual Edition (SA + Vasu 1891 EN)',
+      editor: 'sa.wikisource.org / Srisa Chandra Vasu (1891–1898)',
+      publisher: 'Sanatana Dharma Verified Canonical Digital Preservation',
+      license: 'CC BY-SA 4.0',
+      copyrightStatus: 'OPEN_LICENSE',
+      spdxLicenseId: 'CC-BY-SA-4.0',
+      numberingConvention: 'STANDARD',
+      verificationStatus: 'PENDING_REVIEW',
+      isDefault: false,
+      status: 'DRAFT',
+    });
+
+    const adhyaya1 = await Section.create({
+      editionId: astEdition._id,
+      sectionType: 'Part',
+      sectionNumber: 1,
+      title: 'Adhyaya 1 (Prathama Adhyaya)',
+      sanskritTitle: 'अध्यायः १',
+      order: 1,
+    });
+
+    const pada1 = await Chapter.create({
+      scriptureId: astScripture._id,
+      editionId: astEdition._id,
+      sectionId: adhyaya1._id,
+      sectionNumber: 1,
+      localChapterNumber: 1,
+      chapterNumber: 1,
+      title: 'Adhyaya 1 — Pada 1',
+      sanskritTitle: 'अध्यायः १ — पादः १',
+      passageCount: 1,
+      order: 1,
+      canonicalChapterCode: 'AST.01.001',
+    });
+
+    const s1 = await Passage.create({
+      scriptureId: astScripture._id,
+      editionId: astEdition._id,
+      chapterId: pada1._id,
+      sectionNumber: 1,
+      localChapterNumber: 1,
+      passageNumber: 1,
+      displayReference: 'AST 1.1.1',
+      passageType: 'Sutra',
+      sanskritText: '१.१.१ वृद्धिरादैच् ।',
+      transliteration: '1.1.1 vṛddhirādaic |',
+      teluguScript: '౧.౧.౧ వృద్ధిరాదైచ్ |',
+      status: 'IN_REVIEW',
+      verificationStatus: 'PENDING_REVIEW',
+      canonicalVerseId: 'AST.01.001.001',
+      rawSourceText: '१.१.१ वृद्धिरादैच् ।',
+      sourceId: saSource._id,
+    });
+
+    const tEn = await Translation.create({
+      passageId: s1._id,
+      language: 'en',
+      translatedText: 'The long vowels a, ai, au are called Vriddhi.',
+      translationType: 'Literal',
+      translator: 'Srisa Chandra Vasu (1891–1898)',
+      attributionSource: 'vasu-1891-ashtadhyayi-en',
+      status: 'IN_REVIEW',
+      verificationStatus: 'PENDING_REVIEW',
+      canonicalVerseId: 'AST.01.001.001',
+      canonicalSpanIds: ['AST.01.001.001'],
+      editionId: astEdition._id,
+      sourceId: vasuSource._id,
+      isMachineGenerated: false,
+    });
+
+    const astBatch = await IngestionBatch.create({
+      batchCode: 'VDG-AST-TEST',
+      sourceId: saSource._id,
+      scriptureId: astScripture._id,
+      editionId: astEdition._id,
+      batchLabel: 'Panini Ashtadhyayi Test',
+      scriptureSlug: 'panini-ashtadhyayi',
+      targetSections: [1],
+      targetChapters: [1],
+      numberingConvention: 'STANDARD',
+      fileFormat: 'JSON',
+      status: 'REVIEW_SUBMITTED',
+      stagedSectionIds: [adhyaya1._id],
+      stagedChapterIds: [pada1._id],
+      stagedPassageIds: [s1._id],
+      stagedTranslationIds: [tEn._id],
+      stagedCommentaryIds: [],
+      createdBy: editorUser._id,
+    });
+
+    await ContentReview.create({
+      entityType: 'IngestionBatch',
+      entityId: astBatch._id,
+      ingestionBatchId: astBatch._id,
+      submittedBy: editorUser._id,
+      status: 'PENDING',
+      comments: 'Approve Panini Ashtadhyayi test batch',
+    });
+
+    const approveRes = await request(app)
+      .post(`/api/v1/admin/ingestion/${astBatch._id}/approve-batch`)
+      .set('Authorization', `Bearer ${reviewerToken}`)
+      .send({ confirmApprove: true, reviewComments: 'Verified Panini Ashtadhyayi 1.1.1 sutra + Vasu 1891 EN.' });
+    expect(approveRes.status).toBe(200);
+
+    const updatedScripture = await Scripture.findById(astScripture._id).lean();
+    expect(updatedScripture.status).toBe('PUBLISHED');
+    expect(updatedScripture.totalChapters).toBe(1);
+    expect(updatedScripture.totalPassages).toBe(1);
+
+    const promotedEd = await Edition.findById(astEdition._id).lean();
+    expect(promotedEd.status).toBe('PUBLISHED');
+    expect(promotedEd.isDefault).toBe(true);
+
+    const passRes = await request(app).get(`/api/v1/passages/chapter/${pada1._id}`);
+    expect(passRes.status).toBe(200);
+    expect(passRes.body.data.passages).toHaveLength(1);
+    expect(passRes.body.data.passages[0].displayReference).toBe('AST 1.1.1');
+    expect(passRes.body.data.passages[0].translations).toHaveLength(1);
+  }, 25000);
+
+  test('Darshanas parser & approveBatch: SourceRegistry gates, Yoga Sutras synthetic extraction, and Brahma Sutras promotion', async () => {
+    const { DARSHANAS_CATALOG } = require('../scripts/lib/darshanaCatalog');
+    const { parseSanskritDarshanaTree } = require('../scripts/lib/darshanaParser');
+
+    expect(DARSHANAS_CATALOG).toHaveLength(11);
+
+    await seedSourceRegistry();
+    const editorUser = await User.findOne({ email: 'editor@sanatana-dharma.org' });
+    const saSource = await SourceRegistry.findOne({ sourceKey: 'sanskrit-wikisource-darshanas' });
+    const thibautSource = await SourceRegistry.findOne({ sourceKey: 'thibaut-1890-brahmasutras-en' });
+    const blockedOcr = await SourceRegistry.findOne({ sourceKey: 'excluded-darshanas-ocr-policy' });
+    const arthasEn = await SourceRegistry.findOne({ sourceKey: 'thibaut-1882-arthasangraha-en' });
+    expect(saSource?.ingestionAllowed).toBe(true);
+    expect(thibautSource?.ingestionAllowed).toBe(true);
+    expect(blockedOcr?.ingestionAllowed).toBe(false);
+    expect(arthasEn?.ingestionAllowed).toBe(false);
+
+    // Verify synthetic Yoga Sutras extraction + non-false-positive Telugu-script homograph handling
+    const pysDef = DARSHANAS_CATALOG.find((d) => d.key === 'patanjala_yogasutras');
+    const padHeader = (padaNum) =>
+      `{{header\n | title = [[../]]\n | author = पतञ्जलिः\n | translator = व्यासः\n | section = पादः ${padaNum}\n | previous = [[../]]\n | next = [[../]]\n}}\n<poem>\n`;
+    const pysTree = parseSanskritDarshanaTree(pysDef, {
+      pages: [
+        {
+          pageid: 9173,
+          title: 'योगसूत्रम्/पादः १',
+          wikitext: `${padHeader('१')}अथ योगानुशासनम् ॥ १.१ ॥\nयोगश्चित्तवृत्तिनिरोधः ॥ १.२ ॥\nतदा द्रष्टुः स्वरूपेऽवस्थानम् ॥ १.३ ॥\n</poem>`,
+        },
+        {
+          pageid: 9174,
+          title: 'योगसूत्रम्/पादः २',
+          wikitext: `${padHeader('२')}तपःस्वाध्यायेश्वरप्रणिधानानि क्रियायोगः ॥ २.१ ॥\nसमाधिभावनार्थः क्लेशतनूकरणार्थश्च ॥ २.२ ॥\n</poem>`,
+        },
+        {
+          pageid: 9175,
+          title: 'योगसूत्रम्/पादः ३',
+          wikitext: `${padHeader('३')}देशबन्धश्चित्तस्य धारणा ॥ ३.१ ॥\nतत्र प्रत्ययैकतानता ध्यानम् ॥ ३.२ ॥\n</poem>`,
+        },
+        {
+          pageid: 9176,
+          title: 'योगसूत्रम्/पादः ४',
+          wikitext: `${padHeader('४')}अपि वाङ्गानि कानि चिदिति ॥ ४.१ ॥\nजात्यन्तरपरिणामः प्रकृत्यापूरात् ॥ ४.२ ॥\n</poem>`,
+        },
+      ],
+    });
+    expect(pysTree.chapters).toHaveLength(4);
+    expect(pysTree.chapters[0].passages).toHaveLength(3);
+    expect(pysTree.chapters[3].passages[0].teluguScript).toContain('కాని');
+    expect(pysTree.chapters.every((c) => c.passages.every((p) => p.passageType === 'Sutra' && p.teluguScript && p.transliteration))).toBe(true);
+
+    // Stage & approve Brahma Sutras DRAFT batch
+    const darshanaCat =
+      (await ScriptureCategory.findOne({ slug: 'darshanas' })) ||
+      (await ScriptureCategory.create({
+        name: 'Darshanas',
+        slug: 'darshanas',
+        sanskritName: 'षड्दर्शनानि',
+        traditionalClassification: 'Darshana',
+        displayOrder: 5,
+      }));
+
+    const brsScripture = await Scripture.create({
+      title: 'Brahma Sutras (Vedanta Sutras)',
+      transliteratedTitle: 'Brahmasūtram (Vedāntadarśanam)',
+      sanskritTitle: 'वेदान्तदर्शनम् (ब्रह्मसूत्रम्)',
+      slug: 'brahma-sutras',
+      categoryId: darshanaCat._id,
+      structuralType: 'SutraPada',
+      status: 'DRAFT',
+      displayOrder: 507,
+      totalChapters: 0,
+      totalPassages: 0,
+    });
+
+    const brsEdition = await Edition.create({
+      scriptureId: brsScripture._id,
+      name: 'Brahma Sutras — Canonical Multilingual Edition (SA + Thibaut 1890 EN)',
+      editor: 'Sanskrit Wikisource / George Thibaut (1890–1896)',
+      publisher: 'Sanatana Dharma Verified Canonical Digital Preservation',
+      license: 'CC BY-SA 4.0',
+      copyrightStatus: 'OPEN_LICENSE',
+      spdxLicenseId: 'CC-BY-SA-4.0',
+      numberingConvention: 'STANDARD',
+      verificationStatus: 'PENDING_REVIEW',
+      isDefault: false,
+      status: 'DRAFT',
+    });
+
+    const adhyaya1 = await Section.create({
+      editionId: brsEdition._id,
+      sectionType: 'Part',
+      sectionNumber: 1,
+      title: 'Adhyaya 1',
+      sanskritTitle: 'प्रथमोऽध्यायः',
+      order: 1,
+    });
+
+    const pada1 = await Chapter.create({
+      scriptureId: brsScripture._id,
+      editionId: brsEdition._id,
+      sectionId: adhyaya1._id,
+      sectionNumber: 1,
+      localChapterNumber: 1,
+      chapterNumber: 1,
+      title: 'Adhyaya 1 — Pada 1',
+      sanskritTitle: 'प्रथमोऽध्यायः — प्रथमः पादः',
+      passageCount: 1,
+      order: 1,
+      canonicalChapterCode: 'BRS.01.001',
+    });
+
+    const s1 = await Passage.create({
+      scriptureId: brsScripture._id,
+      editionId: brsEdition._id,
+      chapterId: pada1._id,
+      sectionNumber: 1,
+      localChapterNumber: 1,
+      passageNumber: 1,
+      displayReference: 'BRS 1.1.1',
+      passageType: 'Sutra',
+      sanskritText: 'अथातो ब्रह्मजिज्ञासा ॥ १ ॥',
+      transliteration: 'athāto brahmajijñāsā ॥ 1 ॥',
+      teluguScript: 'అథాతో బ్రహ్మజిజ్ఞాసా ॥ ౧ ॥',
+      status: 'IN_REVIEW',
+      verificationStatus: 'PENDING_REVIEW',
+      canonicalVerseId: 'BRS.01.001.001',
+      rawSourceText: 'अथातो ब्रह्मजिज्ञासा ॥ १ ॥',
+      sourceId: saSource._id,
+    });
+
+    const tEn = await Translation.create({
+      passageId: s1._id,
+      language: 'en',
+      translatedText: 'Then therefore the enquiry into Brahman.',
+      translationType: 'Literal',
+      translator: 'George Thibaut (1890–1896, SBE Vols. 34 & 38)',
+      attributionSource: 'thibaut-1890-brahmasutras-en',
+      status: 'IN_REVIEW',
+      verificationStatus: 'PENDING_REVIEW',
+      canonicalVerseId: 'BRS.01.001.001',
+      canonicalSpanIds: ['BRS.01.001.001'],
+      editionId: brsEdition._id,
+      sourceId: thibautSource._id,
+      isMachineGenerated: false,
+    });
+
+    const brsBatch = await IngestionBatch.create({
+      batchCode: 'DRS-BRS-TEST',
+      sourceId: saSource._id,
+      scriptureId: brsScripture._id,
+      editionId: brsEdition._id,
+      batchLabel: 'Brahma Sutras Test',
+      scriptureSlug: 'brahma-sutras',
+      targetSections: [1],
+      targetChapters: [1],
+      numberingConvention: 'STANDARD',
+      fileFormat: 'JSON',
+      status: 'REVIEW_SUBMITTED',
+      stagedSectionIds: [adhyaya1._id],
+      stagedChapterIds: [pada1._id],
+      stagedPassageIds: [s1._id],
+      stagedTranslationIds: [tEn._id],
+      stagedCommentaryIds: [],
+      createdBy: editorUser._id,
+    });
+
+    await ContentReview.create({
+      entityType: 'IngestionBatch',
+      entityId: brsBatch._id,
+      ingestionBatchId: brsBatch._id,
+      submittedBy: editorUser._id,
+      status: 'PENDING',
+      comments: 'Approve Brahma Sutras test batch',
+    });
+
+    const approveRes = await request(app)
+      .post(`/api/v1/admin/ingestion/${brsBatch._id}/approve-batch`)
+      .set('Authorization', `Bearer ${reviewerToken}`)
+      .send({ confirmApprove: true, reviewComments: 'Verified Brahma Sutras 1.1.1 sutra + Thibaut 1890 EN.' });
+    expect(approveRes.status).toBe(200);
+
+    const updatedScripture = await Scripture.findById(brsScripture._id).lean();
+    expect(updatedScripture.status).toBe('PUBLISHED');
+    expect(updatedScripture.totalChapters).toBe(1);
+    expect(updatedScripture.totalPassages).toBe(1);
+
+    const promotedEd = await Edition.findById(brsEdition._id).lean();
+    expect(promotedEd.status).toBe('PUBLISHED');
+    expect(promotedEd.isDefault).toBe(true);
+
+    const passRes = await request(app).get(`/api/v1/passages/chapter/${pada1._id}`);
+    expect(passRes.status).toBe(200);
+    expect(passRes.body.data.passages).toHaveLength(1);
+    expect(passRes.body.data.passages[0].displayReference).toBe('BRS 1.1.1');
+    expect(passRes.body.data.passages[0].translations).toHaveLength(1);
+  }, 25000);
+
+  test('Smritis parser & approveBatch: SourceRegistry gates, Yajnavalkya synthetic extraction, and approveBatch promotion', async () => {
+    const { SMRITIS_CATALOG } = require('../scripts/lib/smritiCatalog');
+    const { parseSanskritSmritiTree } = require('../scripts/lib/smritiParser');
+
+    expect(SMRITIS_CATALOG).toHaveLength(21);
+    expect(SMRITIS_CATALOG.some((s) => s.slug === 'gautama-dharmasutra' || s.slug === 'harita-samhita')).toBe(false);
+
+    await seedSourceRegistry();
+    const editorUser = await User.findOne({ email: 'editor@sanatana-dharma.org' });
+    const saSource = await SourceRegistry.findOne({ sourceKey: 'sanskrit-wikisource-smritis' });
+    const duttV1Source = await SourceRegistry.findOne({ sourceKey: 'dutt-1906-dharmasastra-v1-en' });
+    const blockedPost1928 = await SourceRegistry.findOne({ sourceKey: 'excluded-smritis-post1928-en-policy' });
+    const blockedOcr = await SourceRegistry.findOne({ sourceKey: 'excluded-smritis-hi-te-ocr-policy' });
+    expect(saSource?.ingestionAllowed).toBe(true);
+    expect(duttV1Source?.ingestionAllowed).toBe(true);
+    expect(blockedPost1928?.ingestionAllowed).toBe(false);
+    expect(blockedOcr?.ingestionAllowed).toBe(false);
+
+    // Verify synthetic Yajnavalkya 3-Adhyaya HTML table extraction
+    const yjvDef = SMRITIS_CATALOG.find((s) => s.key === 'yajnavalkya_smriti');
+    const yjvTree = parseSanskritSmritiTree(yjvDef, {
+      pages: [
+        { title: 'याज्ञवल्क्यस्मृतिः/आचाराध्यायः', wikitext: '[[../आचाराध्यायः/उपोद्घातप्रकरणम्|उपोद्घातप्रकरणम्]]' },
+        {
+          title: 'याज्ञवल्क्यस्मृतिः/आचाराध्यायः/उपोद्घातप्रकरणम्',
+          wikitext: '<table><tr><td><p>योगीश्वरं याज्ञवल्क्यं संपूज्य मुनयोऽब्रुवन् ।<br>वर्णाश्रमेतराणां नो ब्रूहि धर्मानशेषतः । । १.१ । ।</tr></p></table>',
+        },
+        { title: 'याज्ञवल्क्यस्मृतिः/व्यवहाराध्यायः', wikitext: '[[याज्ञवल्क्यस्मृतिः/व्यवहाराध्यायः/ऋणादानप्रकरणम्|ऋणादानप्रकरणम्]]' },
+        {
+          title: 'याज्ञवल्क्यस्मृतिः/व्यवहाराध्यायः/ऋणादानप्रकरणम्',
+          wikitext: '<table><tr><td><p>अशीतिभागो वृद्धिः स्यान्मासि मासि सबन्धके ।<br>वर्णक्रमाच्छतं द्वित्रिचतुःपञ्चकमन्थथा । । २.३७ । ।</tr></p></table>',
+        },
+        { title: 'याज्ञवल्क्यस्मृतिः/प्रायश्चित्ताध्यायः', wikitext: '[[याज्ञवल्क्यस्मृतिः/प्रायश्चित्ताध्यायः/आशौचप्रकरणम्|आशौचप्रकरणम्]]' },
+        {
+          title: 'याज्ञवल्क्यस्मृतिः/प्रायश्चित्ताध्यायः/आशौचप्रकरणम्',
+          wikitext: '<table><tr><td><p>ऊनद्विवर्षं निखनेन्न कुर्यादुदकं ततः ।<br>आश्मशानमनुव्रज्य इतरो ज्ञातिभिर्वृतः । । ३.१ । ।</tr></p></table>',
+        },
+      ],
+    });
+    expect(yjvTree.sections).toHaveLength(3);
+    expect(yjvTree.chapters).toHaveLength(3);
+    expect(yjvTree.chapters.every((c) => c.passages.length === 1 && c.passages[0].passageType === 'Shloka' && c.passages[0].teluguScript && c.passages[0].transliteration)).toBe(true);
+
+    // Stage & approve Yajnavalkya Smriti DRAFT batch
+    const smritiCat =
+      (await ScriptureCategory.findOne({ slug: 'smritis' })) ||
+      (await ScriptureCategory.create({
+        name: 'Smritis',
+        slug: 'smritis',
+        sanskritName: 'स्मृतयः',
+        traditionalClassification: 'Smriti',
+        displayOrder: 8,
+      }));
+
+    const yjvScripture = await Scripture.create({
+      title: 'Yajnavalkya Smriti',
+      transliteratedTitle: 'Yājñavalkyasmṛtiḥ',
+      sanskritTitle: 'याज्ञवल्क्यस्मृतिः',
+      slug: 'yajnavalkya-smriti',
+      categoryId: smritiCat._id,
+      structuralType: 'Custom',
+      status: 'DRAFT',
+      displayOrder: 602,
+      totalChapters: 0,
+      totalPassages: 0,
+    });
+
+    const yjvEdition = await Edition.create({
+      scriptureId: yjvScripture._id,
+      name: 'Yajnavalkya Smriti — Canonical Multilingual Edition (SA + Dutt 1906 EN)',
+      editor: 'Sanskrit Wikisource / Manmatha Nath Dutt (1906–1908)',
+      publisher: 'Sanatana Dharma Verified Canonical Digital Preservation',
+      license: 'CC BY-SA 4.0',
+      copyrightStatus: 'OPEN_LICENSE',
+      spdxLicenseId: 'CC-BY-SA-4.0',
+      numberingConvention: 'STANDARD',
+      verificationStatus: 'PENDING_REVIEW',
+      isDefault: false,
+      status: 'DRAFT',
+    });
+
+    const adhyaya1 = await Section.create({
+      editionId: yjvEdition._id,
+      sectionType: 'Part',
+      sectionNumber: 1,
+      title: 'Adhyaya 1 — Achara Adhyaya',
+      sanskritTitle: 'आचाराध्यायः',
+      order: 1,
+    });
+
+    const prak1 = await Chapter.create({
+      scriptureId: yjvScripture._id,
+      editionId: yjvEdition._id,
+      sectionId: adhyaya1._id,
+      sectionNumber: 1,
+      localChapterNumber: 1,
+      chapterNumber: 1,
+      title: 'Achara 1 — उपोद्घातप्रकरणम्',
+      sanskritTitle: 'उपोद्घातप्रकरणम्',
+      passageCount: 1,
+      order: 1,
+      canonicalChapterCode: 'YJV.01.001',
+    });
+
+    const v1 = await Passage.create({
+      scriptureId: yjvScripture._id,
+      editionId: yjvEdition._id,
+      chapterId: prak1._id,
+      sectionNumber: 1,
+      localChapterNumber: 1,
+      passageNumber: 1,
+      displayReference: 'YJV 1.1.1',
+      passageType: 'Shloka',
+      sanskritText: 'योगीश्वरं याज्ञवल्क्यं संपूज्य मुनयोऽब्रुवन् । वर्णाश्रमेतराणां नो ब्रूहि धर्मानशेषतः ॥ १.१ ॥',
+      transliteration: 'yogīśvaraṁ yājñavalkyaṁ saṁpūjya munayo\'bruvan | varṇāśrametarāṇāṁ no brūhi dharmānaśeṣataḥ ॥ 1.1 ॥',
+      teluguScript: 'యోగీశ్వరం యాజ్ఞవల్క్యం సంపూజ్య మునయోऽబ్రువన్ | వర్ణాశ్రమేతరాణాం నో బ్రూహి ధర్మానశేషతః ॥ ౧.౧ ॥',
+      status: 'IN_REVIEW',
+      verificationStatus: 'PENDING_REVIEW',
+      canonicalVerseId: 'YJV.01.001.001',
+      rawSourceText: 'योगीश्वरं याज्ञवल्क्यं संपूज्य मुनयोऽब्रुवन् ।',
+      sourceId: saSource._id,
+    });
+
+    const tEn = await Translation.create({
+      passageId: v1._id,
+      language: 'en',
+      translatedText: 'Having adored Yajnavalkya, the Lord of Yogis, the sages said: Declare unto us in full the dharmas of the castes, orders, and others.',
+      translationType: 'Literal',
+      translator: 'Manmatha Nath Dutt (1906–1908, The Dharma Sastra Vol. I)',
+      attributionSource: 'dutt-1906-dharmasastra-v1-en',
+      status: 'IN_REVIEW',
+      verificationStatus: 'PENDING_REVIEW',
+      canonicalVerseId: 'YJV.01.001.001',
+      canonicalSpanIds: ['YJV.01.001.001'],
+      editionId: yjvEdition._id,
+      sourceId: duttV1Source._id,
+      isMachineGenerated: false,
+    });
+
+    const yjvBatch = await IngestionBatch.create({
+      batchCode: 'SMR-YJV-TEST',
+      sourceId: saSource._id,
+      scriptureId: yjvScripture._id,
+      editionId: yjvEdition._id,
+      batchLabel: 'Yajnavalkya Smriti Test',
+      scriptureSlug: 'yajnavalkya-smriti',
+      targetSections: [1],
+      targetChapters: [1],
+      numberingConvention: 'STANDARD',
+      fileFormat: 'JSON',
+      status: 'REVIEW_SUBMITTED',
+      stagedSectionIds: [adhyaya1._id],
+      stagedChapterIds: [prak1._id],
+      stagedPassageIds: [v1._id],
+      stagedTranslationIds: [tEn._id],
+      stagedCommentaryIds: [],
+      createdBy: editorUser._id,
+    });
+
+    await ContentReview.create({
+      entityType: 'IngestionBatch',
+      entityId: yjvBatch._id,
+      ingestionBatchId: yjvBatch._id,
+      submittedBy: editorUser._id,
+      status: 'PENDING',
+      comments: 'Approve Yajnavalkya Smriti test batch',
+    });
+
+    const approveRes = await request(app)
+      .post(`/api/v1/admin/ingestion/${yjvBatch._id}/approve-batch`)
+      .set('Authorization', `Bearer ${reviewerToken}`)
+      .send({ confirmApprove: true, reviewComments: 'Verified Yajnavalkya Smriti 1.1.1 shloka + Dutt 1906 EN.' });
+    expect(approveRes.status).toBe(200);
+
+    const updatedScripture = await Scripture.findById(yjvScripture._id).lean();
+    expect(updatedScripture.status).toBe('PUBLISHED');
+    expect(updatedScripture.totalChapters).toBe(1);
+    expect(updatedScripture.totalPassages).toBe(1);
+
+    const promotedEd = await Edition.findById(yjvEdition._id).lean();
+    expect(promotedEd.status).toBe('PUBLISHED');
+    expect(promotedEd.isDefault).toBe(true);
+
+    const passRes = await request(app).get(`/api/v1/passages/chapter/${prak1._id}`);
+    expect(passRes.status).toBe(200);
+    expect(passRes.body.data.passages).toHaveLength(1);
+    expect(passRes.body.data.passages[0].displayReference).toBe('YJV 1.1.1');
+    expect(passRes.body.data.passages[0].translations).toHaveLength(1);
+  }, 25000);
 });

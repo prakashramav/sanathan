@@ -98,7 +98,7 @@ export default function AdminIngestionPage() {
     const [srcRes, batchRes, scrRes] = await Promise.all([
       api.get('/admin/sources'),
       api.get('/admin/ingestion/batches'),
-      api.get('/scriptures?limit=200'),
+      api.get('/scriptures?limit=300'),
     ]);
 
     if (srcRes.success && Array.isArray(srcRes.data?.sources)) {

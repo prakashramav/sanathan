@@ -18,7 +18,7 @@ export default function ScriptureLibraryPage() {
     setError('');
     const [catRes, scripRes] = await Promise.all([
       api.get('/categories'),
-      api.get('/scriptures?limit=200'),
+      api.get('/scriptures?limit=300'),
     ]);
 
     if (!catRes.success || !scripRes.success) {

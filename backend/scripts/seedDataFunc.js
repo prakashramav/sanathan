@@ -120,6 +120,26 @@ const runSeed = async () => {
     icon: 'eye',
   });
 
+  await ScriptureCategory.create({
+    name: 'Upavedas',
+    slug: 'upavedas',
+    sanskritName: 'उपवेदाः',
+    description: 'The four auxiliary Vedic sciences of life, martial strategy, music and dramaturgy, and polity/architecture: Ayurveda, Dhanurveda, Gandharvaveda, and Arthashastra-Sthapatyaveda.',
+    traditionalClassification: 'Upaveda',
+    displayOrder: 6,
+    icon: 'compass',
+  });
+
+  await ScriptureCategory.create({
+    name: 'Vedangas',
+    slug: 'vedangas',
+    sanskritName: 'वेदाङ्गानि',
+    description: 'The six auxiliary limbs of the Vedas preserving Vedic phonetics (Siksha), meter (Chandas), grammar (Vyakarana), etymology (Nirukta), ritual and geometry (Kalpa), and astronomy (Jyotisha).',
+    traditionalClassification: 'Vedanga',
+    displayOrder: 7,
+    icon: 'scroll',
+  });
+
   // 3. Scriptures
   const gita = await Scripture.create({
     title: 'Bhagavad Gita',

@@ -102,13 +102,13 @@ export default function ChapterReaderPage({ params }) {
   const primaryEdition = editions[0];
   const sectionById = new Map(sections.map((s) => [s._id, s]));
   const currentSection = currentChapter?.sectionId ? sectionById.get(currentChapter.sectionId) : null;
-  const topLabels = getEpicUnitLabels(sections[0]?.sectionType);
-  const currentLabels = getEpicUnitLabels(currentSection?.sectionType || sections[0]?.sectionType);
+  const topLabels = getEpicUnitLabels(sections[0]?.sectionType, scripture.slug);
+  const currentLabels = getEpicUnitLabels(currentSection?.sectionType || sections[0]?.sectionType, scripture.slug);
   const prevLabels = prevChapter
-    ? getEpicUnitLabels(sectionById.get(prevChapter.sectionId)?.sectionType || sections[0]?.sectionType)
+    ? getEpicUnitLabels(sectionById.get(prevChapter.sectionId)?.sectionType || sections[0]?.sectionType, scripture.slug)
     : currentLabels;
   const nextLabels = nextChapter
-    ? getEpicUnitLabels(sectionById.get(nextChapter.sectionId)?.sectionType || sections[0]?.sectionType)
+    ? getEpicUnitLabels(sectionById.get(nextChapter.sectionId)?.sectionType || sections[0]?.sectionType, scripture.slug)
     : currentLabels;
 
   return (
@@ -136,7 +136,7 @@ export default function ChapterReaderPage({ params }) {
             {chapters.map((ch) => {
               const sec = ch.sectionId ? sectionById.get(ch.sectionId) : null;
               const prefix = sec ? `${sec.title} • ` : '';
-              const chLabels = getEpicUnitLabels(sec?.sectionType || sections[0]?.sectionType);
+              const chLabels = getEpicUnitLabels(sec?.sectionType || sections[0]?.sectionType, scripture.slug);
               const countSuffix =
                 sections.length > 0
                   ? ''
