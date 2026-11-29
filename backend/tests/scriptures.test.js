@@ -70,6 +70,26 @@ describe('Scripture & Content API (/api/v1)', () => {
     expect(res.body.data.scriptures[0].slug).toBe('bhagavad-gita');
   });
 
+  test('GET /api/v1/scriptures default pagination limit returns more than 20 published scriptures', async () => {
+    const bulkDocs = Array.from({ length: 24 }, (_, idx) => ({
+      title: `Upanishad Sample ${idx + 1}`,
+      transliteratedTitle: `Upaniṣad ${idx + 1}`,
+      sanskritTitle: `उपनिषद् ${idx + 1}`,
+      slug: `upanishad-sample-${idx + 1}`,
+      categoryId: category._id,
+      structuralType: 'ChapterVerse',
+      status: 'PUBLISHED',
+      displayOrder: idx + 10,
+    }));
+    await Scripture.insertMany(bulkDocs);
+
+    const res = await request(app).get('/api/v1/scriptures');
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.meta.limit).toBe(150);
+    expect(res.body.data.scriptures.length).toBe(25);
+  });
+
   test('GET /api/v1/passages/daily/shloka should return authenticated daily shloka', async () => {
     const res = await request(app).get('/api/v1/passages/daily/shloka');
     expect(res.status).toBe(200);

@@ -944,4 +944,153 @@ describe('Phase 2 Bhagavad Gita Ingestion & Sanskrit Processing', () => {
     expect(passRes.body.data.passages).toHaveLength(1);
     expect(passRes.body.data.passages[0].commentaries).toHaveLength(1);
   }, 25000);
+
+  test('Upanishad approveBatch promotes DRAFT ChapterVerse Scripture, Edition, Mantra Passages, Translations & Bhashya Commentary to PUBLISHED', async () => {
+    await seedSourceRegistry();
+    const editorUser = await User.findOne({ email: 'editor@sanatana-dharma.org' });
+    const saSource = await SourceRegistry.findOne({ sourceKey: 'sanskrit-wikisource-upanishads' });
+    const enSource = await SourceRegistry.findOne({ sourceKey: 'hume-1921-principal-upanishads-en' });
+
+    const upCat =
+      (await ScriptureCategory.findOne({ slug: 'upanishads' })) ||
+      (await ScriptureCategory.create({
+        name: 'Upanishads',
+        slug: 'upanishads',
+        sanskritName: 'उपनिषदः',
+        traditionalClassification: 'Shruti',
+      }));
+
+    const kenaScripture = await Scripture.create({
+      title: 'Kena Upanishad',
+      transliteratedTitle: 'Kenopaniṣad',
+      sanskritTitle: 'केनोपनिषद्',
+      slug: 'kena-upanishad',
+      categoryId: upCat._id,
+      structuralType: 'ChapterVerse',
+      status: 'DRAFT',
+      totalChapters: 0,
+      totalPassages: 0,
+    });
+
+    const kenaEdition = await Edition.create({
+      scriptureId: kenaScripture._id,
+      name: 'Kena Upanishad — Canonical Multilingual Edition',
+      editor: 'Sanskrit Wikisource / R. E. Hume (1921)',
+      publisher: 'Sanatana Dharma Verified Canonical Edition',
+      license: 'CC BY-SA 4.0',
+      copyrightStatus: 'OPEN_LICENSE',
+      spdxLicenseId: 'CC-BY-SA-4.0',
+      numberingConvention: 'STANDARD',
+      verificationStatus: 'PENDING_REVIEW',
+      isDefault: false,
+      status: 'DRAFT',
+    });
+
+    const khanda1 = await Chapter.create({
+      scriptureId: kenaScripture._id,
+      editionId: kenaEdition._id,
+      chapterNumber: 1,
+      title: 'Khanda 1',
+      transliteratedTitle: 'Khaṇḍa 1',
+      sanskritTitle: 'प्रथमः खण्डः',
+      passageCount: 1,
+      order: 1,
+      canonicalChapterCode: 'UP.KENA.01',
+    });
+
+    const mantra1 = await Passage.create({
+      scriptureId: kenaScripture._id,
+      editionId: kenaEdition._id,
+      chapterId: khanda1._id,
+      passageNumber: 1,
+      displayReference: 'Kena Up. 1.1',
+      passageType: 'Mantra',
+      sanskritText: 'ॐ केनेषितं पतति प्रेषितं मनः ।',
+      transliteration: 'oṁ keneṣitaṁ patati preṣitaṁ manaḥ |',
+      teluguScript: 'ఓం కేనేషితం పతతి ప్రేషితం మనః |',
+      status: 'IN_REVIEW',
+      verificationStatus: 'PENDING_REVIEW',
+      canonicalVerseId: 'UP.KENA.01.001',
+      rawSourceText: 'ॐ केनेषितं पतति प्रेषितं मनः ।',
+      sourceId: saSource._id,
+    });
+
+    const enTrans = await Translation.create({
+      passageId: mantra1._id,
+      language: 'en',
+      translatedText: 'By whom impelled soars forth the mind?',
+      translationType: 'Literal',
+      translator: 'Robert Ernest Hume (1921)',
+      attributionSource: 'hume-1921-principal-upanishads-en',
+      status: 'IN_REVIEW',
+      verificationStatus: 'PENDING_REVIEW',
+      canonicalVerseId: 'UP.KENA.01.001',
+      canonicalSpanIds: ['UP.KENA.01.001'],
+      editionId: kenaEdition._id,
+      sourceId: enSource._id,
+      isMachineGenerated: false,
+    });
+
+    const bhashyaDoc = await Commentary.create({
+      scriptureId: kenaScripture._id,
+      passageId: mantra1._id,
+      editionId: kenaEdition._id,
+      language: 'sa',
+      author: 'Ādi Śaṅkarācārya (c. 8th c.)',
+      workTitle: 'Kenopaniṣad Bhāṣya',
+      commentaryText: 'केनेषितम् इति प्रश्नः।',
+      status: 'IN_REVIEW',
+      verificationStatus: 'PENDING_REVIEW',
+    });
+
+    const upBatch = await IngestionBatch.create({
+      batchCode: 'UP-KENA-TEST',
+      sourceId: saSource._id,
+      scriptureId: kenaScripture._id,
+      editionId: kenaEdition._id,
+      batchLabel: 'Kena Test Batch',
+      scriptureSlug: 'kena-upanishad',
+      targetChapters: [1],
+      numberingConvention: 'STANDARD',
+      fileFormat: 'JSON',
+      status: 'REVIEW_SUBMITTED',
+      stagedChapterIds: [khanda1._id],
+      stagedPassageIds: [mantra1._id],
+      stagedTranslationIds: [enTrans._id],
+      stagedCommentaryIds: [bhashyaDoc._id],
+      createdBy: editorUser._id,
+    });
+
+    await ContentReview.create({
+      entityType: 'IngestionBatch',
+      entityId: upBatch._id,
+      ingestionBatchId: upBatch._id,
+      submittedBy: editorUser._id,
+      status: 'PENDING',
+      comments: 'Approve Kena Upanishad test batch',
+    });
+
+    const approveRes = await request(app)
+      .post(`/api/v1/admin/ingestion/${upBatch._id}/approve-batch`)
+      .set('Authorization', `Bearer ${reviewerToken}`)
+      .send({ confirmApprove: true, reviewComments: 'Verified Kena Upanishad mantra & Hume 1921 EN.' });
+    expect(approveRes.status).toBe(200);
+
+    const publishedScripture = await Scripture.findById(kenaScripture._id).lean();
+    expect(publishedScripture.status).toBe('PUBLISHED');
+    expect(publishedScripture.totalChapters).toBe(1);
+    expect(publishedScripture.totalPassages).toBe(1);
+
+    const publishedEd = await Edition.findById(kenaEdition._id).lean();
+    expect(publishedEd.status).toBe('PUBLISHED');
+    expect(publishedEd.isDefault).toBe(true);
+
+    const updatedComm = await Commentary.findById(bhashyaDoc._id).lean();
+    expect(updatedComm.status).toBe('PUBLISHED');
+
+    const passRes = await request(app).get(`/api/v1/passages/chapter/${khanda1._id}`);
+    expect(passRes.status).toBe(200);
+    expect(passRes.body.data.passages).toHaveLength(1);
+    expect(passRes.body.data.passages[0].commentaries).toHaveLength(1);
+  }, 25000);
 });

@@ -193,3 +193,43 @@ All three scriptures have linked `Edition` records with `name`, `editor`, `publi
   - `MB-P17-5031` **Mahaprasthanika Parva**: `3` Adhyayas | `111` shlokas | `66` EN | `65` HI | `22` Tippana
   - `MB-P18-2CC5` **Svargarohana Parva**: `6` Adhyayas | `337` shlokas | `178` EN | `181` HI | `32` Tippana
 - **Backend & Frontend Label Fixes**: Updated `approveBatch` in `backend/src/controllers/ingestionController.js` to transition staged `Commentary` records (`Nilakantha Tippana`) from `IN_REVIEW` -> `PUBLISHED` on batch approval, and extracted shared `getEpicUnitLabels` (`Parva -> Adhyayas / Read Adhyaya`, `Kanda -> Sargas / Read Sarga`) across the reader overview and chapter view without showing `0 Verses`.
+
+---
+
+## 11. 13 Principal Upanishads Staging (`IN_REVIEW`, November 29, 2026)
+
+- **Source & License Audit ([UPANISHADS_SOURCE_AND_LICENSE_REGISTER.md](file:///C:/Users/arjun/Desktop/Sanathan/UPANISHADS_SOURCE_AND_LICENSE_REGISTER.md))**: Registered `8` Upanishad entries in `SourceRegistry` (`35` total active entries across the platform). Preserved already-live **`isha-upanishad` (`PUBLISHED`, `1` chapter, `18` mantras)** untouched and cleared **Sanskrit Wikisource** (`CC-BY-SA-4.0`), **R. E. Hume `1921` *The Thirteen Principal Upanishads*** (`CC-PD-Mark`), **F. Max Müller SBE Vols. 1 & 15 `1879–1884`** (`CC-PD-Mark`), and verified Pre-1929 Public Domain Hindi OCR editions (**Pt. Aryamuni `1922`**, **Pt. Rajaram `1913–1924`**, **Pt. Bhimsen Sharma `1909–1920`**). Rejected active-copyright **Cherla Ganapati Sastri (`d. 1996`)** Telugu Upanishad uploads and unattributed `te.wikisource` stubs (`"జై గురుదేవ్"`), holding new Telugu prose (`te`) cleanly at `0` while populating `100%` deterministic **`teluguScript`**.
+- **Complete 12-Upanishad Staging ([ingestPrincipalUpanishads.js](file:///C:/Users/arjun/Desktop/Sanathan/backend/scripts/ingestPrincipalUpanishads.js) & [upanishadParser.js](file:///C:/Users/arjun/Desktop/Sanathan/backend/scripts/lib/upanishadParser.js))**: Staged `12` `DRAFT` Scriptures & `DRAFT` Editions with **`90` Chapters**, **`1,804` `Mantra` Passages (`IN_REVIEW`)**, **`1,804` IAST & Telugu-script Sanskrit (`100%`)**, **`1,804` Hume `1921` English (`en`)**, **`1,670` Pre-1929 Hindi (`hi`) OCR spans**, and **`14` Adi Shankaracharya Taittiriya Bhashya (`sa`) commentaries** into `12` `REVIEW_SUBMITTED` batches and `12` `PENDING` `ContentReview` queues:
+  - `UP-KENA-20261129-837` **Kena Upanishad**: `4` Khandas | `35` mantras | `35` EN | `35` HI | `0` TE prose | `35` TE-script
+  - `UP-KATHA-20261129-457` **Katha Upanishad**: `6` Vallis | `119` mantras | `119` EN | `119` HI | `0` TE prose | `119` TE-script
+  - `UP-PRAS-20261129-413` **Prashna Upanishad**: `6` Prashnas | `66` mantras | `66` EN | `66` HI | `0` TE prose | `66` TE-script
+  - `UP-MUND-20261129-510` **Mundaka Upanishad**: `6` Khandas | `65` mantras | `65` EN | `65` HI | `0` TE prose | `65` TE-script
+  - `UP-MAND-20261129-439` **Mandukya Upanishad**: `1` Chapter | `12` mantras | `12` EN | `12` HI | `0` TE prose | `12` TE-script
+  - `UP-TAIT-20261129-422` **Taittiriya Upanishad**: `31` Anuvakas | `47` mantras | `47` EN | `47` HI | `0` TE prose | `14` Adi Shankaracharya Bhashya (`sa`)
+  - `UP-AITA-20261129-425` **Aitareya Upanishad**: `5` Khandas/Adhyayas | `33` mantras | `33` EN | `33` HI | `0` TE prose | `33` TE-script
+  - `UP-CHAN-20261129-274` **Chandogya Upanishad**: `8` Adhyayas | `630` mantras | `630` EN | `630` HI | `0` TE prose | `630` TE-script
+  - `UP-BRIH-20261129-513` **Brihadaranyaka Upanishad**: `6` Adhyayas | `549` mantras | `549` EN | `549` HI | `0` TE prose | `549` TE-script
+  - `UP-SHVET-20261129-446` **Shvetashvatara Upanishad**: `6` Adhyayas | `114` mantras | `114` EN | `114` HI | `0` TE prose | `114` TE-script
+  - `UP-KAUSH-20261129-980` **Kaushitaki Upanishad**: `4` Adhyayas | `51` mantras | `51` EN | `0` HI | `0` TE prose | `51` TE-script
+  - `UP-MAITR-20261129-190` **Maitrayani Upanishad**: `7` Prapathakas | `83` mantras | `83` EN | `0` HI | `0` TE prose | `83` TE-script
+- **Library Catalog Pagination Upgrade**: Increased `listScriptures` default pagination `limit` from `20` -> `50` in `backend/src/controllers/scriptureController.js` and updated `frontend/app/scriptures/page.js` to request `/scriptures?limit=100` so approving all 13 Principal Upanishads plus core/epic scriptures displays without page-1 truncation.
+
+---
+
+## 12. Complete 108 Muktika Canon Upanishads Staging (`IN_REVIEW`, November 29, 2026)
+
+- **Catalog & Legal Audit ([muktikaCatalog.js](file:///C:/Users/arjun/Desktop/Sanathan/backend/scripts/lib/muktikaCatalog.js), [UPANISHADS_SOURCE_AND_LICENSE_REGISTER.md](file:///C:/Users/arjun/Desktop/Sanathan/UPANISHADS_SOURCE_AND_LICENSE_REGISTER.md))**:
+  - Resolved and cached all **95 remaining Minor Muktika Upanishads** (`#11` *Brahma Upanishad* through `#108` *Muktika Upanishad*, excluding the `13` Principal Upanishads) from `sa.wikisource.org` (`CC-BY-SA-4.0`) via [cacheMuktikaUpanishads.js](file:///C:/Users/arjun/Desktop/Sanathan/backend/scripts/cacheMuktikaUpanishads.js) (`95 / 95` cached, `0` missing).
+  - Registered `narayanasvami-1914-thirty-minor-upanishads-en` (**K. Narayanasvami Aiyar `1914`, *Thirty Minor Upanishads*, Adyar**, `CC-PD-Mark`, `36` total `SourceRegistry` entries) covering **30** Muktika Upanishads in verified Public Domain English (`en`).
+  - Excluded modern copyrighted or unattributed sources: Swami Madhavananda *Minor Upanishads* (`1992 © All Rights Reserved`), Brahmachari Vishnu / Shankarlal Kaushalya (`1931` Hindi), Pt. Rajaram's `1924` thematic *Shikshopanishad* extract anthology, and `te.wikisource.org` active-copyright/unattributed uploads (`11` pages total). Hindi prose (`hi`) and Telugu prose (`te`) on the 95 Minor Upanishads remain cleanly at `0` while `100%` deterministic `teluguScript` and IAST are populated on every mantra.
+- **Parser & Shared Ingestion Helper ([muktikaParser.js](file:///C:/Users/arjun/Desktop/Sanathan/backend/scripts/lib/muktikaParser.js), [upanishadIngestHelper.js](file:///C:/Users/arjun/Desktop/Sanathan/backend/scripts/lib/upanishadIngestHelper.js), [ingestMuktikaUpanishads.js](file:///C:/Users/arjun/Desktop/Sanathan/backend/scripts/ingestMuktikaUpanishads.js))**:
+  - Extracted shared `upanishadIngestHelper.js` reused cleanly by both `ingestPrincipalUpanishads.js` and `ingestMuktikaUpanishads.js`.
+  - Handled `<blockquote...>` Shruti extraction (*Narayana Upanishad*), OCR commentary marker stripping (*Advayataraka Upanishad*), prose fallback units, and clean Narayanasvami `1914` header/footnote filtering (`0` dry-run errors, `0` unmapped Devanagari characters).
+  - Staged all **95 Muktika Upanishads** strictly in `DRAFT` / `IN_REVIEW` (`REVIEW_SUBMITTED`): **`134` Chapters**, **`7,463` `Mantra` Passages**, **`7,463` IAST & Telugu-script Sanskrit (`100%`)**, **`928` Narayanasvami `1914` English spans across `30` Upanishads**, **`0` HI / TE prose**, **`95` `PENDING` `ContentReview` tasks**.
+- **Verified Live MongoDB Totals Across All `108` Muktika Upanishads**:
+  - `totalUpanishadsInCategory: 108` (`13` Principal `PUBLISHED` including preserved seeded `isha-upanishad` `1/18` + `95` Muktika `DRAFT`).
+  - `totalChapters: 225` (`1` Isha + `90` Principal + `134` Muktika) | `totalPassages: 9,285` (`18` Isha + `1,804` Principal + `7,463` Muktika).
+  - `missingSa: 0` | `missingIast: 0` | `missingTeScript: 0` (`100%` `teluguScript` coverage across all `9,285` mantras).
+  - Non-Isha staged/published translations: **`2,732` EN** (`1,804` Hume `1921` + `928` Narayanasvami `1914`), **`1,670` HI** (Pre-1929 Principal OCR), **`14` Adi Shankaracharya Taittiriya Bhashya (`sa`)**, **`0` TE prose**.
+- **Catalog & CMS Batch Pagination Upgrades**:
+  - Updated `listScriptures` default `limit` (`50` -> `150`) in `backend/src/controllers/scriptureController.js` (with matching test update in `backend/tests/scriptures.test.js`), `listBatches` `$limit` (`50` -> `200`) in `backend/src/controllers/ingestionController.js` so all `95` pending Muktika batches appear on `/admin/ingestion`, and `/scriptures?limit=200` in `frontend/app/scriptures/page.js`.
