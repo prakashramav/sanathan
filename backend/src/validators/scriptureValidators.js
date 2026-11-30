@@ -18,7 +18,7 @@ const createCategorySchema = z.object({
   slug: z.string().min(2),
   sanskritName: z.string().optional().default(''),
   description: z.string().optional().default(''),
-  traditionalClassification: z.enum(['Shruti', 'Smriti', 'Purana', 'Itihasa', 'Darshana', 'Upaveda', 'Vedanga', 'Other']).default('Shruti'),
+  traditionalClassification: z.enum(['Shruti', 'Smriti', 'Purana', 'Upapurana', 'Itihasa', 'Darshana', 'Upaveda', 'Vedanga', 'Agama', 'Prakarana', 'Gita', 'Bhakti', 'Niti', 'Stotra', 'Kavya', 'Other']).default('Shruti'),
   displayOrder: z.number().optional().default(0),
 });
 

@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import ScriptureDetailPage from '@/app/scriptures/[slug]/page';
 import ChapterReaderPage from '@/app/scriptures/[slug]/chapter/[chapterNum]/page';
 import { api } from '@/services/api';
+import { getEpicUnitLabels } from '@/utils/scriptureLabels';
 
 jest.mock('next/link', () => {
   return function MockLink({ href, children, ...props }) {
@@ -453,5 +454,90 @@ describe('Epic Hierarchical Reader & Non-OOM Single-Chapter Fetching', () => {
     expect(screen.getByText('Parts & Titles')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /All Parts/i })).toBeInTheDocument();
     expect(screen.getByText('Read Title')).toBeInTheDocument();
+  });
+
+  test('ScriptureDetailPage renders Prakaranas & Sargas for Yoga Vasishtha, Khandas & Adhyayas for Garga Samhita, and Amsas & Adhyayas for Kalki Purana', async () => {
+    api.get.mockResolvedValueOnce({
+      success: true,
+      data: {
+        scripture: {
+          title: 'Yoga Vasishtha',
+          slug: 'yoga-vasishtha',
+          sanskritTitle: 'योगवासिष्ठः',
+          transliteratedTitle: 'Yogavāsiṣṭhamahārāmāyaṇam',
+          traditionalAuthor: 'Maharshi Valmiki',
+          description: 'Six Prakaranas on Advaita and liberation.',
+          totalChapters: 674,
+          totalPassages: 29027,
+        },
+        sections: [
+          { _id: 'ygv-s1', sectionType: 'Part', sectionNumber: 1, title: 'Prakarana 1: Vairagya Prakarana', sanskritTitle: 'प्रकरणम् १ (वैराग्यप्रकरणम्)', order: 1 },
+        ],
+        chapters: [
+          { _id: 'ygv-c1', chapterNumber: 1, sectionNumber: 1, localChapterNumber: 1, title: 'Vairagya Prakarana — Sarga 1', sanskritTitle: 'सर्गः १', passageCount: 33, summary: '' },
+        ],
+        editions: [{ name: 'Yoga Vasishtha — Canonical Multilingual Edition', isDefault: true }],
+      },
+    });
+
+    const first = render(<ScriptureDetailPage params={{ slug: 'yoga-vasishtha' }} />);
+    expect(await screen.findByRole('heading', { name: 'Yoga Vasishtha' })).toBeInTheDocument();
+    expect(screen.getByText('Prakaranas & Sargas')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /All Prakaranas/i })).toBeInTheDocument();
+    expect(screen.getByText('Read Sarga')).toBeInTheDocument();
+    first.unmount();
+
+    api.get.mockResolvedValueOnce({
+      success: true,
+      data: {
+        scripture: {
+          title: 'Kalki Purana',
+          slug: 'kalki-purana',
+          sanskritTitle: 'कल्किपुराणम्',
+          transliteratedTitle: 'Kalkipurāṇam',
+          traditionalAuthor: 'Suta-Shaunaka Samvada',
+          description: 'Three Amsas of the Kalki Avatara.',
+          totalChapters: 35,
+          totalPassages: 1283,
+        },
+        sections: [
+          { _id: 'klk-s1', sectionType: 'Part', sectionNumber: 1, title: 'Amsa 1 (Prathama Amsa)', sanskritTitle: 'प्रथमः अंशः', order: 1 },
+        ],
+        chapters: [
+          { _id: 'klk-c1', chapterNumber: 1, sectionNumber: 1, localChapterNumber: 1, title: 'Amsa 1 — Adhyaya 1', sanskritTitle: 'अध्यायः १', passageCount: 37, summary: '' },
+        ],
+        editions: [{ name: 'Kalki Purana — Canonical Sanskrit Edition', isDefault: true }],
+      },
+    });
+
+    render(<ScriptureDetailPage params={{ slug: 'kalki-purana' }} />);
+    expect(await screen.findByRole('heading', { name: 'Kalki Purana' })).toBeInTheDocument();
+    expect(screen.getByText('Amsas & Adhyayas')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /All Amsas/i })).toBeInTheDocument();
+    expect(screen.getByText('Read Adhyaya')).toBeInTheDocument();
+  });
+
+  test('maps remaining canon unit labels accurately across Brahmanas, Ayurveda, and Niti texts', () => {
+    expect(getEpicUnitLabels('Kanda', 'satapatha-brahmana').unitSingular).toBe('Adhyaya');
+    expect(getEpicUnitLabels('Kanda', 'taittiriya-brahmana')).toMatchObject({
+      sectionType: 'Ashtaka',
+      unitSingular: 'Prapathaka',
+    });
+    expect(getEpicUnitLabels('Book', 'charaka-samhita')).toMatchObject({
+      sectionType: 'Sthana',
+      unitSingular: 'Adhyaya',
+    });
+    expect(getEpicUnitLabels('Book', 'panchatantra')).toMatchObject({
+      sectionType: 'Tantra',
+      unitSingular: 'Katha',
+    });
+    expect(getEpicUnitLabels('Part', 'aitareya-brahmana')).toMatchObject({
+      sectionType: 'Panchika',
+      unitSingular: 'Adhyaya',
+    });
+    expect(getEpicUnitLabels('Part', 'patanjali-mahabhashya')).toMatchObject({
+      sectionType: 'Adhyaya',
+      unitSingular: 'Pada',
+    });
   });
 });

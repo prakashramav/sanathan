@@ -3,7 +3,27 @@
  * Maps level-1 section types (Kanda -> Sarga, Parva -> Adhyaya) cleanly without
  * duplicating conditional UI logic across overview and reader pages.
  */
+const SLUG_UNIT_OVERRIDES = {
+  'satapatha-brahmana': { sectionType: 'Kanda', sectionPlural: 'Kandas', unitSingular: 'Adhyaya', unitPlural: 'Adhyayas', unitShort: 'Adhy.', readAction: 'Read Adhyaya' },
+  'taittiriya-brahmana': { sectionType: 'Ashtaka', sectionPlural: 'Ashtakas', unitSingular: 'Prapathaka', unitPlural: 'Prapathakas', unitShort: 'Prap.', readAction: 'Read Prapathaka' },
+  'jaiminiya-brahmana': { sectionType: 'Kanda', sectionPlural: 'Kandas', unitSingular: 'Section', unitPlural: 'Sections', unitShort: 'Sec.', readAction: 'Read Section' },
+  'charaka-samhita': { sectionType: 'Sthana', sectionPlural: 'Sthanas', unitSingular: 'Adhyaya', unitPlural: 'Adhyayas', unitShort: 'Adhy.', readAction: 'Read Adhyaya' },
+  'kasyapa-samhita-ayurveda': { sectionType: 'Sthana', sectionPlural: 'Sthanas', unitSingular: 'Adhyaya', unitPlural: 'Adhyayas', unitShort: 'Adhy.', readAction: 'Read Adhyaya' },
+  'bhela-samhita': { sectionType: 'Sthana', sectionPlural: 'Sthanas', unitSingular: 'Adhyaya', unitPlural: 'Adhyayas', unitShort: 'Adhy.', readAction: 'Read Adhyaya' },
+  'ashtanga-sangraha': { sectionType: 'Sthana', sectionPlural: 'Sthanas', unitSingular: 'Adhyaya', unitPlural: 'Adhyayas', unitShort: 'Adhy.', readAction: 'Read Adhyaya' },
+  'aitareya-brahmana': { sectionType: 'Panchika', sectionPlural: 'Panchikas', unitSingular: 'Adhyaya', unitPlural: 'Adhyayas', unitShort: 'Adhy.', readAction: 'Read Adhyaya' },
+  'aitareya-aranyaka': { sectionType: 'Aranyaka', sectionPlural: 'Aranyakas', unitSingular: 'Adhyaya', unitPlural: 'Adhyayas', unitShort: 'Adhy.', readAction: 'Read Adhyaya' },
+  'patanjali-mahabhashya': { sectionType: 'Adhyaya', sectionPlural: 'Adhyayas', unitSingular: 'Pada', unitPlural: 'Padas', unitShort: 'Pada', readAction: 'Read Pada' },
+  'sarngadhara-samhita': { sectionType: 'Khanda', sectionPlural: 'Khandas', unitSingular: 'Adhyaya', unitPlural: 'Adhyayas', unitShort: 'Adhy.', readAction: 'Read Adhyaya' },
+  'bhavaprakasha': { sectionType: 'Khanda', sectionPlural: 'Khandas', unitSingular: 'Adhyaya', unitPlural: 'Adhyayas', unitShort: 'Adhy.', readAction: 'Read Adhyaya' },
+  'panchatantra': { sectionType: 'Tantra', sectionPlural: 'Tantras', unitSingular: 'Katha', unitPlural: 'Kathas', unitShort: 'Katha', readAction: 'Read Katha' },
+  'hitopadesha': { sectionType: 'Book', sectionPlural: 'Books', unitSingular: 'Katha', unitPlural: 'Kathas', unitShort: 'Katha', readAction: 'Read Katha' },
+};
+
 export function getEpicUnitLabels(sectionType, slug = '') {
+  if (slug && SLUG_UNIT_OVERRIDES[slug]) {
+    return SLUG_UNIT_OVERRIDES[slug];
+  }
   if (sectionType === 'Kanda') {
     if (slug === 'paraskara-grihyasutra') {
       return {
@@ -140,6 +160,66 @@ export function getEpicUnitLabels(sectionType, slug = '') {
         unitPlural: 'Titles',
         unitShort: 'Title',
         readAction: 'Read Title',
+      };
+    }
+    if (slug === 'padma-samhita') {
+      return {
+        sectionType: 'Pada',
+        sectionPlural: 'Padas',
+        unitSingular: 'Adhyaya',
+        unitPlural: 'Adhyayas',
+        unitShort: 'Adhy.',
+        readAction: 'Read Adhyaya',
+      };
+    }
+    if (slug === 'vaikhanasa-bhrigu-samhita') {
+      return {
+        sectionType: 'Adhikara',
+        sectionPlural: 'Adhikaras',
+        unitSingular: 'Adhyaya',
+        unitPlural: 'Adhyayas',
+        unitShort: 'Adhy.',
+        readAction: 'Read Adhyaya',
+      };
+    }
+    if (slug === 'ishvara-pratyabhijna-karika') {
+      return {
+        sectionType: 'Adhikara',
+        sectionPlural: 'Adhikaras',
+        unitSingular: 'Ahnika',
+        unitPlural: 'Ahnikas',
+        unitShort: 'Ahnika',
+        readAction: 'Read Ahnika',
+      };
+    }
+    if (slug === 'yoga-vasishtha') {
+      return {
+        sectionType: 'Prakarana',
+        sectionPlural: 'Prakaranas',
+        unitSingular: 'Sarga',
+        unitPlural: 'Sargas',
+        unitShort: 'Sarga',
+        readAction: 'Read Sarga',
+      };
+    }
+    if (['vishnudharmottara-purana', 'ganesha-purana', 'garga-samhita'].includes(slug)) {
+      return {
+        sectionType: 'Khanda',
+        sectionPlural: 'Khandas',
+        unitSingular: 'Adhyaya',
+        unitPlural: 'Adhyayas',
+        unitShort: 'Adhy.',
+        readAction: 'Read Adhyaya',
+      };
+    }
+    if (slug === 'kalki-purana') {
+      return {
+        sectionType: 'Amsa',
+        sectionPlural: 'Amsas',
+        unitSingular: 'Adhyaya',
+        unitPlural: 'Adhyayas',
+        unitShort: 'Adhy.',
+        readAction: 'Read Adhyaya',
       };
     }
     return {

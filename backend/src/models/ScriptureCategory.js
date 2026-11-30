@@ -24,7 +24,7 @@ const scriptureCategorySchema = new mongoose.Schema(
     },
     traditionalClassification: {
       type: String,
-      enum: ['Shruti', 'Smriti', 'Purana', 'Itihasa', 'Darshana', 'Upaveda', 'Vedanga', 'Other'],
+      enum: ['Shruti', 'Smriti', 'Purana', 'Upapurana', 'Itihasa', 'Darshana', 'Upaveda', 'Vedanga', 'Agama', 'Prakarana', 'Gita', 'Bhakti', 'Niti', 'Stotra', 'Kavya', 'Other'],
       default: 'Shruti',
     },
     displayOrder: {
