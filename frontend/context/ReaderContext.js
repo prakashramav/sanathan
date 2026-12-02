@@ -1,23 +1,43 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import { useAuth } from '@/context/AuthContext';
 
 const ReaderContext = createContext(null);
+const AI_CACHE_STORAGE_KEY = 'sanatana_ai_trans_cache';
+const AI_CACHE_MAX_ENTRIES = 250;
+
+function persistAiTranslationsCache(cacheObj) {
+  try {
+    const entries = Object.entries(cacheObj || {});
+    const trimmed =
+      entries.length > AI_CACHE_MAX_ENTRIES
+        ? Object.fromEntries(entries.slice(entries.length - AI_CACHE_MAX_ENTRIES))
+        : cacheObj;
+    localStorage.setItem(AI_CACHE_STORAGE_KEY, JSON.stringify(trimmed));
+  } catch (e) {
+    // Ignore storage quota errors gracefully
+  }
+}
 
 export function ReaderProvider({ children }) {
-  // Languages to display: 'en' (English), 'te' (Telugu), 'hi' (Hindi), 'sa' (Sanskrit Anvaya)
-  const [selectedLanguages, setSelectedLanguages] = useState(['en', 'te', 'hi']);
-  // Primary script for original text: 'devanagari', 'iast', 'telugu'
+  const { user } = useAuth();
+  const lastProfilePrefKeyRef = useRef('');
+  // Primary script for original text: all Indian Indic scripts + IAST
   const [scriptMode, setScriptMode] = useState('devanagari');
+  // Optional AI translation target Indian language code (e.g. 'ta', 'kn', 'ml', 'bn', ...)
+  const [aiTargetLanguage, setAiTargetLanguage] = useState('');
+  // Shared in-memory cache for AI translations keyed by "<passageId>:<lang>"
+  const [aiTranslations, setAiTranslations] = useState({});
+  // Language code currently being prefetched in bulk by ChapterReaderPage
+  const [batchTranslatingLang, setBatchTranslatingLang] = useState('');
   // View mode: 'side-by-side' or 'stacked'
   const [viewMode, setViewMode] = useState('stacked');
   // Font scaling: 16 to 28
   const [fontSize, setFontSize] = useState(19);
   // Line spacing: 1.6 to 2.4
   const [lineHeight, setLineHeight] = useState(1.9);
-  // Show IAST transliteration under Devanagari
-  const [showTransliteration, setShowTransliteration] = useState(true);
-  // Currently playing audio tracking
+  // Currently playing audio / speech queue tracking
   const [currentAudio, setCurrentAudio] = useState(null);
 
   useEffect(() => {
@@ -25,27 +45,62 @@ export function ReaderProvider({ children }) {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (parsed.selectedLanguages) setSelectedLanguages(parsed.selectedLanguages);
         if (parsed.scriptMode) setScriptMode(parsed.scriptMode);
+        if (parsed.aiTargetLanguage !== undefined) setAiTargetLanguage(parsed.aiTargetLanguage);
         if (parsed.viewMode) setViewMode(parsed.viewMode);
         if (parsed.fontSize) setFontSize(parsed.fontSize);
         if (parsed.lineHeight) setLineHeight(parsed.lineHeight);
-        if (parsed.showTransliteration !== undefined) setShowTransliteration(parsed.showTransliteration);
       } catch (e) {
         console.warn('Could not parse reader preferences', e);
       }
     }
+    try {
+      const savedCache = localStorage.getItem(AI_CACHE_STORAGE_KEY);
+      if (savedCache) {
+        const parsedCache = JSON.parse(savedCache);
+        if (parsedCache && typeof parsedCache === 'object') {
+          setAiTranslations(parsedCache);
+        }
+      }
+    } catch (e) {
+      console.warn('Could not parse cached AI translations', e);
+    }
   }, []);
+
+  // Automatically align reader translation language & script with logged-in user profile preferences
+  useEffect(() => {
+    if (!user) {
+      lastProfilePrefKeyRef.current = '';
+      return;
+    }
+    const prefLang = user.preferences?.preferredLanguage || '';
+    const prefScript = user.preferences?.scriptPreference || '';
+    const profileKey = `${user._id || user.id || user.email}:${prefLang}:${prefScript}`;
+    if (profileKey === lastProfilePrefKeyRef.current) return;
+    lastProfilePrefKeyRef.current = profileKey;
+
+    const updates = {};
+    if (prefLang) {
+      setAiTargetLanguage(prefLang);
+      updates.aiTargetLanguage = prefLang;
+    }
+    if (prefScript) {
+      setScriptMode(prefScript);
+      updates.scriptMode = prefScript;
+    }
+    if (Object.keys(updates).length > 0) {
+      savePreferences(updates);
+    }
+  }, [user]);
 
   const savePreferences = (newPrefs) => {
     try {
       const merged = {
-        selectedLanguages,
         scriptMode,
+        aiTargetLanguage,
         viewMode,
         fontSize,
         lineHeight,
-        showTransliteration,
         ...newPrefs,
       };
       localStorage.setItem('sanatana_reader_prefs', JSON.stringify(merged));
@@ -54,19 +109,32 @@ export function ReaderProvider({ children }) {
     }
   };
 
-  const toggleLanguage = (lang) => {
-    setSelectedLanguages((prev) => {
-      let updated;
-      if (prev.includes(lang)) {
-        if (prev.length === 1) return prev; // Keep at least one
-        updated = prev.filter((l) => l !== lang);
-      } else {
-        updated = [...prev, lang];
-      }
-      savePreferences({ selectedLanguages: updated });
-      return updated;
+  const cacheAiTranslation = useCallback((passageKey, langCode, translationObj) => {
+    if (!passageKey || !langCode || !translationObj) return;
+    setAiTranslations((prev) => {
+      const next = {
+        ...prev,
+        [`${passageKey}:${langCode}`]: translationObj,
+      };
+      persistAiTranslationsCache(next);
+      return next;
     });
-  };
+  }, []);
+
+  const cacheAiTranslationsBatch = useCallback((langCode, items) => {
+    if (!langCode || !Array.isArray(items) || items.length === 0) return;
+    setAiTranslations((prev) => {
+      const next = { ...prev };
+      for (const item of items) {
+        const keyId = item?.passageId || item?.displayReference;
+        if (keyId && item?.translatedText) {
+          next[`${keyId}:${langCode}`] = item;
+        }
+      }
+      persistAiTranslationsCache(next);
+      return next;
+    });
+  }, []);
 
   const updateFontSize = (delta) => {
     setFontSize((prev) => {
@@ -79,13 +147,21 @@ export function ReaderProvider({ children }) {
   return (
     <ReaderContext.Provider
       value={{
-        selectedLanguages,
-        toggleLanguage,
         scriptMode,
         setScriptMode: (s) => {
           setScriptMode(s);
           savePreferences({ scriptMode: s });
         },
+        aiTargetLanguage,
+        setAiTargetLanguage: (lang) => {
+          setAiTargetLanguage(lang);
+          savePreferences({ aiTargetLanguage: lang });
+        },
+        aiTranslations,
+        cacheAiTranslation,
+        cacheAiTranslationsBatch,
+        batchTranslatingLang,
+        setBatchTranslatingLang,
         viewMode,
         setViewMode: (v) => {
           setViewMode(v);
@@ -97,11 +173,6 @@ export function ReaderProvider({ children }) {
         setLineHeight: (h) => {
           setLineHeight(h);
           savePreferences({ lineHeight: h });
-        },
-        showTransliteration,
-        setShowTransliteration: (t) => {
-          setShowTransliteration(t);
-          savePreferences({ showTransliteration: t });
         },
         currentAudio,
         setCurrentAudio,
@@ -118,4 +189,8 @@ export function useReader() {
     throw new Error('useReader must be used within a ReaderProvider');
   }
   return context;
+}
+
+export function useOptionalReader() {
+  return useContext(ReaderContext);
 }

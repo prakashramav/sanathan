@@ -39,20 +39,20 @@ export default function AboutPage() {
           <div className="p-6 rounded-2xl bg-[#FAF6F0] dark:bg-[#151413] border border-stone-200 dark:border-stone-800 space-y-2">
             <h3 className="font-bold text-base text-stone-900 dark:text-stone-100 flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-amber-600" />
-              <span>Documented Editions Only</span>
+              <span>Public Domain & Open Texts Only</span>
             </h3>
             <p className="text-xs text-stone-600 dark:text-stone-400 leading-relaxed">
-              Every verse is mapped to documented academic publications, such as the BORI Critical Edition, Anandashrama Sanskrit Series, and Gitapress scholarly traditions.
+              Every verse is sourced strictly from verified pre-1929 public-domain heritage and CC-BY-SA-4.0 open repositories, honoring the traditional Maharshis, Rishis, and Acharyas.
             </p>
           </div>
 
           <div className="p-6 rounded-2xl bg-[#FAF6F0] dark:bg-[#151413] border border-stone-200 dark:border-stone-800 space-y-2">
             <h3 className="font-bold text-base text-stone-900 dark:text-stone-100 flex items-center gap-2">
               <CheckCircle className="w-5 h-5 text-amber-600" />
-              <span>Full Attribution</span>
+              <span>Copyright-Free Preservation</span>
             </h3>
             <p className="text-xs text-stone-600 dark:text-stone-400 leading-relaxed">
-              We explicitly honor translators, commentators, and publication houses. Commentary is never presented anonymously or stripped of historical provenance.
+              We strictly exclude copyrighted modern publisher editions and honor classical Rishis, Acharyas, and open-license standards without commercial press claims.
             </p>
           </div>
         </div>

@@ -22,9 +22,23 @@ class Settings(BaseSettings):
     qdrant_api_key: Optional[str] = None
     collection_name: str = "sanatana_scriptures"
 
-    # Optional Gemini LLM synthesis (uses deterministic source-grounded synthesizer when unset)
+    # Optional LLM API keys for direct native-quality Indian-language meanings & explanations
     google_api_key: Optional[str] = None
+    gemini_api_key: Optional[str] = None
     gemini_model: str = "gemini-2.5-flash"
+    openai_api_key: Optional[str] = None
+    openai_base_url: str = "https://api.openai.com/v1"
+    openai_model: str = "gpt-4o-mini"
+    groq_api_key: Optional[str] = None
+    groq_model: str = "llama-3.3-70b-versatile"
+
+    # Local zero-cost Ollama fallback for clear everyday explanation synthesis
+    ollama_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "llama3.2:latest"
+
+    @property
+    def resolved_gemini_key(self) -> Optional[str]:
+        return self.google_api_key or self.gemini_api_key
 
     # Strict Grounding Controls
     similarity_threshold: float = 0.18

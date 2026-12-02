@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { sanitizeRedirectPath } from '@/utils/authHelpers';
 import { Shield } from 'lucide-react';
 
 export default function LoginPage() {
@@ -13,6 +14,17 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [nextPath, setNextPath] = useState('/dashboard');
+  const [redirectRequired, setRedirectRequired] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const rawNext = new URLSearchParams(window.location.search).get('next');
+    if (rawNext) {
+      setNextPath(sanitizeRedirectPath(rawNext, '/dashboard'));
+      setRedirectRequired(true);
+    }
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -24,7 +36,7 @@ export default function LoginPage() {
 
     if (res.success) {
       clearSessionExpired();
-      router.push('/dashboard');
+      router.push(nextPath);
     } else {
       setError(res.message || 'Invalid credentials');
     }
@@ -45,6 +57,11 @@ export default function LoginPage() {
       </div>
 
       <div className="bg-white dark:bg-[#1A1816] p-8 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-card space-y-6">
+        {redirectRequired && !sessionExpired && !error && (
+          <div className="p-3 text-xs bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 rounded-xl border border-amber-200 dark:border-amber-800">
+            Please sign in with your account to explore scriptures, chapters, search, and AI translations.
+          </div>
+        )}
         {sessionExpired && !error && (
           <div className="p-3 text-xs bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 rounded-xl border border-amber-200 dark:border-amber-800">
             Your session has expired or been signed out. Please sign in again to continue.
@@ -96,7 +113,10 @@ export default function LoginPage() {
 
         <div className="text-center text-xs text-stone-500 pt-2 border-t border-stone-100 dark:border-stone-800">
           Don&apos;t have an account yet?{' '}
-          <Link href="/auth/register" className="text-amber-600 font-semibold hover:underline">
+          <Link
+            href={redirectRequired ? `/auth/register?next=${encodeURIComponent(nextPath)}` : '/auth/register'}
+            className="text-amber-600 font-semibold hover:underline"
+          >
             Register Free
           </Link>
         </div>

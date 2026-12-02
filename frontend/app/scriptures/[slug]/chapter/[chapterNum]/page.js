@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { 
   ChevronLeft, 
@@ -11,12 +11,20 @@ import {
 } from 'lucide-react';
 import TypographyControls from '@/components/reader/TypographyControls';
 import VerseCard from '@/components/reader/VerseCard';
+import { useOptionalReader } from '@/context/ReaderContext';
 import { api, extractApiError } from '@/services/api';
 import { getEpicUnitLabels } from '@/utils/scriptureLabels';
 
 export default function ChapterReaderPage({ params }) {
   const { slug, chapterNum } = params;
   const currentChapterNum = parseInt(chapterNum || '1', 10);
+  const reader = useOptionalReader();
+  const activeAiLang = reader?.aiTargetLanguage || '';
+  const cacheAiTranslationsBatch = reader?.cacheAiTranslationsBatch;
+  const setBatchTranslatingLang = reader?.setBatchTranslatingLang;
+  const aiTranslationsRef = useRef(reader?.aiTranslations || {});
+  aiTranslationsRef.current = reader?.aiTranslations || {};
+  const lastPrefetchKeyRef = useRef('');
 
   const [scripture, setScripture] = useState(null);
   const [sections, setSections] = useState([]);
@@ -66,6 +74,103 @@ export default function ChapterReaderPage({ params }) {
   useEffect(() => {
     loadLiveChapter();
   }, [loadLiveChapter]);
+
+  // Bulk-translate chapter shlokas in fast chunks whenever a target language is active
+  useEffect(() => {
+    if (
+      loading ||
+      !activeAiLang ||
+      !Array.isArray(passages) ||
+      passages.length === 0 ||
+      !cacheAiTranslationsBatch
+    ) {
+      return undefined;
+    }
+
+    const firstId = passages[0]?._id || passages[0]?.displayReference || '';
+    const batchKey = `${slug}:${currentChapterNum}:${activeAiLang}:${passages.length}:${firstId}`;
+    if (lastPrefetchKeyRef.current === batchKey) return undefined;
+
+    const currentCache = aiTranslationsRef.current || {};
+    const uncached = passages.filter((p) => {
+      const k = p._id || p.displayReference;
+      return k && !currentCache[`${k}:${activeAiLang}`];
+    });
+    if (uncached.length === 0) {
+      lastPrefetchKeyRef.current = batchKey;
+      return undefined;
+    }
+
+    let cancelled = false;
+    setBatchTranslatingLang?.(activeAiLang);
+
+    const buildPayloadItems = (slice) =>
+      slice.map((p) => {
+        const existingEn = (p.translations || []).find((t) => t.language === 'en')?.translatedText;
+        const existingHi = (p.translations || []).find((t) => t.language === 'hi')?.translatedText;
+        return {
+          passageId: p._id,
+          reference: p.displayReference,
+          displayReference: p.displayReference,
+          sanskritText: p.sanskritText,
+          sourceText: activeAiLang !== 'en' ? existingEn || existingHi : existingHi,
+          sourceLanguage: activeAiLang !== 'en' ? (existingEn ? 'en' : 'hi') : 'hi',
+        };
+      });
+
+    const runBatchSlice = async (slice) => {
+      const payload = { targetLanguage: activeAiLang, forceAi: true, items: buildPayloadItems(slice) };
+      let res = await api.post('/ai/translate-batch', payload, { timeoutMs: 75000 });
+      if (!cancelled && !res.success && (res.status === 503 || res.status === 429)) {
+        await new Promise((r) => setTimeout(r, 2000));
+        if (!cancelled) {
+          res = await api.post('/ai/translate-batch', payload, { timeoutMs: 75000 });
+        }
+      }
+      return res;
+    };
+
+    // Defer 0ms so React 18 StrictMode's simulated unmount cancels Setup 1 cleanly before dispatching HTTP calls
+    const timerId = setTimeout(async () => {
+      if (cancelled) return;
+      try {
+        const firstSlice = uncached.slice(0, 12);
+        const firstRes = await runBatchSlice(firstSlice);
+        if (!cancelled && firstRes.success && Array.isArray(firstRes.data)) {
+          cacheAiTranslationsBatch(activeAiLang, firstRes.data);
+        }
+
+        let allOk = Boolean(firstRes.success);
+        for (let idx = 12; idx < uncached.length && !cancelled; idx += 24) {
+          const chunk = uncached.slice(idx, idx + 24);
+          const chunkRes = await runBatchSlice(chunk);
+          if (!cancelled && chunkRes.success && Array.isArray(chunkRes.data)) {
+            cacheAiTranslationsBatch(activeAiLang, chunkRes.data);
+          } else {
+            allOk = false;
+          }
+        }
+
+        if (!cancelled && allOk) {
+          lastPrefetchKeyRef.current = batchKey;
+        }
+      } catch (err) {
+        if (!cancelled) {
+          console.warn('Chapter batch translation prefetch notice:', err);
+        }
+      } finally {
+        if (!cancelled) {
+          setBatchTranslatingLang?.('');
+        }
+      }
+    }, 0);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timerId);
+      setBatchTranslatingLang?.('');
+    };
+  }, [loading, activeAiLang, passages, slug, currentChapterNum, cacheAiTranslationsBatch, setBatchTranslatingLang]);
 
   if (loading) {
     return (
@@ -183,7 +288,7 @@ export default function ChapterReaderPage({ params }) {
               <span>•</span>
               <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                {primaryEdition.name} ({primaryEdition.spdxLicenseId || 'CC-PD-Mark'})
+                {scripture.traditionalAuthor ? `${scripture.traditionalAuthor} • ` : ''}Canonical Text ({primaryEdition.spdxLicenseId || 'CC-PD-Mark'})
               </span>
             </>
           )}
@@ -200,6 +305,7 @@ export default function ChapterReaderPage({ params }) {
               passage={p}
               chapterTitle={currentChapter?.title}
               scriptureTitle={scripture.title}
+              chapterManagedBatch={Boolean(activeAiLang)}
             />
           ))
         ) : (

@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
+import { useOptionalReader } from '@/context/ReaderContext';
 import { 
   BookOpen, 
   Search, 
@@ -21,11 +22,19 @@ import { hasEditorialAccess } from '@/utils/adminHelpers';
 
 export default function Navbar() {
   const { user, logout, isPremium, isAdmin } = useAuth();
+  const reader = useOptionalReader();
   const canAccessCms = isAdmin || hasEditorialAccess(user);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isDark, setIsDark] = useState(false);
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  const handleLogout = async () => {
+    setIsAiOpen(false);
+    setIsMenuOpen(false);
+    reader?.setCurrentAudio(null);
+    await logout();
+  };
 
   const toggleTheme = () => {
     setIsDark(!isDark);
@@ -38,6 +47,7 @@ export default function Navbar() {
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
+    if (!user) return;
     if (searchQuery.trim()) {
       window.location.href = `/search?q=${encodeURIComponent(searchQuery.trim())}`;
     }
@@ -63,48 +73,54 @@ export default function Navbar() {
             </div>
           </Link>
 
-          {/* Search Bar (Desktop) */}
-          <div className="hidden md:flex flex-1 max-w-md mx-8">
-            <form onSubmit={handleSearchSubmit} className="relative w-full">
-              <input
-                type="text"
-                placeholder="Search Sanskrit verses, IAST, or keywords..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 text-sm rounded-full bg-[#F5EFEB] dark:bg-[#1C1A18] border border-stone-200 dark:border-stone-800 text-stone-900 dark:text-stone-100 placeholder-stone-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50"
-              />
-              <Search className="w-4 h-4 text-stone-500 absolute left-3.5 top-2.5" />
-            </form>
-          </div>
+          {/* Search Bar (Desktop — authenticated only) */}
+          {user && (
+            <div className="hidden md:flex flex-1 max-w-md mx-8">
+              <form onSubmit={handleSearchSubmit} className="relative w-full">
+                <input
+                  type="text"
+                  placeholder="Search Sanskrit verses, IAST, or keywords..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 text-sm rounded-full bg-[#F5EFEB] dark:bg-[#1C1A18] border border-stone-200 dark:border-stone-800 text-stone-900 dark:text-stone-100 placeholder-stone-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50"
+                />
+                <Search className="w-4 h-4 text-stone-500 absolute left-3.5 top-2.5" />
+              </form>
+            </div>
+          )}
 
-          {/* Navigation Links */}
-          <div className="hidden lg:flex items-center space-x-6 text-sm font-medium text-stone-700 dark:text-stone-300">
-            <Link href="/scriptures" className="hover:text-amber-600 dark:hover:text-amber-400 flex items-center gap-1">
-              <BookOpen className="w-4 h-4 text-amber-600" />
-              Library
-            </Link>
-            <Link href="/daily-shloka" className="hover:text-amber-600 dark:hover:text-amber-400 flex items-center gap-1">
-              <Sparkles className="w-4 h-4 text-amber-600" />
-              Daily Shloka
-            </Link>
-            <Link href="/pricing" className="hover:text-amber-600 dark:hover:text-amber-400 flex items-center gap-1">
-              <Award className="w-4 h-4 text-amber-600" />
-              Membership
-            </Link>
-            <Link href="/about" className="hover:text-amber-600 dark:hover:text-amber-400">
-              About
-            </Link>
-          </div>
+          {/* Navigation Links (Authenticated only) */}
+          {user && (
+            <div className="hidden lg:flex items-center space-x-6 text-sm font-medium text-stone-700 dark:text-stone-300">
+              <Link href="/scriptures" className="hover:text-amber-600 dark:hover:text-amber-400 flex items-center gap-1">
+                <BookOpen className="w-4 h-4 text-amber-600" />
+                Library
+              </Link>
+              <Link href="/daily-shloka" className="hover:text-amber-600 dark:hover:text-amber-400 flex items-center gap-1">
+                <Sparkles className="w-4 h-4 text-amber-600" />
+                Daily Shloka
+              </Link>
+              <Link href="/pricing" className="hover:text-amber-600 dark:hover:text-amber-400 flex items-center gap-1">
+                <Award className="w-4 h-4 text-amber-600" />
+                Membership
+              </Link>
+              <Link href="/about" className="hover:text-amber-600 dark:hover:text-amber-400">
+                About
+              </Link>
+            </div>
+          )}
 
           {/* Right Action Icons & Auth */}
           <div className="hidden sm:flex items-center space-x-4">
-            <button
-              onClick={() => setIsAiOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-600 to-orange-600 text-white text-xs font-semibold shadow-sm hover:shadow-md hover:scale-105 transition-all"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Dharma AI</span>
-            </button>
+            {user && (
+              <button
+                onClick={() => setIsAiOpen(true)}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-600 to-orange-600 text-white text-xs font-semibold shadow-sm hover:shadow-md hover:scale-105 transition-all"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Dharma AI</span>
+              </button>
+            )}
 
             <button
               onClick={toggleTheme}
@@ -138,7 +154,7 @@ export default function Navbar() {
                   </Link>
                 )}
                 <button
-                  onClick={logout}
+                  onClick={handleLogout}
                   className="text-xs text-stone-500 hover:text-red-600 px-2 py-1"
                 >
                   Logout
@@ -183,39 +199,45 @@ export default function Navbar() {
       {/* Mobile Drawer */}
       {isMenuOpen && (
         <div className="sm:hidden px-4 pt-2 pb-6 bg-[#FDFBF7] dark:bg-[#121110] border-b border-stone-200 dark:border-stone-800 space-y-3">
-          <form onSubmit={handleSearchSubmit} className="relative w-full pb-2">
-            <input
-              type="text"
-              placeholder="Search scriptures, IAST, or keywords..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700"
-            />
-            <Search className="w-4 h-4 text-stone-400 absolute left-3 top-2.5" />
-          </form>
+          {user && (
+            <form onSubmit={handleSearchSubmit} className="relative w-full pb-2">
+              <input
+                type="text"
+                placeholder="Search scriptures, IAST, or keywords..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700"
+              />
+              <Search className="w-4 h-4 text-stone-400 absolute left-3 top-2.5" />
+            </form>
+          )}
           <div className="flex flex-col space-y-2 text-sm font-medium">
-            <button
-              onClick={() => {
-                setIsMenuOpen(false);
-                setIsAiOpen(true);
-              }}
-              className="py-2 flex items-center gap-2 text-amber-600 font-bold"
-            >
-              <Sparkles className="w-4 h-4" />
-              <span>Ask Dharma AI Assistant</span>
-            </button>
-            <Link href="/scriptures" onClick={() => setIsMenuOpen(false)} className="py-2 text-stone-800 dark:text-stone-200">
-              Scripture Library
-            </Link>
-            <Link href="/daily-shloka" onClick={() => setIsMenuOpen(false)} className="py-2 text-stone-800 dark:text-stone-200">
-              Daily Shloka
-            </Link>
-            <Link href="/pricing" onClick={() => setIsMenuOpen(false)} className="py-2 text-stone-800 dark:text-stone-200">
-              Membership & Pricing
-            </Link>
-            <Link href="/about" onClick={() => setIsMenuOpen(false)} className="py-2 text-stone-800 dark:text-stone-200">
-              About Us
-            </Link>
+            {user && (
+              <>
+                <button
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    setIsAiOpen(true);
+                  }}
+                  className="py-2 flex items-center gap-2 text-amber-600 font-bold"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>Ask Dharma AI Assistant</span>
+                </button>
+                <Link href="/scriptures" onClick={() => setIsMenuOpen(false)} className="py-2 text-stone-800 dark:text-stone-200">
+                  Scripture Library
+                </Link>
+                <Link href="/daily-shloka" onClick={() => setIsMenuOpen(false)} className="py-2 text-stone-800 dark:text-stone-200">
+                  Daily Shloka
+                </Link>
+                <Link href="/pricing" onClick={() => setIsMenuOpen(false)} className="py-2 text-stone-800 dark:text-stone-200">
+                  Membership & Pricing
+                </Link>
+                <Link href="/about" onClick={() => setIsMenuOpen(false)} className="py-2 text-stone-800 dark:text-stone-200">
+                  About Us
+                </Link>
+              </>
+            )}
             {user ? (
               <div className="pt-2 border-t border-stone-200 dark:border-stone-800 flex flex-col space-y-2">
                 <Link href="/dashboard" onClick={() => setIsMenuOpen(false)} className="text-amber-600 font-semibold">
@@ -226,7 +248,7 @@ export default function Navbar() {
                     Admin CMS
                   </Link>
                 )}
-                <button onClick={logout} className="text-left text-red-600">
+                <button onClick={handleLogout} className="text-left text-red-600">
                   Logout
                 </button>
               </div>
@@ -244,8 +266,8 @@ export default function Navbar() {
         </div>
       )}
 
-      {/* Scripture Assistant AI Drawer */}
-      <ScriptureAssistantDrawer isOpen={isAiOpen} onClose={() => setIsAiOpen(false)} />
+      {/* Scripture Assistant AI Drawer (Authenticated only) */}
+      {user && <ScriptureAssistantDrawer isOpen={isAiOpen} onClose={() => setIsAiOpen(false)} />}
     </nav>
   );
 }

@@ -1,8 +1,10 @@
 const request = require('supertest');
 const express = require('express');
 const mongoose = require('mongoose');
+const jwt = require('jsonwebtoken');
 const app = require('../src/app');
-const { ScriptureCategory, Scripture, Chapter, Passage, Translation } = require('../src/models');
+const config = require('../src/config/env');
+const { User, ScriptureCategory, Scripture, Chapter, Passage, Translation } = require('../src/models');
 const { escapeRegex } = require('../src/utils/sanskritNormalizer');
 const { apiLimiter, adminLimiter, searchLimiter } = require('../src/middleware/rateLimiter');
 
@@ -30,6 +32,22 @@ describe('Security & RBAC Protection', () => {
 });
 
 describe('Search Security & ReDoS Prevention (TASK 1)', () => {
+  let searchToken;
+
+  beforeEach(async () => {
+    const searchUser = await User.create({
+      name: 'Security Test User',
+      email: 'sec-search@sanatana-dharma.org',
+      passwordHash: 'hashed-test-placeholder',
+      role: 'user',
+    });
+    searchToken = jwt.sign(
+      { id: searchUser._id, role: searchUser.role, tv: searchUser.tokenVersion ?? 0 },
+      config.jwtSecret,
+      { expiresIn: '1h' }
+    );
+  });
+
   test('escapeRegex neutralizes all regex metacharacters', () => {
     const metachars = '.*+?^${}()|[]\\';
     const escaped = escapeRegex(metachars);
@@ -42,7 +60,10 @@ describe('Search Security & ReDoS Prevention (TASK 1)', () => {
     'GET /api/v1/search handles special regex character %s safely without 500 error or backtracking',
     async (maliciousQuery) => {
       const start = Date.now();
-      const res = await request(app).get('/api/v1/search').query({ q: maliciousQuery });
+      const res = await request(app)
+        .get('/api/v1/search')
+        .set('Authorization', `Bearer ${searchToken}`)
+        .query({ q: maliciousQuery });
       const elapsedMs = Date.now() - start;
 
       expect(res.status).toBe(200);
@@ -55,7 +76,10 @@ describe('Search Security & ReDoS Prevention (TASK 1)', () => {
   test.each(['[', '(', '*', '.'])(
     'GET /api/v1/search/suggestions handles regex metacharacter %s safely',
     async (maliciousQuery) => {
-      const res = await request(app).get('/api/v1/search/suggestions').query({ q: `${maliciousQuery}${maliciousQuery}` });
+      const res = await request(app)
+        .get('/api/v1/search/suggestions')
+        .set('Authorization', `Bearer ${searchToken}`)
+        .query({ q: `${maliciousQuery}${maliciousQuery}` });
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(Array.isArray(res.body.data.suggestions)).toBe(true);
@@ -65,44 +89,66 @@ describe('Search Security & ReDoS Prevention (TASK 1)', () => {
   test('rejects excessively long search and suggestion queries (> 150 chars) with 400 VALIDATION_ERROR', async () => {
     const longQuery = 'a'.repeat(300);
 
-    const searchRes = await request(app).get('/api/v1/search').query({ q: longQuery });
+    const searchRes = await request(app)
+      .get('/api/v1/search')
+      .set('Authorization', `Bearer ${searchToken}`)
+      .query({ q: longQuery });
     expect(searchRes.status).toBe(400);
     expect(searchRes.body.success).toBe(false);
     expect(searchRes.body.error.code).toBe('VALIDATION_ERROR');
 
-    const suggestRes = await request(app).get('/api/v1/search/suggestions').query({ q: longQuery });
+    const suggestRes = await request(app)
+      .get('/api/v1/search/suggestions')
+      .set('Authorization', `Bearer ${searchToken}`)
+      .query({ q: longQuery });
     expect(suggestRes.status).toBe(400);
     expect(suggestRes.body.success).toBe(false);
     expect(suggestRes.body.error.code).toBe('VALIDATION_ERROR');
   });
 
   test('rejects malformed array (HTTP parameter pollution) and invalid filter params cleanly', async () => {
-    const hppRes = await request(app).get('/api/v1/search?q=first&q=second');
+    const hppRes = await request(app)
+      .get('/api/v1/search?q=first&q=second')
+      .set('Authorization', `Bearer ${searchToken}`);
     expect(hppRes.status).toBe(400);
     expect(hppRes.body.error.code).toBe('VALIDATION_ERROR');
 
-    const badSuggestHpp = await request(app).get('/api/v1/search/suggestions?q=aa&q=bb');
+    const badSuggestHpp = await request(app)
+      .get('/api/v1/search/suggestions?q=aa&q=bb')
+      .set('Authorization', `Bearer ${searchToken}`);
     expect(badSuggestHpp.status).toBe(400);
     expect(badSuggestHpp.body.error.code).toBe('VALIDATION_ERROR');
 
-    const badIdRes = await request(app).get('/api/v1/search').query({ q: 'karma', scriptureId: 'not-an-objectid' });
+    const badIdRes = await request(app)
+      .get('/api/v1/search')
+      .set('Authorization', `Bearer ${searchToken}`)
+      .query({ q: 'karma', scriptureId: 'not-an-objectid' });
     expect(badIdRes.status).toBe(400);
     expect(badIdRes.body.error.code).toBe('VALIDATION_ERROR');
 
-    const badLangRes = await request(app).get('/api/v1/search').query({ q: 'karma', lang: 'fr' });
+    const badLangRes = await request(app)
+      .get('/api/v1/search')
+      .set('Authorization', `Bearer ${searchToken}`)
+      .query({ q: 'karma', lang: 'fr' });
     expect(badLangRes.status).toBe(400);
     expect(badLangRes.body.error.code).toBe('VALIDATION_ERROR');
   });
 
   test('handles empty query safely without error', async () => {
-    const res = await request(app).get('/api/v1/search').query({ q: '   ' });
+    const res = await request(app)
+      .get('/api/v1/search')
+      .set('Authorization', `Bearer ${searchToken}`)
+      .query({ q: '   ' });
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data.passages).toEqual([]);
   });
 
   test('attaches search rate limit headers to /api/v1/search responses', async () => {
-    const res = await request(app).get('/api/v1/search').query({ q: 'karma' });
+    const res = await request(app)
+      .get('/api/v1/search')
+      .set('Authorization', `Bearer ${searchToken}`)
+      .query({ q: 'karma' });
     expect(res.status).toBe(200);
     expect(res.headers['ratelimit-limit']).toBeDefined();
     expect(res.headers['ratelimit-remaining']).toBeDefined();
@@ -166,11 +212,15 @@ describe('Search Security & ReDoS Prevention (TASK 1)', () => {
       status: 'IN_REVIEW',
     });
 
-    const draftPassageRes = await request(app).get('/api/v1/search?q=secretunpublished');
+    const draftPassageRes = await request(app)
+      .get('/api/v1/search?q=secretunpublished')
+      .set('Authorization', `Bearer ${searchToken}`);
     expect(draftPassageRes.status).toBe(200);
     expect(draftPassageRes.body.data.passages).toEqual([]);
 
-    const draftTransRes = await request(app).get('/api/v1/search?q=xyzzy999');
+    const draftTransRes = await request(app)
+      .get('/api/v1/search?q=xyzzy999')
+      .set('Authorization', `Bearer ${searchToken}`);
     expect(draftTransRes.status).toBe(200);
     expect(draftTransRes.body.data.translations).toEqual([]);
   });

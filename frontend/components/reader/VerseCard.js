@@ -1,56 +1,84 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useReader } from '@/context/ReaderContext';
 import { useAuth } from '@/context/AuthContext';
-import { api } from '@/services/api';
-import { 
-  Bookmark, 
-  Volume2, 
-  Copy, 
-  Check, 
-  MessageSquare, 
-  Sparkles,
+import { api, extractApiError } from '@/services/api';
+import {
+  convertSanskritToScript,
+  getScriptMeta,
+  INDIAN_LANGUAGE_OPTIONS,
+} from '@/utils/indicScriptConverter';
+import {
+  Bookmark,
+  Volume2,
   BookOpen,
   ShieldCheck,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Languages,
+  Loader2,
 } from 'lucide-react';
 
-export default function VerseCard({ passage, chapterTitle, scriptureTitle }) {
-  const { 
-    selectedLanguages, 
-    scriptMode, 
-    viewMode, 
-    fontSize, 
-    lineHeight, 
-    showTransliteration,
+// Shared chapter-level queue so scrolling translates visible shlokas automatically without bursting API limits
+const MAX_CONCURRENT_TRANSLATIONS = 2;
+const activeTranslationPromises = new Map();
+const pendingTranslationQueue = [];
+let activeTranslationWorkers = 0;
+
+function drainTranslationQueue() {
+  while (activeTranslationWorkers < MAX_CONCURRENT_TRANSLATIONS && pendingTranslationQueue.length > 0) {
+    const nextJob = pendingTranslationQueue.shift();
+    activeTranslationWorkers += 1;
+    Promise.resolve()
+      .then(nextJob.taskFn)
+      .then(nextJob.resolve, nextJob.reject)
+      .finally(() => {
+        activeTranslationWorkers = Math.max(0, activeTranslationWorkers - 1);
+        drainTranslationQueue();
+      });
+  }
+}
+
+function enqueuePassageTranslation(dedupeKey, taskFn) {
+  if (activeTranslationPromises.has(dedupeKey)) {
+    return activeTranslationPromises.get(dedupeKey);
+  }
+  const promise = new Promise((resolve, reject) => {
+    pendingTranslationQueue.push({ taskFn, resolve, reject });
+    drainTranslationQueue();
+  }).finally(() => {
+    activeTranslationPromises.delete(dedupeKey);
+  });
+  activeTranslationPromises.set(dedupeKey, promise);
+  return promise;
+}
+
+export default function VerseCard({ passage, chapterTitle, scriptureTitle, chapterManagedBatch = false }) {
+  const {
+    scriptMode,
+    aiTargetLanguage,
+    setAiTargetLanguage,
+    aiTranslations,
+    cacheAiTranslation,
+    batchTranslatingLang,
+    viewMode,
+    fontSize,
+    lineHeight,
     currentAudio,
-    setCurrentAudio 
+    setCurrentAudio,
   } = useReader();
   const { user } = useAuth();
 
-  const [copied, setCopied] = useState(false);
   const [isBookmarked, setIsBookmarked] = useState(false);
-  const [noteOpen, setNoteOpen] = useState(false);
-  const [noteText, setNoteText] = useState('');
-  const [noteSaved, setNoteSaved] = useState(false);
   const [showPadavibhaga, setShowPadavibhaga] = useState(false);
   const [showCommentaries, setShowCommentaries] = useState(false);
-  const [aiExplainOpen, setAiExplainOpen] = useState(false);
-  const [aiExplainLoading, setAiExplainLoading] = useState(false);
-  const [aiExplainData, setAiExplainData] = useState(null);
-
-  const handleCopy = () => {
-    const textToCopy = `${passage.displayReference}\n${passage.sanskritText}\n\n${passage.transliteration}\n\nTranslations:\n` +
-      (passage.translations || [])
-        .map((t) => `[${t.language.toUpperCase()}] ${t.translatedText} (${t.translator})`)
-        .join('\n');
-
-    navigator.clipboard.writeText(textToCopy);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
+  const [aiTranslateLoading, setAiTranslateLoading] = useState(false);
+  const [aiTranslateError, setAiTranslateError] = useState('');
+  const [speakerLoading, setSpeakerLoading] = useState(false);
+  const [isNearViewport, setIsNearViewport] = useState(false);
+  const cardRef = useRef(null);
+  const lastAutoAttemptKeyRef = useRef('');
 
   const handleBookmark = async () => {
     if (!user) {
@@ -61,39 +89,171 @@ export default function VerseCard({ passage, chapterTitle, scriptureTitle }) {
     await api.post('/user/bookmarks', { passageId: passage._id, label: passage.displayReference });
   };
 
-  const handleSaveNote = async () => {
-    if (!user) {
-      alert('Please sign in to write personal reflective notes.');
-      return;
-    }
-    await api.post('/user/notes', { passageId: passage._id, noteText });
-    setNoteSaved(true);
-    setTimeout(() => setNoteSaved(false), 2000);
-  };
+  const passageCacheKey = passage._id || passage.displayReference;
+  const activeAiLang = aiTargetLanguage || '';
+  const activeAiLangMeta = INDIAN_LANGUAGE_OPTIONS.find((l) => l.code === activeAiLang) || null;
+  const cachedAiTranslation = activeAiLang ? aiTranslations[`${passageCacheKey}:${activeAiLang}`] : null;
+  const isAiTranslating =
+    aiTranslateLoading || (Boolean(activeAiLang) && batchTranslatingLang === activeAiLang && !cachedAiTranslation);
 
-  const handleExplainWithAi = async () => {
-    if (aiExplainOpen) {
-      setAiExplainOpen(false);
-      return;
-    }
-    setAiExplainOpen(true);
-    if (aiExplainData) return;
+  const requestAiTranslation = useCallback(
+    async (langCode, forceAi = true) => {
+      if (!langCode) return null;
+      const key = `${passageCacheKey}:${langCode}`;
+      if (!forceAi && aiTranslations[key]) return aiTranslations[key];
 
-    setAiExplainLoading(true);
-    try {
-      const ref = passage.displayReference || `${scriptureTitle} ${passage.passageNumber}`;
-      const res = await api.get(`/ai/explain-verse?ref=${encodeURIComponent(ref)}&language=en`);
-      if (res.success && res.data) {
-        setAiExplainData(res.data);
-      } else {
-        setAiExplainData({ error: res.error?.message || 'AI explanation unavailable right now.' });
+      setAiTranslateLoading(true);
+      setAiTranslateError('');
+      try {
+        const res = await enqueuePassageTranslation(key, () => {
+          const existingEn = (passage.translations || []).find((t) => t.language === 'en')?.translatedText;
+          const existingHi = (passage.translations || []).find((t) => t.language === 'hi')?.translatedText;
+          return api.post(
+            '/ai/translate-passage',
+            {
+              passageId: passage._id,
+              reference: passage.displayReference,
+              displayReference: passage.displayReference,
+              targetLanguage: langCode,
+              sanskritText: passage.sanskritText,
+              sourceText: langCode !== 'en' ? existingEn || existingHi : existingHi,
+              sourceLanguage: langCode !== 'en' ? (existingEn ? 'en' : 'hi') : 'hi',
+              forceAi,
+            },
+            { timeoutMs: 60000 }
+          );
+        });
+
+        if (res.success && res.data?.translatedText) {
+          cacheAiTranslation(passageCacheKey, langCode, res.data);
+          return res.data;
+        }
+        setAiTranslateError(extractApiError(res, 'AI translation service is currently unavailable.'));
+        return null;
+      } finally {
+        setAiTranslateLoading(false);
       }
-    } catch (err) {
-      setAiExplainData({ error: 'Unable to reach Dharma AI service right now.' });
-    } finally {
-      setAiExplainLoading(false);
+    },
+    [aiTranslations, cacheAiTranslation, passage._id, passage.displayReference, passage.sanskritText, passage.translations, passageCacheKey]
+  );
+
+  // Detect when shloka enters/nears viewport so preferred language auto-translates smoothly during study
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.IntersectionObserver === 'undefined') {
+      return undefined;
+    }
+    const el = cardRef.current;
+    if (!el) return undefined;
+    const observer = new window.IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setIsNearViewport(true);
+        }
+      },
+      { rootMargin: '250px 0px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (chapterManagedBatch || !isNearViewport || !activeAiLang || cachedAiTranslation || batchTranslatingLang === activeAiLang) return;
+    const attemptKey = `${passageCacheKey}:${activeAiLang}`;
+    if (lastAutoAttemptKeyRef.current === attemptKey) return;
+    lastAutoAttemptKeyRef.current = attemptKey;
+    requestAiTranslation(activeAiLang, true);
+  }, [chapterManagedBatch, isNearViewport, activeAiLang, cachedAiTranslation, batchTranslatingLang, passageCacheKey, requestAiTranslation]);
+
+  const speakSingleSegment = (text, lang, label, preferredAudioUrl = null) => {
+    if (!text && !preferredAudioUrl) return;
+    setCurrentAudio({
+      passageId: passage._id,
+      reference: passage.displayReference,
+      segments: [{ text, lang, label, audioUrl: preferredAudioUrl }],
+    });
+  };
+
+  const handlePlayBoth = async () => {
+    if (isAudioPlaying) {
+      setCurrentAudio(null);
+      return;
+    }
+    const segments = [];
+    if (passage.sanskritText || passage.audio?.audioUrl) {
+      segments.push({
+        text: passage.sanskritText || passage.transliteration,
+        lang: 'sa',
+        label: 'Shloka Recitation (Sanskrit)',
+        audioUrl: passage.audio?.audioUrl || null,
+      });
+    }
+
+    let meaningText = '';
+    let explanationText = '';
+    let meaningLang = activeAiLang || 'en';
+    let meaningLangName = activeAiLangMeta?.name || 'English';
+
+    if (activeAiLang) {
+      const curated = (passage.translations || []).find((t) => t.language === activeAiLang);
+      if (cachedAiTranslation?.translatedText) {
+        meaningText = cachedAiTranslation.translatedText;
+        explanationText = cachedAiTranslation.explanation || '';
+      } else if (curated?.translatedText) {
+        meaningText = curated.translatedText;
+      } else {
+        setSpeakerLoading(true);
+        const generated = await requestAiTranslation(activeAiLang, Boolean(curated));
+        setSpeakerLoading(false);
+        if (generated?.translatedText) {
+          meaningText = generated.translatedText;
+          explanationText = generated.explanation || '';
+        }
+      }
+    }
+
+    if (!meaningText) {
+      const fallbackCurated =
+        (passage.translations || []).find((t) => t.language === 'en') ||
+        (passage.translations || [])[0];
+      if (fallbackCurated?.translatedText) {
+        meaningText = fallbackCurated.translatedText;
+        meaningLang = fallbackCurated.language;
+        meaningLangName =
+          INDIAN_LANGUAGE_OPTIONS.find((l) => l.code === fallbackCurated.language)?.name || fallbackCurated.language.toUpperCase();
+      }
+    }
+
+    if (meaningText) {
+      segments.push({
+        text: meaningText,
+        lang: meaningLang,
+        label: `Meaning (${meaningLangName})`,
+      });
+    }
+    if (explanationText) {
+      segments.push({
+        text: explanationText,
+        lang: meaningLang,
+        label: `Simple Explanation (${meaningLangName})`,
+      });
+    }
+
+    if (segments.length > 0) {
+      setCurrentAudio({
+        passageId: passage._id,
+        reference: passage.displayReference,
+        segments,
+      });
     }
   };
+
+  const scriptMeta = getScriptMeta(scriptMode);
+  const convertedScriptText = convertSanskritToScript(
+    passage.sanskritText,
+    scriptMode,
+    passage.teluguScript,
+    passage.transliteration
+  );
 
   const isAudioPlaying = currentAudio?.passageId === passage._id;
   const wordList = passage.wordByWordMeaning || [];
@@ -101,6 +261,7 @@ export default function VerseCard({ passage, chapterTitle, scriptureTitle }) {
 
   return (
     <article
+      ref={cardRef}
       id={`verse-${passage.passageNumber}`}
       className="bg-white dark:bg-[#1A1816] border border-stone-200 dark:border-stone-800 rounded-2xl p-6 sm:p-8 shadow-card mb-8 transition-all hover:border-amber-300 dark:hover:border-amber-900/50"
     >
@@ -122,40 +283,23 @@ export default function VerseCard({ passage, chapterTitle, scriptureTitle }) {
           </span>
         </div>
 
-        <div className="flex items-center space-x-1.5 sm:space-x-2 text-stone-400 dark:text-stone-500">
+        <div className="flex items-center space-x-1.5 sm:space-x-2 text-stone-400 dark:text-stone-500 flex-wrap">
           <button
-            onClick={handleExplainWithAi}
+            onClick={handlePlayBoth}
+            disabled={speakerLoading}
             className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors ${
-              aiExplainOpen
+              isAudioPlaying
                 ? 'bg-amber-600 text-white'
-                : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100'
+                : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-600 hover:text-white'
             }`}
-            title="Explain Word-by-Word & Philosophy with Dharma AI"
+            title="Speak both Sanskrit Shloka and Translated Meaning aloud"
           >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">AI Study</span>
-          </button>
-
-          {passage.audio && (
-            <button
-              onClick={() => setCurrentAudio(isAudioPlaying ? null : { ...passage.audio, passageId: passage._id, reference: passage.displayReference })}
-              className={`p-2 rounded-lg transition-colors ${
-                isAudioPlaying 
-                  ? 'bg-amber-600 text-white' 
-                  : 'hover:bg-stone-100 dark:hover:bg-stone-800 hover:text-amber-600'
-              }`}
-              title="Play Sanskrit Audio Recitation"
-            >
-              <Volume2 className="w-4 h-4" />
-            </button>
-          )}
-
-          <button
-            onClick={handleCopy}
-            className="p-2 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 hover:text-stone-800 dark:hover:text-stone-200 transition-colors"
-            title="Copy Verse with Translations"
-          >
-            {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+            {speakerLoading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Volume2 className="w-3.5 h-3.5" />
+            )}
+            <span className="hidden sm:inline">{isAudioPlaying ? 'Playing' : 'Listen'}</span>
           </button>
 
           <button
@@ -169,103 +313,180 @@ export default function VerseCard({ passage, chapterTitle, scriptureTitle }) {
           >
             <Bookmark className="w-4 h-4" />
           </button>
-
-          <button
-            onClick={() => setNoteOpen(!noteOpen)}
-            className="p-2 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 hover:text-amber-600 transition-colors"
-            title="Add Personal Note"
-          >
-            <MessageSquare className="w-4 h-4" />
-          </button>
         </div>
       </div>
 
       <div className={viewMode === 'side-by-side' ? 'grid grid-cols-1 lg:grid-cols-2 gap-8' : 'space-y-6'}>
         <div className="bg-[#FAF6F0] dark:bg-[#141211] p-5 sm:p-6 rounded-xl border border-stone-200/70 dark:border-stone-800/70">
-          {scriptMode === 'devanagari' && (
-            <div
-              className="font-sanskrit text-stone-900 dark:text-stone-50 font-medium whitespace-pre-line tracking-wide"
-              style={{ fontSize: `${fontSize + 3}px`, lineHeight: lineHeight + 0.3 }}
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-amber-800 dark:text-amber-400">
+              {scriptMeta.label} • {scriptMeta.nativeName}
+            </span>
+            <button
+              onClick={() =>
+                speakSingleSegment(
+                  passage.sanskritText || passage.transliteration,
+                  'sa',
+                  'Shloka Recitation (Sanskrit)',
+                  passage.audio?.audioUrl || null
+                )
+              }
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/80 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-[10px] font-semibold text-stone-700 dark:text-stone-300 hover:text-amber-600 transition-colors"
+              title="Speak Sanskrit Shloka aloud"
             >
-              {passage.sanskritText}
-            </div>
-          )}
+              <Volume2 className="w-3 h-3 text-amber-600" />
+              <span>Speak Shloka</span>
+            </button>
+          </div>
 
-          {scriptMode === 'telugu' && (
-            <div
-              className="font-telugu text-stone-900 dark:text-stone-50 font-medium whitespace-pre-line tracking-wide"
-              style={{ fontSize: `${fontSize + 2}px`, lineHeight: lineHeight + 0.2 }}
-            >
-              {passage.teluguScript || passage.sanskritText}
-            </div>
-          )}
-
-          {scriptMode === 'iast' && (
-            <div
-              className="font-serif italic text-stone-800 dark:text-stone-200 whitespace-pre-line"
-              style={{ fontSize: `${fontSize}px`, lineHeight }}
-            >
-              {passage.transliteration}
-            </div>
-          )}
-
-          {scriptMode !== 'iast' && showTransliteration && (
-            <div
-              className="mt-4 pt-3 border-t border-stone-200/60 dark:border-stone-800/60 font-serif italic text-stone-600 dark:text-stone-400 whitespace-pre-line"
-              style={{ fontSize: `${fontSize - 2}px`, lineHeight: lineHeight - 0.2 }}
-            >
-              {passage.transliteration}
-            </div>
-          )}
-
-          {passage.editionId && (
-            <div className="mt-4 pt-2 border-t border-stone-200/50 dark:border-stone-800/50 text-[10px] text-stone-400">
-              Edition: {passage.editionId.name} • {passage.editionId.publisher}
-              {passage.editionId.publicationYear ? ` (${passage.editionId.publicationYear})` : ''}
-            </div>
-          )}
+          <div
+            className={`${
+              scriptMode === 'devanagari'
+                ? 'font-sanskrit text-stone-900 dark:text-stone-50 font-medium tracking-wide'
+                : scriptMode === 'telugu'
+                ? 'font-telugu text-stone-900 dark:text-stone-50 font-medium tracking-wide'
+                : scriptMode === 'iast'
+                ? 'font-serif italic text-stone-800 dark:text-stone-200'
+                : 'font-sans text-stone-900 dark:text-stone-50 font-medium tracking-wide'
+            } whitespace-pre-line`}
+            style={{
+              fontSize: scriptMode === 'iast' ? `${fontSize}px` : `${fontSize + 2}px`,
+              lineHeight: scriptMode === 'iast' ? lineHeight : lineHeight + 0.25,
+            }}
+          >
+            {convertedScriptText}
+          </div>
         </div>
 
         <div className="space-y-4">
-          {passage.translations && passage.translations.length > 0 ? (
-            passage.translations
-              .filter((t) => selectedLanguages.includes(t.language))
-              .map((t, idx) => (
-                <div
-                  key={idx}
-                  className="p-4 rounded-xl bg-stone-50/80 dark:bg-stone-800/40 border border-stone-100 dark:border-stone-800"
-                >
-                  <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider uppercase mb-2 text-stone-500">
-                    <span className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
-                      {t.language === 'en' && 'English Translation'}
-                      {t.language === 'te' && 'తెలుగు భావార్థం (Telugu)'}
-                      {t.language === 'hi' && 'हिन्दी भावार्थ (Hindi)'}
-                      {t.language === 'sa' && 'संस्कृतम् अन्वय टीका'}
+          {/* Unified All-Indian Language AI Translation & Explanation Card */}
+          {(activeAiLang || cachedAiTranslation) ? (
+            <div className="p-4 rounded-xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-300/70 dark:border-amber-800/60 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Languages className="w-4 h-4 text-amber-700 dark:text-amber-400" />
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300">
+                    {activeAiLangMeta
+                      ? `${activeAiLangMeta.name} (${activeAiLangMeta.nativeName}) — ${
+                          cachedAiTranslation?.isAiGenerated === false ? 'Corpus Translation' : 'AI Translation'
+                        }`
+                      : 'AI Indian Language Translation'}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  {activeAiLang && !cachedAiTranslation && (
+                    <button
+                      onClick={() => requestAiTranslation(activeAiLang, true)}
+                      disabled={isAiTranslating}
+                      className="px-2.5 py-1 rounded bg-amber-600 text-white text-[11px] font-semibold hover:bg-amber-700 disabled:opacity-60 flex items-center gap-1"
+                    >
+                      {isAiTranslating && <Loader2 className="w-3 h-3 animate-spin" />}
+                      <span>{isAiTranslating ? 'Translating...' : aiTranslateError ? 'Retry' : 'Translate Now'}</span>
+                    </button>
+                  )}
+
+                  {cachedAiTranslation?.translatedText && (
+                    <button
+                      onClick={() => {
+                        const segs = [
+                          {
+                            text: cachedAiTranslation.translatedText,
+                            lang: cachedAiTranslation.language,
+                            label: `Meaning (${cachedAiTranslation.languageName})`,
+                          },
+                        ];
+                        if (cachedAiTranslation.explanation) {
+                          segs.push({
+                            text: cachedAiTranslation.explanation,
+                            lang: cachedAiTranslation.language,
+                            label: `Simple Explanation (${cachedAiTranslation.languageName})`,
+                          });
+                        }
+                        setCurrentAudio({
+                          passageId: passage._id,
+                          reference: passage.displayReference,
+                          segments: segs,
+                        });
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white dark:bg-stone-900 border border-amber-300 dark:border-amber-800 text-[10px] font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 transition-colors"
+                      title="Speak this AI meaning and explanation aloud"
+                    >
+                      <Volume2 className="w-3 h-3 text-amber-600" />
+                      <span>Speak</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {isAiTranslating && !cachedAiTranslation && (
+                <p className="text-xs text-stone-600 dark:text-stone-400 animate-pulse">
+                  Generating clear meaning &amp; simple explanation in {activeAiLangMeta?.name || 'selected language'}...
+                </p>
+              )}
+
+              {aiTranslateError && (
+                <p className="text-xs text-red-700 dark:text-red-300">{aiTranslateError}</p>
+              )}
+
+              {cachedAiTranslation?.translatedText && (() => {
+                const transFontClass =
+                  cachedAiTranslation.language === 'te'
+                    ? 'font-telugu-ui'
+                    : ['hi', 'mr', 'ne', 'mai', 'bho', 'kok', 'doi', 'sa'].includes(cachedAiTranslation.language)
+                    ? 'font-hindi'
+                    : '';
+                return (
+                <div className="space-y-2.5">
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-400 mb-0.5">
+                      Clear Meaning
                     </span>
-                    <span className="text-stone-400 font-normal">
-                      {t.translator}
-                    </span>
+                    <p
+                      className={`text-stone-900 dark:text-stone-100 leading-relaxed font-medium ${transFontClass}`}
+                      style={{ fontSize: `${fontSize - 1}px`, lineHeight }}
+                    >
+                      {cachedAiTranslation.translatedText}
+                    </p>
                   </div>
-
-                  <p
-                    className={`text-stone-800 dark:text-stone-200 ${
-                      t.language === 'te' ? 'font-telugu' : t.language === 'hi' ? 'font-hindi' : 'font-sans'
-                    }`}
-                    style={{ fontSize: `${fontSize - 1}px`, lineHeight }}
-                  >
-                    {t.translatedText}
-                  </p>
-
-                  {t.attributionSource && (
-                    <p className="mt-2 text-[10px] text-stone-400 italic">
-                      Source: {t.attributionSource}
+                  {cachedAiTranslation.explanation && (
+                    <div className="p-3 rounded-lg bg-white/80 dark:bg-stone-900/60 border border-amber-200/70 dark:border-amber-900/50">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mb-0.5">
+                        Simple Explanation
+                      </span>
+                      <p
+                        className={`text-stone-700 dark:text-stone-300 leading-relaxed ${transFontClass}`}
+                        style={{ fontSize: `${fontSize - 2}px`, lineHeight }}
+                      >
+                        {cachedAiTranslation.explanation}
+                      </p>
+                    </div>
+                  )}
+                  {cachedAiTranslation.disclaimer && (
+                    <p className="text-[10px] text-stone-500 dark:text-stone-400 italic">
+                      {cachedAiTranslation.disclaimer}
                     </p>
                   )}
                 </div>
-              ))
+                );
+              })()}
+            </div>
           ) : (
-            <div className="p-4 rounded-xl bg-amber-50/50 dark:bg-stone-800/30 text-xs text-amber-800 dark:text-amber-300 italic">
-              Verified translation currently in review by editorial scholars.
+            <div className="p-4 rounded-xl bg-stone-50/80 dark:bg-stone-800/30 border border-stone-200/70 dark:border-stone-800 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs text-stone-600 dark:text-stone-400">
+                <Languages className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>Set your reading language in Dashboard Profile or click Translate Now for AI Clear Meaning &amp; Simple Explanation.</span>
+              </div>
+              <button
+                onClick={() => {
+                  const langToUse = aiTargetLanguage || 'hi';
+                  if (!aiTargetLanguage) setAiTargetLanguage(langToUse);
+                  requestAiTranslation(langToUse, true);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 transition-colors"
+              >
+                Translate Now
+              </button>
             </div>
           )}
         </div>
@@ -325,83 +546,31 @@ export default function VerseCard({ passage, chapterTitle, scriptureTitle }) {
                 <span className="font-bold text-amber-900 dark:text-amber-300">
                   {c.author} — <span className="italic font-normal">{c.workTitle}</span>
                 </span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white dark:bg-stone-900 text-stone-500 border border-stone-200 dark:border-stone-700">
-                  {c.tradition}
-                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() =>
+                      speakSingleSegment(
+                        c.commentaryText,
+                        c.language || 'en',
+                        `Commentary (${c.author})`
+                      )
+                    }
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white dark:bg-stone-900 border border-amber-300 dark:border-amber-800 text-[10px] font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 transition-colors"
+                    title="Speak this commentary explanation aloud"
+                  >
+                    <Volume2 className="w-3 h-3 text-amber-600" />
+                    <span>Speak</span>
+                  </button>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white dark:bg-stone-900 text-stone-500 border border-stone-200 dark:border-stone-700">
+                    {c.tradition}
+                  </span>
+                </div>
               </div>
               <p className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed">
                 {c.commentaryText}
               </p>
-              <p className="text-[10px] text-stone-400 italic">
-                Source Record: {c.publisher}{c.publicationYear ? ` (${c.publicationYear})` : ''} • {c.spdxLicenseId || 'CC-PD-Mark'}
-              </p>
             </div>
           ))}
-        </div>
-      )}
-
-      {/* Inline Dharma AI Verse Explainer Drawer */}
-      {aiExplainOpen && (
-        <div className="mt-4 p-4 rounded-xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-300/70 dark:border-amber-800/60 space-y-2 text-xs">
-          <div className="flex items-center justify-between font-bold text-amber-900 dark:text-amber-300">
-            <span className="flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" /> Dharma AI Scholarly Reference Summary ({passage.displayReference})
-            </span>
-            <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400">Source-Grounded</span>
-          </div>
-          {aiExplainLoading ? (
-            <p className="text-stone-500 animate-pulse">Retrieving grounded analysis and attribution records...</p>
-          ) : aiExplainData?.error ? (
-            <p className="text-amber-800 dark:text-amber-300">{aiExplainData.error}</p>
-          ) : aiExplainData?.found ? (
-            <div className="space-y-2 text-stone-700 dark:text-stone-300">
-              <p>
-                <strong>Verified Edition:</strong> {aiExplainData.edition?.name} ({aiExplainData.edition?.publisher}, {aiExplainData.edition?.publicationYear || 'Public Domain'})
-              </p>
-              {aiExplainData.padavibhagaStatus === 'NOT_YET_DIGITIZED' && (
-                <p className="italic text-stone-500">
-                  Word-by-word padavibhaga for this verse has not yet been digitized; displaying verified primary scripture text and scholarly translations only.
-                </p>
-              )}
-              {aiExplainData.wordByWordMeaning?.length > 0 && (
-                <p>
-                  <strong>Key Sanskrit Terms:</strong>{' '}
-                  {aiExplainData.wordByWordMeaning.slice(0, 5).map(w => `${w.word} (${w.englishMeaning})`).join(' • ')}
-                </p>
-              )}
-              {aiExplainData.commentaries?.length > 0 && (
-                <p>
-                  <strong>Classical Commentary ({aiExplainData.commentaries[0].author}):</strong> {aiExplainData.commentaries[0].commentaryText}
-                </p>
-              )}
-            </div>
-          ) : null}
-        </div>
-      )}
-
-      {noteOpen && (
-        <div className="mt-6 pt-4 border-t border-stone-200 dark:border-stone-800">
-          <label className="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-2">
-            Personal Reflection & Study Notes (Private)
-          </label>
-          <textarea
-            rows="3"
-            placeholder="Write your personal insights, contemplation, or grammatical notes for this passage..."
-            value={noteText}
-            onChange={(e) => setNoteText(e.target.value)}
-            className="w-full text-sm p-3 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500/50"
-          />
-          <div className="mt-2 flex items-center justify-between">
-            <span className="text-xs text-stone-400">
-              {noteSaved ? 'Note saved to your dashboard!' : 'Saved to your profile'}
-            </span>
-            <button
-              onClick={handleSaveNote}
-              className="px-4 py-1.5 bg-amber-600 text-white text-xs font-semibold rounded-lg hover:bg-amber-700 transition-colors"
-            >
-              Save Note
-            </button>
-          </div>
         </div>
       )}
     </article>

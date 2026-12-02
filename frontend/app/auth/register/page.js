@@ -1,9 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { sanitizeRedirectPath } from '@/utils/authHelpers';
+import {
+  INDIAN_LANGUAGE_OPTIONS,
+  SCRIPT_OPTIONS,
+  suggestScriptForLanguage,
+} from '@/utils/indicScriptConverter';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -11,20 +17,40 @@ export default function RegisterPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [preferredLanguage, setPreferredLanguage] = useState('en');
+  const [preferredLanguage, setPreferredLanguage] = useState('te');
+  const [scriptPreference, setScriptPreference] = useState('telugu');
+  const [scriptManuallyChosen, setScriptManuallyChosen] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [nextPath, setNextPath] = useState('/dashboard');
+  const [hasNextParam, setHasNextParam] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const rawNext = new URLSearchParams(window.location.search).get('next');
+    if (rawNext) {
+      setNextPath(sanitizeRedirectPath(rawNext, '/dashboard'));
+      setHasNextParam(true);
+    }
+  }, []);
+
+  const handleLanguageChange = (nextLang) => {
+    setPreferredLanguage(nextLang);
+    if (!scriptManuallyChosen) {
+      setScriptPreference(suggestScriptForLanguage(nextLang));
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
 
-    const res = await register(name, email, password, preferredLanguage);
+    const res = await register(name, email, password, preferredLanguage, scriptPreference);
     setLoading(false);
 
     if (res.success) {
-      router.push('/dashboard');
+      router.push(nextPath);
     } else {
       setError(res.message || 'Registration failed');
     }
@@ -96,18 +122,44 @@ export default function RegisterPage() {
           </div>
 
           <div>
-            <label className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">
-              Preferred Translation Language
+            <label htmlFor="register-language" className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">
+              In Which Language Would You Like to Read &amp; Understand Scriptures?
             </label>
             <select
+              id="register-language"
               value={preferredLanguage}
-              onChange={(e) => setPreferredLanguage(e.target.value)}
+              onChange={(e) => handleLanguageChange(e.target.value)}
               className="w-full p-3 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
             >
-              <option value="en">English</option>
-              <option value="te">Telugu (తెలుగు)</option>
-              <option value="hi">Hindi (हिन्दी)</option>
-              <option value="sa">Sanskrit (संस्कृत)</option>
+              {INDIAN_LANGUAGE_OPTIONS.map((lang) => (
+                <option key={lang.code} value={lang.code}>
+                  {lang.name} ({lang.nativeName})
+                </option>
+              ))}
+            </select>
+            <p className="text-[11px] text-stone-500 mt-1">
+              Shlokas will automatically explain in this language while studying. You can change it anytime in your Profile.
+            </p>
+          </div>
+
+          <div>
+            <label htmlFor="register-script" className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">
+              Preferred Shloka Reading Script (Lipi)
+            </label>
+            <select
+              id="register-script"
+              value={scriptPreference}
+              onChange={(e) => {
+                setScriptPreference(e.target.value);
+                setScriptManuallyChosen(true);
+              }}
+              className="w-full p-3 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+            >
+              {SCRIPT_OPTIONS.map((script) => (
+                <option key={script.id} value={script.id}>
+                  {script.label} ({script.nativeName})
+                </option>
+              ))}
             </select>
           </div>
 
@@ -122,7 +174,10 @@ export default function RegisterPage() {
 
         <div className="text-center text-xs text-stone-500 pt-2 border-t border-stone-100 dark:border-stone-800">
           Already have an account?{' '}
-          <Link href="/auth/login" className="text-amber-600 font-semibold hover:underline">
+          <Link
+            href={hasNextParam ? `/auth/login?next=${encodeURIComponent(nextPath)}` : '/auth/login'}
+            className="text-amber-600 font-semibold hover:underline"
+          >
             Sign In
           </Link>
         </div>

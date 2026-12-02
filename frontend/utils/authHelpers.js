@@ -12,6 +12,22 @@ export const SESSION_INVALIDATION_CODES = new Set([
   'INVALID_USER',
 ]);
 
+export const PUBLIC_GUEST_ROUTES = ['/', '/auth/login', '/auth/register'];
+
+export function isPublicGuestRoute(pathname) {
+  if (!pathname || typeof pathname !== 'string') return false;
+  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  return PUBLIC_GUEST_ROUTES.includes(normalized);
+}
+
+export function sanitizeRedirectPath(nextPath, fallback = '/dashboard') {
+  if (!nextPath || typeof nextPath !== 'string') return fallback;
+  const trimmed = nextPath.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return fallback;
+  if (trimmed.startsWith('/auth/')) return fallback;
+  return trimmed;
+}
+
 export function deriveAuthFlags(user) {
   const role = user?.role || null;
   return {

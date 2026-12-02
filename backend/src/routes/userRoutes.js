@@ -35,6 +35,6 @@ router.get('/progress', authenticate, userInteractionController.getReadingProgre
 router.post('/progress', authenticate, validate(updateProgressSchema), userInteractionController.updateReadingProgress);
 
 // Reading Plans
-router.get('/reading-plans', userInteractionController.listReadingPlans);
+router.get('/reading-plans', authenticate, userInteractionController.listReadingPlans);
 
 module.exports = router;

@@ -86,8 +86,14 @@ export function AuthProvider({ children }) {
     return { success: false, message: extractApiError(res, 'Login failed') };
   };
 
-  const register = async (name, email, password, preferredLanguage) => {
-    const res = await api.post('/auth/register', { name, email, password, preferredLanguage });
+  const register = async (name, email, password, preferredLanguage, scriptPreference) => {
+    const res = await api.post('/auth/register', {
+      name,
+      email,
+      password,
+      preferredLanguage,
+      scriptPreference,
+    });
     if (res.success && res.data?.user) {
       setUser(res.data.user);
       setSessionExpired(false);
@@ -95,6 +101,15 @@ export function AuthProvider({ children }) {
       return { success: true };
     }
     return { success: false, message: extractApiError(res, 'Registration failed') };
+  };
+
+  const updateProfile = async (payload) => {
+    const res = await api.put('/auth/profile', payload);
+    if (res.success && res.data?.user) {
+      setUser(res.data.user);
+      return { success: true, user: res.data.user, message: res.message || 'Profile updated.' };
+    }
+    return { success: false, message: extractApiError(res, 'Could not update profile preferences.') };
   };
 
   const logout = async () => {
@@ -124,6 +139,7 @@ export function AuthProvider({ children }) {
         refreshUser,
         login,
         register,
+        updateProfile,
         logout,
         isPremium,
         isAdmin,
