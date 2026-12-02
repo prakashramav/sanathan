@@ -129,15 +129,27 @@ class ScriptureRetriever:
     def index_scriptures(self) -> int:
         """Loads passages from MongoDB (with JSON scripture corpus fallback) and builds the LlamaIndex Qdrant index."""
         passages = mongo_repo.get_all_passages()
+        fallback = self._load_fallback_passages()
         if not passages:
-            passages = self._load_fallback_passages()
+            passages = fallback
+        elif fallback:
+            fallback_by_ref = {p["displayReference"]: p for p in fallback if p.get("displayReference")}
+            for p in passages:
+                fb = fallback_by_ref.get(p.get("displayReference", ""))
+                if fb:
+                    if not p.get("commentaries") and fb.get("commentaries"):
+                        p["commentaries"] = fb["commentaries"]
+                    if not p.get("wordByWordMeaning") and fb.get("wordByWordMeaning"):
+                        p["wordByWordMeaning"] = fb["wordByWordMeaning"]
+                    if not p.get("translations") and fb.get("translations"):
+                        p["translations"] = fb["translations"]
 
         self._passages_by_ref = {p["displayReference"]: p for p in passages if p.get("displayReference")}
         nodes = [self._passage_to_node(p) for p in passages]
 
         if nodes:
             index = vector_store.build_index(nodes)
-            self._llama_retriever = index.as_retriever(similarity_top_k=min(len(nodes), 30))
+            self._llama_retriever = index.as_retriever(similarity_top_k=len(nodes))
             self._indexed = True
             logger.info(f"LlamaIndex indexed {len(nodes)} scripture passages into Qdrant.")
         return len(nodes)
@@ -208,21 +220,28 @@ class ScriptureRetriever:
             doc_phonetic = devanagari_telugu_phonetic_fold(doc_norm)
             doc_phonetic_words = doc_phonetic.split()
 
-            def token_matches_words(tok: str, words: List[str], full_str: str) -> bool:
-                stem = tok[:5] if len(tok) >= 6 else tok
-                if any(w == tok or w.startswith(stem) or (len(stem) >= 5 and stem in w) for w in words):
-                    return True
-                return len(tok) >= 5 and tok in full_str
+            def token_match_weight(tok: str, words: List[str], full_str: str) -> float:
+                if any(w == tok for w in words):
+                    return 1.0
+                stem = tok[:6] if len(tok) >= 7 else tok
+                if any(w.startswith(stem) or (len(stem) >= 6 and stem in w) for w in words):
+                    return 0.65
+                return 0.55 if (len(tok) >= 6 and tok in full_str) else 0.0
 
-            # Lexical + cross-script phonetic matching (anchored to word boundaries / stems)
-            exact_hits = sum(1 for tok in content_tokens if token_matches_words(tok, doc_words, doc_norm))
-            phonetic_hits = sum(1 for ptok in phonetic_tokens if token_matches_words(ptok, doc_phonetic_words, doc_phonetic))
+            # Lexical + cross-script phonetic matching (exact word hits weighted above stem hits)
+            exact_score = sum(token_match_weight(tok, doc_words, doc_norm) for tok in content_tokens)
+            phonetic_score = sum(token_match_weight(ptok, doc_phonetic_words, doc_phonetic) for ptok in phonetic_tokens)
+            exact_hits = sum(1 for tok in content_tokens if token_match_weight(tok, doc_words, doc_norm) > 0)
+            phonetic_hits = sum(1 for ptok in phonetic_tokens if token_match_weight(ptok, doc_phonetic_words, doc_phonetic) > 0)
 
             total_tok_denom = max(len(content_tokens), len(phonetic_tokens), 1)
             best_hits = max(exact_hits, phonetic_hits)
+            best_weighted = max(exact_score, phonetic_score)
             overlap_ratio = best_hits / total_tok_denom
 
-            lexical_boost = overlap_ratio * 0.55
+            lexical_boost = (best_weighted / total_tok_denom) * 0.55
+            if meta.get("commentaries"):
+                lexical_boost += 0.05
 
             # Reference match boost
             clean_disp = disp_ref.lower().replace(" ", "").replace(".", "")
@@ -237,6 +256,8 @@ class ScriptureRetriever:
                 if best_hits == 0:
                     continue
                 if overlap_ratio < 0.34 and best_hits < 2:
+                    continue
+                if len(content_tokens) >= 4 and overlap_ratio < 0.45:
                     continue
 
             combined_score = round(dense_score + lexical_boost, 4)
@@ -266,6 +287,11 @@ class ScriptureRetriever:
             disp = r["passage"]["displayReference"].lower().replace(" ", "").replace(".", "")
             if target in disp or disp in target:
                 return r["passage"]
+
+        # Direct MongoDB lookup for passages beyond the startup Qdrant subset
+        direct = mongo_repo.get_passage_by_id_or_ref(reference=reference)
+        if direct:
+            return direct
         return None
 
     def _load_fallback_passages(self) -> List[Dict[str, Any]]:

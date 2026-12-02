@@ -543,11 +543,15 @@ describe('Phase 2 Bhagavad Gita Ingestion & Sanskrit Processing', () => {
     });
 
     // Public endpoints must NOT leak Duplicate Draft Ch 1 alongside published chapters
-    const fullRes = await request(app).get('/api/v1/scriptures/bhagavad-gita/full');
+    const fullRes = await request(app)
+      .get('/api/v1/scriptures/bhagavad-gita/full')
+      .set('Authorization', `Bearer ${userToken}`);
     expect(fullRes.status).toBe(200);
     expect(fullRes.body.data.chapters.some((c) => c._id === draftCh1._id.toString())).toBe(false);
 
-    const chListRes = await request(app).get(`/api/v1/chapters/scripture/${gitaScripture._id}`);
+    const chListRes = await request(app)
+      .get(`/api/v1/chapters/scripture/${gitaScripture._id}`)
+      .set('Authorization', `Bearer ${userToken}`);
     expect(chListRes.status).toBe(200);
     expect(chListRes.body.data.chapters.some((c) => c._id === draftCh1._id.toString())).toBe(false);
 
@@ -775,7 +779,9 @@ describe('Phase 2 Bhagavad Gita Ingestion & Sanskrit Processing', () => {
     expect(postApproveScripture.totalPassages).toBe(3);
 
     // Verify public GET /scriptures/valmiki-ramayana returns sections & scoped chapters cleanly
-    const detailRes = await request(app).get('/api/v1/scriptures/valmiki-ramayana');
+    const detailRes = await request(app)
+      .get('/api/v1/scriptures/valmiki-ramayana')
+      .set('Authorization', `Bearer ${userToken}`);
     expect(detailRes.status).toBe(200);
     expect(detailRes.body.data.sections).toHaveLength(2);
     expect(detailRes.body.data.sections.map((s) => s.sectionNumber)).toEqual([1, 2]);
@@ -785,7 +791,9 @@ describe('Phase 2 Bhagavad Gita Ingestion & Sanskrit Processing', () => {
 
     // Verify GET /passages/chapter/:id resolves grouped canonicalSpanIds cleanly onto verse 2
     const balaChId = detailRes.body.data.chapters[0]._id;
-    const chPassRes = await request(app).get(`/api/v1/passages/chapter/${balaChId}`);
+    const chPassRes = await request(app)
+      .get(`/api/v1/passages/chapter/${balaChId}`)
+      .set('Authorization', `Bearer ${userToken}`);
     expect(chPassRes.status).toBe(200);
     expect(chPassRes.body.data.passages).toHaveLength(2);
     expect(chPassRes.body.data.passages[0].translations).toHaveLength(1);
@@ -939,7 +947,9 @@ describe('Phase 2 Bhagavad Gita Ingestion & Sanskrit Processing', () => {
     const updatedComm = await Commentary.findById(cDoc._id).lean();
     expect(updatedComm.status).toBe('PUBLISHED');
 
-    const passRes = await request(app).get(`/api/v1/passages/chapter/${adh1._id}`);
+    const passRes = await request(app)
+      .get(`/api/v1/passages/chapter/${adh1._id}`)
+      .set('Authorization', `Bearer ${userToken}`);
     expect(passRes.status).toBe(200);
     expect(passRes.body.data.passages).toHaveLength(1);
     expect(passRes.body.data.passages[0].commentaries).toHaveLength(1);
@@ -1088,7 +1098,9 @@ describe('Phase 2 Bhagavad Gita Ingestion & Sanskrit Processing', () => {
     const updatedComm = await Commentary.findById(bhashyaDoc._id).lean();
     expect(updatedComm.status).toBe('PUBLISHED');
 
-    const passRes = await request(app).get(`/api/v1/passages/chapter/${khanda1._id}`);
+    const passRes = await request(app)
+      .get(`/api/v1/passages/chapter/${khanda1._id}`)
+      .set('Authorization', `Bearer ${userToken}`);
     expect(passRes.status).toBe(200);
     expect(passRes.body.data.passages).toHaveLength(1);
     expect(passRes.body.data.passages[0].commentaries).toHaveLength(1);
@@ -1277,7 +1289,9 @@ describe('Phase 2 Bhagavad Gita Ingestion & Sanskrit Processing', () => {
     const demotedStarter = await Edition.findById(starterEdition._id).lean();
     expect(demotedStarter.isDefault).toBe(false);
 
-    const passRes = await request(app).get(`/api/v1/passages/chapter/${sukta1._id}`);
+    const passRes = await request(app)
+      .get(`/api/v1/passages/chapter/${sukta1._id}`)
+      .set('Authorization', `Bearer ${userToken}`);
     expect(passRes.status).toBe(200);
     expect(passRes.body.data.passages).toHaveLength(1);
     expect(passRes.body.data.passages[0].displayReference).toBe('RV 1.1.1');
@@ -1444,7 +1458,9 @@ describe('Phase 2 Bhagavad Gita Ingestion & Sanskrit Processing', () => {
     expect(promotedEd.status).toBe('PUBLISHED');
     expect(promotedEd.isDefault).toBe(true);
 
-    const passRes = await request(app).get(`/api/v1/passages/chapter/${adh1._id}`);
+    const passRes = await request(app)
+      .get(`/api/v1/passages/chapter/${adh1._id}`)
+      .set('Authorization', `Bearer ${userToken}`);
     expect(passRes.status).toBe(200);
     expect(passRes.body.data.passages).toHaveLength(1);
     expect(passRes.body.data.passages[0].displayReference).toBe('BGP 1.1.1');
@@ -1623,7 +1639,9 @@ describe('Phase 2 Bhagavad Gita Ingestion & Sanskrit Processing', () => {
     expect(promotedEd.status).toBe('PUBLISHED');
     expect(promotedEd.isDefault).toBe(true);
 
-    const passRes = await request(app).get(`/api/v1/passages/chapter/${adh1._id}`);
+    const passRes = await request(app)
+      .get(`/api/v1/passages/chapter/${adh1._id}`)
+      .set('Authorization', `Bearer ${userToken}`);
     expect(passRes.status).toBe(200);
     expect(passRes.body.data.passages).toHaveLength(1);
     expect(passRes.body.data.passages[0].displayReference).toBe('KAR 1.1.1');
@@ -1798,7 +1816,9 @@ describe('Phase 2 Bhagavad Gita Ingestion & Sanskrit Processing', () => {
     expect(promotedEd.status).toBe('PUBLISHED');
     expect(promotedEd.isDefault).toBe(true);
 
-    const passRes = await request(app).get(`/api/v1/passages/chapter/${pada1._id}`);
+    const passRes = await request(app)
+      .get(`/api/v1/passages/chapter/${pada1._id}`)
+      .set('Authorization', `Bearer ${userToken}`);
     expect(passRes.status).toBe(200);
     expect(passRes.body.data.passages).toHaveLength(1);
     expect(passRes.body.data.passages[0].displayReference).toBe('AST 1.1.1');
@@ -1995,7 +2015,9 @@ describe('Phase 2 Bhagavad Gita Ingestion & Sanskrit Processing', () => {
     expect(promotedEd.status).toBe('PUBLISHED');
     expect(promotedEd.isDefault).toBe(true);
 
-    const passRes = await request(app).get(`/api/v1/passages/chapter/${pada1._id}`);
+    const passRes = await request(app)
+      .get(`/api/v1/passages/chapter/${pada1._id}`)
+      .set('Authorization', `Bearer ${userToken}`);
     expect(passRes.status).toBe(200);
     expect(passRes.body.data.passages).toHaveLength(1);
     expect(passRes.body.data.passages[0].displayReference).toBe('BRS 1.1.1');
@@ -2185,7 +2207,9 @@ describe('Phase 2 Bhagavad Gita Ingestion & Sanskrit Processing', () => {
     expect(promotedEd.status).toBe('PUBLISHED');
     expect(promotedEd.isDefault).toBe(true);
 
-    const passRes = await request(app).get(`/api/v1/passages/chapter/${prak1._id}`);
+    const passRes = await request(app)
+      .get(`/api/v1/passages/chapter/${prak1._id}`)
+      .set('Authorization', `Bearer ${userToken}`);
     expect(passRes.status).toBe(200);
     expect(passRes.body.data.passages).toHaveLength(1);
     expect(passRes.body.data.passages[0].displayReference).toBe('YJV 1.1.1');

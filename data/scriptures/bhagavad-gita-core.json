@@ -15,10 +15,9 @@
     "isFeatured": true
   },
   "edition": {
-    "name": "Bhandarkar Oriental Research Institute (BORI) Critical Edition Standard Text",
-    "editor": "Pandit S. D. Satavalekar & BORI Editorial Board",
-    "publisher": "Bhandarkar Oriental Research Institute / Public Domain Heritage Repository",
-    "publicationYear": 1945,
+    "name": "Bhagavad Gita — Traditional Critical Edition",
+    "editor": "Traditional Public Domain Edition",
+    "publisher": "Traditional Public Domain Heritage",
     "copyrightStatus": "PUBLIC_DOMAIN",
     "spdxLicenseId": "CC-PD-Mark",
     "verificationStatus": "VERIFIED"
@@ -40,37 +39,91 @@
           "teluguScript": "ధృతరాష్ట్ర ఉవాచ |\nధర్మక్షేత్రే కురుక్షేత్రే సమవేతా యుయుత్సవః |\nమామకాః పాండవాశ్చైవ కిమకుర్వత సంజయ || ౧-౧ ||",
           "meter": "Anushtup",
           "wordByWordMeaning": [
-            { "word": "धृतराष्ट्रः उवाच", "transliteration": "dhṛtarāṣṭraḥ uvāca", "teluguMeaning": "ధృతరాష్ట్రుడు పలికెను", "hindiMeaning": "धृतराष्ट्र बोले", "englishMeaning": "Dhritarashtra said" },
-            { "word": "धर्मक्षेत्रे", "transliteration": "dharmakṣetre", "teluguMeaning": "ధర్మభూమియందు", "hindiMeaning": "धर्मभूमि में", "englishMeaning": "in the sacred field of righteousness (Dharma)" },
-            { "word": "कुरुक्षेत्रे", "transliteration": "kurukṣetre", "teluguMeaning": "కురుక్షేత్రమునందు", "hindiMeaning": "कुरुक्षेत्र में", "englishMeaning": "at Kurukshetra" },
-            { "word": "समवेताः", "transliteration": "samavetāḥ", "teluguMeaning": "సమావేశమైన", "hindiMeaning": "एकत्रित", "englishMeaning": "assembled" },
-            { "word": "युयुत्सवः", "transliteration": "yuyutsavaḥ", "teluguMeaning": "యుద్ధము చేయగోరుచున్న", "hindiMeaning": "युद्ध की इच्छा वाले", "englishMeaning": "desirous of fighting" },
-            { "word": "मामकाः", "transliteration": "māmakāḥ", "teluguMeaning": "నా కుమారులు", "hindiMeaning": "मेरे पुत्र", "englishMeaning": "my sons" },
-            { "word": "पाण्डवाः च एव", "transliteration": "pāṇḍavāḥ ca eva", "teluguMeaning": "మరియు పాండుపుత్రులు", "hindiMeaning": "और पाण्डु के पुत्र", "englishMeaning": "and the sons of Pandu" },
-            { "word": "किम् अकुर्वत", "transliteration": "kim akurvata", "teluguMeaning": "ఏమి చేసిరి", "hindiMeaning": "क्या किया", "englishMeaning": "what did they do" },
-            { "word": "सञ्जय", "transliteration": "sañjaya", "teluguMeaning": "ఓ సంజయా", "hindiMeaning": "हे संजय", "englishMeaning": "O Sanjaya" }
+            {
+              "word": "धृतराष्ट्रः उवाच",
+              "transliteration": "dhṛtarāṣṭraḥ uvāca",
+              "teluguMeaning": "ధృతరాష్ట్రుడు పలికెను",
+              "hindiMeaning": "धृतराष्ट्र बोले",
+              "englishMeaning": "Dhritarashtra said"
+            },
+            {
+              "word": "धर्मक्षेत्रे",
+              "transliteration": "dharmakṣetre",
+              "teluguMeaning": "ధర్మభూమియందు",
+              "hindiMeaning": "धर्मभूमि में",
+              "englishMeaning": "in the sacred field of righteousness (Dharma)"
+            },
+            {
+              "word": "कुरुक्षेत्रे",
+              "transliteration": "kurukṣetre",
+              "teluguMeaning": "కురుక్షేత్రమునందు",
+              "hindiMeaning": "कुरुक्षेत्र में",
+              "englishMeaning": "at Kurukshetra"
+            },
+            {
+              "word": "समवेताः",
+              "transliteration": "samavetāḥ",
+              "teluguMeaning": "సమావేశమైన",
+              "hindiMeaning": "एकत्रित",
+              "englishMeaning": "assembled"
+            },
+            {
+              "word": "युयुत्सवः",
+              "transliteration": "yuyutsavaḥ",
+              "teluguMeaning": "యుద్ధము చేయగోరుచున్న",
+              "hindiMeaning": "युद्ध की इच्छा वाले",
+              "englishMeaning": "desirous of fighting"
+            },
+            {
+              "word": "मामकाः",
+              "transliteration": "māmakāḥ",
+              "teluguMeaning": "నా కుమారులు",
+              "hindiMeaning": "मेरे पुत्र",
+              "englishMeaning": "my sons"
+            },
+            {
+              "word": "पाण्डवाः च एव",
+              "transliteration": "pāṇḍavāḥ ca eva",
+              "teluguMeaning": "మరియు పాండుపుత్రులు",
+              "hindiMeaning": "और पाण्डु के पुत्र",
+              "englishMeaning": "and the sons of Pandu"
+            },
+            {
+              "word": "किम् अकुर्वत",
+              "transliteration": "kim akurvata",
+              "teluguMeaning": "ఏమి చేసిరి",
+              "hindiMeaning": "क्या किया",
+              "englishMeaning": "what did they do"
+            },
+            {
+              "word": "सञ्जय",
+              "transliteration": "sañjaya",
+              "teluguMeaning": "ఓ సంజయా",
+              "hindiMeaning": "हे संजय",
+              "englishMeaning": "O Sanjaya"
+            }
           ],
           "translations": [
             {
               "language": "en",
-              "translatedText": "Dhritarashtra said: O Sanjaya, assembled on the sacred plain of Kurukshetra, desirous of fighting, what did my sons and the sons of Pandu do?",
+              "translatedText": "Tell me, O Sanjaya! Assembled on Kurukshetra, the centre of rehgious activity, desirous to fight, what indeed did my people and the Pandavas do ?",
               "translationType": "Scholarly",
-              "translator": "Dr. S. Radhakrishnan",
-              "attributionSource": "The Bhagavadgita (George Allen & Unwin)"
+              "translator": "Swami Swarupananda",
+              "attributionSource": "Public Domain Heritage"
             },
             {
               "language": "te",
-              "translatedText": "ధృతరాష్ట్రుడు పలికెను: ఓ సంజయా! ధర్మభూమియైన కురుక్షేత్రమునందు యుద్ధము చేయు కోరికతో సమావేశమైన నా కుమారులును, పాండుకుమారులును ఏమి చేసిరి?",
-              "translationType": "Literal",
-              "translator": "శ్రీ గీతా ప్రెస్ గోరఖ్‌పూర్ సంపాదక మండలి",
-              "attributionSource": "శ్రీమద్భగవద్గీత సాధక సంజీవని"
+              "translatedText": "శ్రీ\nనారాయణాయనమః\nశ్రీమదాంధ్రమహభారతము.\nభీష్మపర్వము.\nభగవద్గీత.\nశ్రీ\nయుత మై భుజాంతరము చెన్నెసలారఁగఁ శాంతసంవిదం\nబై యఖిలంబునుం జఠరమందు నడంగఁగనప్రమేయుఁడై\nయేయెడనొక్కఁడైస్వరతినెంతయు వెల్గుగుణాలవాలునా\nరాయణుఁదొంటిబ్రహ్మముఁబరాత్ఫరుఁగొల్తునభీష్టసిద్ధికిన్.\nI\nఅని పరమబ్రహ్మప్రార్థనంబుచేసి తత్ప్రసాదసమాసాదికవితానురూపంబగు నానందమహాసముద్రంబున నోలలాడుచుండి యొక్కనాఁడు నామనంబున\nమ॥ అనఘుండైనపరాశరాత్మజుడు ము న్నత్యాదరంబారఁగా\nజనలోకంబుహితంబుపొంటె సురభాషంబంచమామ్నాయమ\nన్వినుతిం గాంచిన భారతంబనుకృతిన్నిర్మించె నద్దానినిం\nదెనుగుంజేసిరి నన్నయార్యుఁడును నత్తిక్కార్యుఁ డెఱ్ఱార్యుఁడున్\nII\nమ॥ తెనుఁగుంజేసెడుకార్యమందుఁ దమరీతిం బోయిరే కాక యా\nఘనులైనట్టి కవీశ్వరుల్ ముగురు విఖ్యాతంపుమూలంబునం\nదున నెట్లున్నది యెంతయున్న దెదయందుం దప్ప కట్లంతయుం\nజనఁజెప్పంగఁ దొడంగరైరి మదిలోఁజర్చించివీక్షింపఁగన్.\nIII\nమఱియును\nసీ॥ ఇలమహాభారతం బే యోగశాస్త్రంబు\nతనలోనఁ గల్మివేదమనఁబరఁగె\nనేయోగశాస్త్రంబునెఱుకలేమిని సవ్య\nసాచిరథంబుపైఁ జదికిలఁబడె\nనేయోగశాస్త్రంబునెఱుకచే సోత్సాహి\nయై యతఁడనిలోన నరులఁగూల్చె\nనేయోగశాస్త్రంబు నిల భగవంతుడొ\nకృష్ణుండు నరునకై కృపనుజెప్పె\nనొనర నిహపరసుఖము లేయోగశాస్త్ర\nమభ్యసింపంగ దొరఁకొను నల్లయోగ\nశాస్త్రమగు భగవద్గీత సర్వ మకట\nవారుమువ్వురు విడిచినవారలైరి.\nIV\nఆ॥ వె॥ పప్పులేనికూఁడు పరికింపఁగా నుప్పు\nలేనికూర కొప్పులేనిశిరము\nనెట్టు లుండు నుండు పట్టులా గీతయు\nలేనిభారతంబులీల యెల్ల.\nV\nకం॥ తగు నది గావున నాకును\nభగవద్గీతలను దెనుఁగుబాస వినిర్మిం\nపఁగ మూలానుసరణముగ\nజగద్ధితముకొఱకు మిగుల సరసమృదూక్తిన్.\nVI\nఅనియాలోచించుచుఁ బరమానందంబున నేనించుక కనుమూయుటయు\nసీ॥ అమరి రేగోత్రంబునందు భార్గవవీత\nహవ్యసావేతసులనెడిఋషులు\nతత్సువాధూలగోత్రంబునఁ బుట్టి యా\nపస్తంబసూత్రుడై పరఁగెనెవ్వఁ\nడమరంగ యోగంబు నభ్యసించి యెవండు\nనిత్యహరిధ్యాననిరతుఁ డయ్యెఁ\nబరభామఁ బరధనంబరయనొల్లక నిత్య\nసత్యవ్రతుండయ్యె జగతినెవఁడు\nభువనమందుండి యెవ్వఁడుదివికిఁబోవు\nనప్పుడెక్కంగఁ బువుఁదేరు హరియ పంపె\nధరణి కట్టి నాజనకుండుపరమపావ\nనుండు రామనభట్టారకుండు వచ్చి.\nVII\nపాదంబులు భూమిమీఁద మోపకనిలిచి నానమస్కారంబులంగైకొని నన్ను దీవించి\nతే॥ గీ॥ ధరణియందుండి దివమునకరుగుదెంచు\nపుణ్యపురుషులు దేవేంద్రుపుణ్యసభను\nనీదుక్షేమంబు లెస్స వర్ణింపఁగా న\nనారతము సంతసించుచున్నాఁడఁ బుత్ర.\nVIII\nమఱియునేను సత్యలోకమ్మున కొక్కనాఁడగస్త్యాదులతో నరుగుటయు భగవద్గీత నాంధ్రభాషయందు నీవుచేయంగలవాఁడవనిబ్రహ్మ సభలోఁ బ్రశంసింపంబడియె నీమీదిప్రేమాతిశయంబున నినుఁజూడవచ్చితి ననుసమయంబున\nసీ॥ నీలమేఘముఁబోలు మేలినెమ్మెయివాఁడు\nకౌస్తుభదీప్తవక్షమ్మువాఁడు\nబంగారువన్నియ పట్టుఁబుట్టమువాఁడు\nమొలకనవ్వుల ముద్దు మొగమువాఁడు\nతెల్లదామరపూల తేఁటకన్నులవాఁడు\nససిగ ముంగురులాడు నొసలువాఁడు\nబొమ్మయోలగమున్న బొడ్డుఁదామరవాఁడు\nసిరియాడుచున్నట్టి యురమువాఁడు\nమురళినాదంబు చేసెడు మోవివాఁడు\nనెమలిపింఛంబుతోడి పెన్నెరులవాఁడు\nశంఖచక్రాది దీప్త హస్తములవాఁడు\nనగుచు నారాయణుండు ప్రత్యక్షమయ్యె.\nIX\nఅయినాదండప్రణామంబాదరించి నన్నుదీవించి\nతే॥ గీ॥ కర్మయజ్ఞంబు చేసి తిక్కన్న నాఁడు\nతగియెఁ దెనిఁగింపఁగా భారతంబునేఁడు\nజ్ఞానయజ్ఞంబునంజేసి దానిఁ జక్కఁ\nజేయఁదగుదువు లక్ష్మీనృసింహనీవు.\nX\nకం॥ కావున భగవద్గీతం\nగావింపు మదంకితంబుగా దానిని నేఁ\nడావనజాప్తసుధాకర\nమైవెలసెడున ట్లనుగ్రహమ్ము సలిపితిన్.\nΧΙ\nఅనిప్రసాదించి నాజనకునితో నదృశ్యుండయ్యె నంతనేనుగన్నుదెఱచి పరమభక్తి భరితాంతరంగుండనై\nఉ॥ ఎవ్వనిచేతనిజ్జగములెల్ల సృజింపఁబడెం దలంపఁగా\nనెవ్వఁడొకండ యిజ్జగములెల్లను నిండి వెలుంగుచుండువాఁ\nడెవ్వఁడుసాక్షిమాత్రుఁడుగ నెల్లచరాచరకోటికెప్పుడు\nన్నివ్వటిలుం బ్రవృత్తియలనిత్యునకు న్భువనైకభర్తకున్.\nXII\nకం॥ సురకోట్యధ్యక్షునకుం\nబరమపురుషునకును భూతభావనునకు న\nక్షరునకు వేదాంగున కీ\nశ్వరునకు జగదాదిజునకు సర్వవిదునకున్.\nXIII\nకం॥ స్థిరునకు సిద్ధార్థునకున్\nహిరణ్యనాభునకు నార్తహితునకును మహా\nపరమదయాశరనిధికిన్\nశరణాగతరక్షకునకు శౌరికి హరికిన్.\nXIV\nసమర్పితంబుగా నాయొనర్పంబూనిన మహాభారతాంతర్గత భగవద్గీతకుఁ గథాక్రమంబెట్టిదనిన.\nఒక్కమహాఫలంబుగోరి జనమేజయుండు మహాభారతము వినఁగోరుటయు వైశంపాయనుండు వినిపించెను. అందుఁగురుపాండవుల యుద్ధోద్యోగంబును వారు తమతమబలంబులతో యుద్ధరంగంబున యుద్ధ\nసన్నద్ధులైయుండుటయు సవిస్తరంబుగావిని జనమేజయుండు పిదపటికథయడుగుటయు వైశంపాయనుండిట్లనియె.\nయుద్ధంబుజరగు సమయంబున దానితెఱంగెల్లఁగని ధృతరాష్ట్రునకు వినిపించుటకుఁ దనశిష్యుండైన సంజయుని నియమించి వ్యాసమహాముని నిజేచ్ఛంజనినవెనుక\nధృతరాష్ట్రుఁడు సంజయునితో నిట్లనియె\nభగవద్గీత\nకం॥ అలపాండవులునునాపు\nత్రులుపుణ్యక్షేత్రమౌ కురుక్షేత్రమునం\nగలహపుపగతో సంజయ\nచలమారఁగఁ గూడి యేమిసలిపిరి చెపుమా.",
+              "translationType": "Interpretive",
+              "translator": "Taduri Lakshminarasimha Rayakavi",
+              "attributionSource": "Public Domain Heritage"
             },
             {
               "language": "hi",
-              "translatedText": "धृतराष्ट्र बोले: हे संजय! धर्मभूमि कुरुक्षेत्र में एकत्रित, युद्ध की इच्छा वाले मेरे और पाण्डु के पुत्रों ने क्या किया?",
+              "translatedText": "[1912 OCR ड्राफ्ट — प्रूफरीडिंग अपेक्षित]: घृतराएने संजयसे पूछाः-हे संजय | मेरे पत्रोने ओर पांडवाने घमेभूमि कुरुक्षेत्र युद्धकी इच्छासे इकट्ठे होकर क्या किया",
               "translationType": "Literal",
-              "translator": "गीताप्रेस गोरखपुर सम्पादक मण्डल",
-              "attributionSource": "श्रीमद्भगवद्गीता साधक संजीवनी"
+              "translator": "Lakshman Narayan Garde (Saral Geeta 1912)",
+              "attributionSource": "Public Domain Heritage"
             }
           ]
         },
@@ -88,21 +141,21 @@
               "translatedText": "Sanjaya said: Having seen the army of the Pandavas drawn up in battle array, King Duryodhana then approached his teacher Drona and spoke these words.",
               "translationType": "Scholarly",
               "translator": "Swami Swarupananda",
-              "attributionSource": "Srimad Bhagavad-Gita (Advaita Ashrama)"
+              "attributionSource": "Public Domain Heritage"
             },
             {
               "language": "te",
-              "translatedText": "సంజయుడు పలికెను: అప్పుడు వ్యూహాకారముగా నిలిచిన పాండవ సైన్యమును చూచి, దుర్యోధన రాజు తన ఆచార్యుడైన ద్రోణుని సమీపించి ఈ మాటలను పలికెను.",
-              "translationType": "Literal",
-              "translator": "శ్రీ గీతా ప్రెస్ గోరఖ్‌పూర్",
-              "attributionSource": "శ్రీమద్భగవద్గీత తత్వ వివేచనీ"
+              "translatedText": "అనుటయు సంజయుండిట్లనియె.\nకం॥ వినుమట్లు వ్యూహముగఁబ\nన్నినపాండవసేనఁ జూచి నెమ్మిం దుర్యో\nధనరాజప్పుడు చెచ్చెర\nధనురాచార్యుకడకేగి తగనిట్లనియెన్.",
+              "translationType": "Interpretive",
+              "translator": "Taduri Lakshminarasimha Rayakavi",
+              "attributionSource": "Public Domain Heritage"
             },
             {
               "language": "hi",
-              "translatedText": "संजय बोले: उस समय राजा दुर्योधन ने व्यूहरचनायुक्त पाण्डवों की सेना को देखकर द्रोणाचार्य के पास जाकर यह वचन कहा।",
+              "translatedText": "[1912 OCR ड्राफ्ट — प्रूफरीडिंग अपेक्षित]: सजयने फद्दा:-दु्योधनने पांडचोॉफी सुसज्ित खेना फो देखा और गरु द्वोणाचायेके पास जा फर कद्दा:--",
               "translationType": "Literal",
-              "translator": "गीताप्रेस गोरखपुर",
-              "attributionSource": "श्रीमद्भगवद्गीता"
+              "translator": "Lakshman Narayan Garde (Saral Geeta 1912)",
+              "attributionSource": "Public Domain Heritage"
             }
           ]
         },
@@ -117,24 +170,24 @@
           "translations": [
             {
               "language": "en",
-              "translatedText": "Sanjaya said: Having spoken thus on the battlefield, Arjuna sank down on the seat of his chariot, casting aside his bow and arrow, his mind overwhelmed with grief.",
+              "translatedText": "Speaking thus in the midst of the battle-field, Arjuna, casting away his bow and arrows, sank down on the seat of his chariot, with his mind distressed with sorrow.",
               "translationType": "Scholarly",
-              "translator": "Dr. S. Radhakrishnan",
-              "attributionSource": "The Bhagavadgita"
+              "translator": "Swami Swarupananda",
+              "attributionSource": "Public Domain Heritage"
             },
             {
               "language": "te",
-              "translatedText": "సంజయుడు పలికెను: యుద్ధభూమిలో ఈ విధముగా పలికి, శోకముతో కలతచెందిన మనస్సుగల అర్జునుడు తన ధనుర్బాణములను విడనాడి, రథముపై కూలబడెను.",
-              "translationType": "Literal",
-              "translator": "శ్రీ గీతా ప్రెస్ గోరఖ్‌పూర్",
-              "attributionSource": "శ్రీమద్భగవద్గీత తత్వ వివేచనీ"
+              "translatedText": "కం॥ అనుచిట్లు పలికి విజయుఁడు\nఘనదుఃఖంబునను మనము కలఁగఁగఁ దనవి\nల్లును నమ్ములు దిగవిడుచుచు\nజనాధిపారథముమీఁదఁ జదికిలఁబడియెన్.",
+              "translationType": "Interpretive",
+              "translator": "Taduri Lakshminarasimha Rayakavi",
+              "attributionSource": "Public Domain Heritage"
             },
             {
               "language": "hi",
-              "translatedText": "संजय बोले: रणभूमि में इस प्रकार कहकर शोक से व्याकुल मन वाले अर्जुन बाणसहित धनुष को त्यागकर रथ के पिछले भाग में बैठ गये।",
+              "translatedText": "[1912 OCR ड्राफ्ट — प्रूफरीडिंग अपेक्षित]: संजयने कहाः-दोनों खेनाओंके बीचमें खड़े हुए अज्जुनने इस प्रकार कद्दकर अपना धनुष्य तीर रख दिया ओर आप बड़े शोक में डूब कर पीछे सरक बैठा !",
               "translationType": "Literal",
-              "translator": "गीताप्रेस गोरखपुर",
-              "attributionSource": "श्रीमद्भगवद्गीता साधक संजीवनी"
+              "translator": "Lakshman Narayan Garde (Saral Geeta 1912)",
+              "attributionSource": "Public Domain Heritage"
             }
           ]
         }
@@ -158,24 +211,24 @@
           "translations": [
             {
               "language": "en",
-              "translatedText": "The Blessed Lord said: You grieve for those who should not be grieved for, yet you speak words of wisdom. The truly wise grieve neither for the living nor for the dead.",
+              "translatedText": "Thou hast been mourning for them who should not be mourned for. Yet thou speakest words of wisdom. The (truly) wise grieve neither for the living nor for the dead.",
               "translationType": "Scholarly",
-              "translator": "Swami Gambhirananda",
-              "attributionSource": "Bhagavad Gita with Sankara Bhashya"
+              "translator": "Swami Swarupananda",
+              "attributionSource": "Public Domain Heritage"
             },
             {
               "language": "te",
-              "translatedText": "శ్రీభగవానుడు పలికెను: శోకింపదగని వారిని గూర్చి నీవు శోకించుచున్నావు, పైగా జ్ఞానుల వలె మాటలాడుచున్నావు. వివేకవంతులైన పండితులు ప్రాణములు పోయినవారి కొరకు గాని, ప్రాణములు ఉన్నవారి కొరకు గాని దుఃఖించరు.",
-              "translationType": "Literal",
-              "translator": "శ్రీ గీతా ప్రెస్ గోరఖ్‌పూర్",
-              "attributionSource": "శ్రీమద్భగవద్గీత"
+              "translatedText": "కం॥ వగవఁదగనివారికినై\nవగచుచుఁ బలికెదవు నీవపండితవాక్కుల్\nవగతురె సప్రాణుల కే\nవిగతప్రాణులకునే భువిం బుధులనఘా.",
+              "translationType": "Interpretive",
+              "translator": "Taduri Lakshminarasimha Rayakavi",
+              "attributionSource": "Public Domain Heritage"
             },
             {
               "language": "hi",
-              "translatedText": "श्रीभगवान बोले: हे अर्जुन! तू न शोक करने योग्य मनुष्यों के लिए शोक करता है और पण्डितों के से वचनों को कहता है; परन्तु जिनके प्राण चले गये हैं और जिनके प्राण नहीं गये हैं, उनके लिए पण्डितजन शोक नहीं करते।",
+              "translatedText": "[1912 OCR ड्राफ्ट — प्रूफरीडिंग अपेक्षित]: रे अजन ! त्‌ ऐसोंके लिये दःख फर रहा है जिनके छिये दुःख करना अज्भुचित है ; ओर इसपर भी पंडिताईकी वाते करता हैं : पंडित कर्मी मरे जीतोंके लिये दुःख नहीं किया करते |",
               "translationType": "Literal",
-              "translator": "गीताप्रेस गोरखपुर",
-              "attributionSource": "श्रीमद्भगवद्गीता साधक संजीवनी"
+              "translator": "Lakshman Narayan Garde (Saral Geeta 1912)",
+              "attributionSource": "Public Domain Heritage"
             }
           ]
         },
@@ -188,24 +241,78 @@
           "teluguScript": "న జాయతే మ్రియతే వా కదాచిన్\nనాయం భూత్వా భవితా వా న భూయః |\nఅజో నిత్యః శాశ్వతోఽయం పురాణో\nన హన్యతే హన్యమానే శరీరే || ౨-౨౦ ||",
           "meter": "Trishtubh",
           "wordByWordMeaning": [
-            { "word": "न जायते", "transliteration": "na jāyate", "teluguMeaning": "పుట్టదు", "hindiMeaning": "जन्म नहीं लेता", "englishMeaning": "is never born" },
-            { "word": "म्रियते वा", "transliteration": "mriyate vā", "teluguMeaning": "లేదా చనిపోదు", "hindiMeaning": "अथवा मरता है", "englishMeaning": "nor does it die" },
-            { "word": "कदाचित्", "transliteration": "kadācit", "teluguMeaning": "ఎన్నడునూ", "hindiMeaning": "किसी काल में भी", "englishMeaning": "at any time" },
-            { "word": "अजः", "transliteration": "ajaḥ", "teluguMeaning": "జన్మరహితుడు", "hindiMeaning": "अजन्मा", "englishMeaning": "unborn" },
-            { "word": "नित्यः", "transliteration": "nityaḥ", "teluguMeaning": "నిత్యుడు", "hindiMeaning": "नित्य", "englishMeaning": "eternal" },
-            { "word": "शाश्वतः", "transliteration": "śāśvataḥ", "teluguMeaning": "శాశ్వతుడు", "hindiMeaning": "सनातन", "englishMeaning": "everlasting / immutable" },
-            { "word": "पुराणः", "transliteration": "purāṇaḥ", "teluguMeaning": "పురాతనుడు", "hindiMeaning": "पुरातन", "englishMeaning": "primeval" },
-            { "word": "न हन्यते", "transliteration": "na hanyate", "teluguMeaning": "చంపబడదు", "hindiMeaning": "नहीं मारा जाता", "englishMeaning": "is not slain" },
-            { "word": "हन्यमाने शरीरे", "transliteration": "hanyamāne śarīre", "teluguMeaning": "శరీరము నశించిననూ", "hindiMeaning": "शरीर के मारे जाने पर भी", "englishMeaning": "when the body is slain" }
+            {
+              "word": "न जायते",
+              "transliteration": "na jāyate",
+              "teluguMeaning": "పుట్టదు",
+              "hindiMeaning": "जन्म नहीं लेता",
+              "englishMeaning": "is never born"
+            },
+            {
+              "word": "म्रियते वा",
+              "transliteration": "mriyate vā",
+              "teluguMeaning": "లేదా చనిపోదు",
+              "hindiMeaning": "अथवा मरता है",
+              "englishMeaning": "nor does it die"
+            },
+            {
+              "word": "कदाचित्",
+              "transliteration": "kadācit",
+              "teluguMeaning": "ఎన్నడునూ",
+              "hindiMeaning": "किसी काल में भी",
+              "englishMeaning": "at any time"
+            },
+            {
+              "word": "अजः",
+              "transliteration": "ajaḥ",
+              "teluguMeaning": "జన్మరహితుడు",
+              "hindiMeaning": "अजन्मा",
+              "englishMeaning": "unborn"
+            },
+            {
+              "word": "नित्यः",
+              "transliteration": "nityaḥ",
+              "teluguMeaning": "నిత్యుడు",
+              "hindiMeaning": "नित्य",
+              "englishMeaning": "eternal"
+            },
+            {
+              "word": "शाश्वतः",
+              "transliteration": "śāśvataḥ",
+              "teluguMeaning": "శాశ్వతుడు",
+              "hindiMeaning": "सनातन",
+              "englishMeaning": "everlasting / immutable"
+            },
+            {
+              "word": "पुराणः",
+              "transliteration": "purāṇaḥ",
+              "teluguMeaning": "పురాతనుడు",
+              "hindiMeaning": "पुरातन",
+              "englishMeaning": "primeval"
+            },
+            {
+              "word": "न हन्यते",
+              "transliteration": "na hanyate",
+              "teluguMeaning": "చంపబడదు",
+              "hindiMeaning": "नहीं मारा जाता",
+              "englishMeaning": "is not slain"
+            },
+            {
+              "word": "हन्यमाने शरीरे",
+              "transliteration": "hanyamāne śarīre",
+              "teluguMeaning": "శరీరము నశించిననూ",
+              "hindiMeaning": "शरीर के मारे जाने पर भी",
+              "englishMeaning": "when the body is slain"
+            }
           ],
           "commentaries": [
             {
               "language": "en",
-              "author": "Adi Shankaracharya (tr. Alladi Mahadeva Sastri)",
+              "author": "Adi Shankaracharya (tr. Alladi Mahadeva Sastri, 1897)",
               "tradition": "Advaita Vedanta",
               "workTitle": "Śrīmadbhagavadgītā Bhāṣya",
               "commentaryText": "The sixfold modifications belonging to material bodies (birth, existence, growth, transformation, decay, and destruction) do not touch the immutable Self (Atman), which neither comes into being nor ceases to be.",
-              "publisher": "Samata Books, Chennai (Orig. 1897)",
+              "publisher": "Traditional Public Domain Heritage",
               "publicationYear": 1897,
               "copyrightStatus": "PUBLIC_DOMAIN",
               "spdxLicenseId": "CC-PD-Mark"
@@ -217,21 +324,21 @@
               "translatedText": "The Self is never born, nor does It ever die; nor having once been, does It ever cease to be. Unborn, eternal, changeless, and primeval, It is not slain when the body is slain.",
               "translationType": "Scholarly",
               "translator": "Swami Vivekananda",
-              "attributionSource": "Complete Works of Swami Vivekananda"
+              "attributionSource": "Public Domain Heritage"
             },
             {
               "language": "te",
-              "translatedText": "ఈ ఆత్మ ఏ కాలమునందునూ పుట్టునది కాదు, చచ్చునదియు కాదు; ఒకసారి ఉండి మరల లేకపోవునది కాదు. ఇది అజన్ముడు, నిత్యుడు, శాశ్వతుడు, పురాతనుడు. శరీరము చంపబడినను ఆత్మ చంపబడదు.",
-              "translationType": "Literal",
-              "translator": "శ్రీ గీతా ప్రెస్ గోరఖ్‌పూర్",
-              "attributionSource": "శ్రీమద్భగవద్గీత"
+              "translatedText": "మత్తకోకిల.\nపుట్టఁడెన్నఁడుఁజావఁడెన్నఁడుఁ బూరుషుండిల నుండితా\nనెట్టుపిమ్మటఁబోఁడు లేకిఁక నిండురాఁడును నిత్యుఁడుఁ\nబుట్టనట్టిఁడు శాశ్వతుండును బూరుషేంద్ర పురాణుఁడె\nనట్టిఁడౌటను మేనుగొట్టిన నాతఁడిత చెడండుచూ.",
+              "translationType": "Interpretive",
+              "translator": "Taduri Lakshminarasimha Rayakavi",
+              "attributionSource": "Public Domain Heritage"
             },
             {
               "language": "hi",
-              "translatedText": "यह आत्मा किसी काल में भी न तो जन्मता है और न मरता ही है तथा न यह उत्पन्न होकर फिर होने वाला ही है; क्योंकि यह अजन्मा, नित्य, सनातन और पुरातन है; शरीर के मारे जाने पर भी यह नहीं मारा जाता।",
+              "translatedText": "[1912 OCR ड्राफ्ट — प्रूफरीडिंग अपेक्षित]: यह आत्मा कभी उत्पन्न नहीं होता, न फर्सी मरता है। यह सी संभव नहीं कि आत्मा पहले रहा हो ओर फिर नष्ट हो ज्ञाय अथवा फिर उत्पन्न हो; क्योंकि यद्द तो अजन्मा, नित्य (सदा रहने वाछा ) और अनादि है। शारोर मर जाय तो जाय पर जात्म नहीं मरता ।",
               "translationType": "Literal",
-              "translator": "गीताप्रेस गोरखपुर",
-              "attributionSource": "श्रीमद्भगवद्गीता साधक संजीवनी"
+              "translator": "Lakshman Narayan Garde (Saral Geeta 1912)",
+              "attributionSource": "Public Domain Heritage"
             }
           ]
         },
@@ -244,32 +351,51 @@
           "teluguScript": "కర్మణ్యేవాధికారస్తే మా ఫలేషు కదాచన |\nమా కర్మఫలహేతుర్భూర్మా తే సఙ్గోఽస్త్వకర్మణి || ౨-౪౭ ||",
           "meter": "Anushtup",
           "wordByWordMeaning": [
-            { "word": "कर्मणि एव", "transliteration": "karmaṇi eva", "teluguMeaning": "కర్మను ఆచరించుటయందే", "hindiMeaning": "कर्म करने में ही", "englishMeaning": "in prescribed action alone" },
-            { "word": "अधिकारः ते", "transliteration": "adhikāraḥ te", "teluguMeaning": "నీకు అధికారము కలదు", "hindiMeaning": "तेरा अधिकार है", "englishMeaning": "your right / competency lies" },
-            { "word": "मा फलेषु कदाचन", "transliteration": "mā phaleṣu kadācana", "teluguMeaning": "ఫలితములపై ఎన్నడునూ లేదు", "hindiMeaning": "फलों में कभी नहीं", "englishMeaning": "never in the fruits at any time" },
-            { "word": "मा कर्मफलहेतुः भूः", "transliteration": "mā karmaphalahetuḥ bhūḥ", "teluguMeaning": "కర్మఫలమునకు కారణము కాకుము", "hindiMeaning": "कर्मफल का हेतु मत बन", "englishMeaning": "let not the fruit of action be your motive" },
-            { "word": "मा ते सङ्गः अस्तु अकर्मणि", "transliteration": "mā te saṅgaḥ astu akarmaṇi", "teluguMeaning": "అకర్మయందు నీకు ఆసక్తి ఉండకుండుగాక", "hindiMeaning": "अकर्मण्यता में भी तेरी आसक्ति न हो", "englishMeaning": "nor let your attachment be to inaction" }
+            {
+              "word": "कर्मणि एव",
+              "transliteration": "karmaṇi eva",
+              "teluguMeaning": "కర్మను ఆచరించుటయందే",
+              "hindiMeaning": "कर्म करने में ही",
+              "englishMeaning": "in prescribed action alone"
+            },
+            {
+              "word": "अधिकारः ते",
+              "transliteration": "adhikāraḥ te",
+              "teluguMeaning": "నీకు అధికారము కలదు",
+              "hindiMeaning": "तेरा अधिकार है",
+              "englishMeaning": "your right / competency lies"
+            },
+            {
+              "word": "मा फलेषु कदाचन",
+              "transliteration": "mā phaleṣu kadācana",
+              "teluguMeaning": "ఫలితములపై ఎన్నడునూ లేదు",
+              "hindiMeaning": "फलों में कभी नहीं",
+              "englishMeaning": "never in the fruits at any time"
+            },
+            {
+              "word": "मा कर्मफलहेतुः भूः",
+              "transliteration": "mā karmaphalahetuḥ bhūḥ",
+              "teluguMeaning": "కర్మఫలమునకు కారణము కాకుము",
+              "hindiMeaning": "कर्मफल का हेतु मत बन",
+              "englishMeaning": "let not the fruit of action be your motive"
+            },
+            {
+              "word": "मा ते सङ्गः अस्तु अकर्मणि",
+              "transliteration": "mā te saṅgaḥ astu akarmaṇi",
+              "teluguMeaning": "అకర్మయందు నీకు ఆసక్తి ఉండకుండుగాక",
+              "hindiMeaning": "अकर्मण्यता में भी तेरी आसक्ति न हो",
+              "englishMeaning": "nor let your attachment be to inaction"
+            }
           ],
           "commentaries": [
             {
               "language": "sa",
-              "author": "आदि शङ्कराचार्यः (Adi Shankaracharya)",
+              "author": "Adi Shankaracharya",
               "tradition": "Advaita Vedanta",
               "workTitle": "Śrīmadbhagavadgītā Śāṅkarabhāṣyam",
               "commentaryText": "कर्मणि एव तव अधिकारः न फलेषु। यदा कर्मफलतृष्णया कर्म क्रियते तदा कर्मफलस्य हेतुः भवेत्; अतः मा कर्मफलहेतुर्भूः। मा च अकर्मणि अकरणे तव सङ्गः अस्तु।",
-              "publisher": "Motilal Banarsidass / Nirnaya Sagar Press",
+              "publisher": "Traditional Public Domain Heritage",
               "publicationYear": 1915,
-              "copyrightStatus": "PUBLIC_DOMAIN",
-              "spdxLicenseId": "CC-PD-Mark"
-            },
-            {
-              "language": "en",
-              "author": "Swami Ramsukhdas (Gita Press Synthesis)",
-              "tradition": "Sanatana Bhakti-Karma Synthesis",
-              "workTitle": "Sādhaka Sañjīvanī Commentary (Ch. 2.47)",
-              "commentaryText": "The Lord grants freedom in action (kartavya-karma) rather than bondage to outcome anxiety. Performing duty without selfish longing purifies the intellect (chitta-shuddhi), preparing the seeker for steadfast equanimity (samatva).",
-              "publisher": "Gita Press, Gorakhpur",
-              "publicationYear": 1985,
               "copyrightStatus": "PUBLIC_DOMAIN",
               "spdxLicenseId": "CC-PD-Mark"
             }
@@ -280,21 +406,14 @@
               "translatedText": "Your right is to work only, but never to its fruits; let not the fruit of action be your motive, nor let your attachment be to inaction.",
               "translationType": "Scholarly",
               "translator": "Swami Swarupananda",
-              "attributionSource": "Srimad Bhagavad-Gita (Advaita Ashrama)"
+              "attributionSource": "Public Domain Heritage"
             },
             {
               "language": "te",
-              "translatedText": "కర్మ నాచరించుట యందే నీకు అధికారము కలదు, కాని వాని ఫలితములపై ఎన్నడును లేదు. కర్మఫలమునకు నీవు కారణము కాకూడదు, అట్లే కర్మలను చేయకుండుట యందును నీకు ఆసక్తి ఉండరాదు.",
-              "translationType": "Literal",
-              "translator": "శ్రీ గీతా ప్రెస్ గోరఖ్‌పూర్ సంపాదక మండలి",
-              "attributionSource": "శ్రీమద్భగవద్గీత తత్వ వివేచనీ"
-            },
-            {
-              "language": "hi",
-              "translatedText": "तेरा अधिकार केवल कर्म करने में ही है, उसके फलों में कभी नहीं। इसलिए तू कर्मों के फल की इच्छा वाला मत हो और तेरी अकर्मण्यता में भी आसक्ति न हो।",
-              "translationType": "Literal",
-              "translator": "गीताप्रेस गोरखपुर",
-              "attributionSource": "श्रीमद्भगवद्गीता साधक संजीवनी"
+              "translatedText": "తే॥ గీ॥ కర్మమే నీదుపనిగాని కర్మఫలము\nకోర్కి యెన్నండు కాదుసూ గొంతికొడుక\nకర్మఫల హేతువవు నీవుగాకు మఱి య\nకర్మమందునఁ దగులముఁ గలుఁగనీకు.",
+              "translationType": "Interpretive",
+              "translator": "Taduri Lakshminarasimha Rayakavi",
+              "attributionSource": "Public Domain Heritage"
             }
           ]
         },
@@ -309,24 +428,24 @@
           "translations": [
             {
               "language": "en",
-              "translatedText": "Perform your duties established in Yoga, casting off attachment, O Dhananjaya, remaining balanced in both success and failure; equanimity of mind is indeed called Yoga.",
+              "translatedText": "Being steadfast in Yoga, O Dhananjaya, perform actions, abandoning attachment, remaining unconcerned as regards success and failure. This evenness of mind (in regard to success and failure) is known as Yoga.",
               "translationType": "Scholarly",
-              "translator": "Dr. S. Radhakrishnan",
-              "attributionSource": "The Bhagavadgita"
+              "translator": "Swami Swarupananda",
+              "attributionSource": "Public Domain Heritage"
             },
             {
               "language": "te",
-              "translatedText": "ఓ ధనంజయా! ఆసక్తిని విడిచిపెట్టి, జయాపజయములయందు సమభావము కలవాడవై యోగమునందు నిలిచి కర్మలను చేయుము. సమత్వమే యోగమని చెప్పబడుచున్నది.",
-              "translationType": "Literal",
-              "translator": "శ్రీ గీతా ప్రెస్ గోరఖ్‌పూర్",
-              "attributionSource": "శ్రీమద్భగవద్గీత"
+              "translatedText": "తే॥ గీ॥ సంగముత్యజించి యోసవ్యసాచి కార్య\nమైనఁ గాకున్న సమబుద్ధివగుచు నీవు\nయోగముననిల్చి కర్మంబు లొనరఁజేయ\nవయ్య సమతయె యోగంబటండ్రు ధరణి.",
+              "translationType": "Interpretive",
+              "translator": "Taduri Lakshminarasimha Rayakavi",
+              "attributionSource": "Public Domain Heritage"
             },
             {
               "language": "hi",
-              "translatedText": "हे धनंजय! तू आसक्ति को त्यागकर तथा सिद्धि और असिद्धि में समान बुद्धिवाला होकर योग में स्थित हुआ कर्मों को कर; समत्व ही योग कहलाता है।",
+              "translatedText": "[1912 OCR ड्राफ्ट — प्रूफरीडिंग अपेक्षित]: धन, स्वमगे आंदिको तुच्छ समझनेवाले हे अज्जन ! परमात्मापर पूर्ण विश्वास रख, विमलछ चित्तसे, फछाफलरूफी आशानिराशा छोड़ हार जीतकी समान समझता हुआ त्‌ अपना काम कर।ऐसेही सबको-छुख दुःखादिको-एकसा समझना योग फद्दाता हैं ।",
               "translationType": "Literal",
-              "translator": "गीताप्रेस गोरखपुर",
-              "attributionSource": "श्रीमद्भगवद्गीता साधक संजीवनी"
+              "translator": "Lakshman Narayan Garde (Saral Geeta 1912)",
+              "attributionSource": "Public Domain Heritage"
             }
           ]
         },
@@ -341,24 +460,24 @@
           "translations": [
             {
               "language": "en",
-              "translatedText": "That person who, abandoning all desires, moves about devoid of longing, free from the sense of 'mine' and free from egoism—he attains supreme peace.",
+              "translatedText": "That man who lives devoid of longing, abandoning all desires, without the sense of “1” and “mine”, he attains to peace.",
               "translationType": "Scholarly",
-              "translator": "Swami Gambhirananda",
-              "attributionSource": "Bhagavad Gita with Sankara Bhashya"
+              "translator": "Swami Swarupananda",
+              "attributionSource": "Public Domain Heritage"
             },
             {
               "language": "te",
-              "translatedText": "ఎవడైతే సమస్త కోరికలను విడిచిపెట్టి, మమకారము మరియు అహంకారము లేనివాడై, నిస్పృహుడై జీవించునో, అతడే పరమ శాంతిని పొందుచున్నాడు.",
-              "translationType": "Literal",
-              "translator": "శ్రీ గీతా ప్రెస్ గోరఖ్‌పూర్",
-              "attributionSource": "శ్రీమద్భగవద్గీత"
+              "translatedText": "కం॥ కామములు విడిచి సర్వం\nబేమనుజుఁడు నిస్పృహుండు నిల నిర్మముఁడై\nతామఱి నిరహంకారుం\nడై మెలఁగెడు వాఁడు శాంతి నందఁగలఁడు సూ.",
+              "translationType": "Interpretive",
+              "translator": "Taduri Lakshminarasimha Rayakavi",
+              "attributionSource": "Public Domain Heritage"
             },
             {
               "language": "hi",
-              "translatedText": "जो पुरुष सम्पूर्ण कामनाओं को त्यागकर ममतारहित, अहंकाररहित और स्पृहारहित होकर विचरता है, वही परम शान्ति को प्राप्त होता है।",
+              "translatedText": "[1912 OCR ड्राफ्ट — प्रूफरीडिंग अपेक्षित]: जो महापुरुष सारी इच्छाओंकों छोड़कर डदासीन, मोदद्दीन, अभिमानरहित हो जाता है उसीको शान्ति मिलती है।",
               "translationType": "Literal",
-              "translator": "गीताप्रेस गोरखपुर",
-              "attributionSource": "श्रीमद्भगवद्गीता साधक संजीवनी"
+              "translator": "Lakshman Narayan Garde (Saral Geeta 1912)",
+              "attributionSource": "Public Domain Heritage"
             }
           ]
         }
@@ -380,33 +499,63 @@
           "teluguScript": "యదా యదా హి ధర్మస్య గ్లానిర్భవతి భారత |\nఅభ్యుత్థానమధర్మస్య తదాత్మానం సృజామ్యహమ్ || ౪-౭ ||",
           "meter": "Anushtup",
           "wordByWordMeaning": [
-            { "word": "यदा यदा हि", "transliteration": "yadā yadā hi", "teluguMeaning": "ఎప్పుడెప్పుడు", "hindiMeaning": "जब-जब", "englishMeaning": "whenever indeed" },
-            { "word": "धर्मस्य ग्लानिः", "transliteration": "dharmasya glāniḥ", "teluguMeaning": "ధర్మమునకు హాని", "hindiMeaning": "धर्म की हानि", "englishMeaning": "decline of righteousness (Dharma)" },
-            { "word": "भवति भारत", "transliteration": "bhavati bhārata", "teluguMeaning": "కలుగునో ఓ భారతా", "hindiMeaning": "होती है हे भारत", "englishMeaning": "occurs, O scion of Bharata" },
-            { "word": "अभ्युत्थानम् अधर्मस्य", "transliteration": "abhyutthānam adharmasya", "teluguMeaning": "అధర్మము యొక్క ప్రబలత", "hindiMeaning": "अधर्म की वृद्धि", "englishMeaning": "ascendancy of unrighteousness" },
-            { "word": "तदा आत्मानं सृजामि अहम्", "transliteration": "tadā ātmānaṁ sṛjāmi aham", "teluguMeaning": "అప్పుడు నన్ను నేను ఆవిర్భవింపజేసుకొందును", "hindiMeaning": "तब-तब मैं अपने रूप को प्रकट करता हूँ", "englishMeaning": "then I manifest Myself" }
+            {
+              "word": "यदा यदा हि",
+              "transliteration": "yadā yadā hi",
+              "teluguMeaning": "ఎప్పుడెప్పుడు",
+              "hindiMeaning": "जब-जब",
+              "englishMeaning": "whenever indeed"
+            },
+            {
+              "word": "धर्मस्य ग्लानिः",
+              "transliteration": "dharmasya glāniḥ",
+              "teluguMeaning": "ధర్మమునకు హాని",
+              "hindiMeaning": "धर्म की हानि",
+              "englishMeaning": "decline of righteousness (Dharma)"
+            },
+            {
+              "word": "भवति भारत",
+              "transliteration": "bhavati bhārata",
+              "teluguMeaning": "కలుగునో ఓ భారతా",
+              "hindiMeaning": "होती है हे भारत",
+              "englishMeaning": "occurs, O scion of Bharata"
+            },
+            {
+              "word": "अभ्युत्थानम् अधर्मस्य",
+              "transliteration": "abhyutthānam adharmasya",
+              "teluguMeaning": "అధర్మము యొక్క ప్రబలత",
+              "hindiMeaning": "अधर्म की वृद्धि",
+              "englishMeaning": "ascendancy of unrighteousness"
+            },
+            {
+              "word": "तदा आत्मानं सृजामि अहम्",
+              "transliteration": "tadā ātmānaṁ sṛjāmi aham",
+              "teluguMeaning": "అప్పుడు నన్ను నేను ఆవిర్భవింపజేసుకొందును",
+              "hindiMeaning": "तब-तब मैं अपने रूप को प्रकट करता हूँ",
+              "englishMeaning": "then I manifest Myself"
+            }
           ],
           "translations": [
             {
               "language": "en",
-              "translatedText": "Whenever there is a decline of righteousness, O Bharata, and an uprise of unrighteousness, then I manifest Myself.",
+              "translatedText": "Whenever, O descendant of Bharata, there is decline of Dharma, and rise of Adharma, then I body Myself forth.",
               "translationType": "Scholarly",
-              "translator": "Dr. S. Radhakrishnan",
-              "attributionSource": "The Bhagavadgita (George Allen & Unwin, 1948)"
+              "translator": "Swami Swarupananda",
+              "attributionSource": "Public Domain Heritage"
             },
             {
               "language": "te",
-              "translatedText": "ఓ భారత (అర్జునా)! ధర్మమునకు ఎప్పుడెప్పుడు హాని కలుగునో మరియు అధర్మము హెచ్చునో, అప్పుడు నన్ను నేను సృష్టించుకొందును.",
-              "translationType": "Literal",
-              "translator": "శ్రీ గీతా ప్రెస్ గోరఖ్‌పూర్",
-              "attributionSource": "శ్రీమద్భగవద్గీత తెలుగు అనువాదము"
+              "translatedText": "తే॥ గీ॥ ఎప్పుడెప్పుడు ధర్మంబు హీనమౌ చ\nధర్మమభివృద్ధి యగుచుండు ధరణిలోన\nనప్పుడప్పుడు శత్రుసంహారధుర్య\nనన్ను నేను బుట్టించుచున్నాఁడఁ జువ్వె·.",
+              "translationType": "Interpretive",
+              "translator": "Taduri Lakshminarasimha Rayakavi",
+              "attributionSource": "Public Domain Heritage"
             },
             {
               "language": "hi",
-              "translatedText": "हे भारत! जब-जब धर्म की हानि और अधर्म की वृद्धि होती है, तब-तब मैं अपने रूप को रचता हूँ अर्थात साकार रूप में प्रकट होता हूँ।",
+              "translatedText": "[1912 OCR ड्राफ्ट — प्रूफरीडिंग अपेक्षित]: हे अज़ेन ! ज़ब जब संसारसे धर उठ जाता है ओर अधमे तथा अधर्मियोंकी सत्ता दोती हें तब तब में भनुष्यरूप चघारण करता हूँ। '",
               "translationType": "Literal",
-              "translator": "गीताप्रेस गोरखपुर",
-              "attributionSource": "श्रीमद्भगवद्गीता साधक संजीवनी"
+              "translator": "Lakshman Narayan Garde (Saral Geeta 1912)",
+              "attributionSource": "Public Domain Heritage"
             }
           ]
         },
@@ -424,21 +573,21 @@
               "translatedText": "For the protection of the virtuous, for the destruction of evildoers, and for the firm establishment of Dharma, I come into being age after age.",
               "translationType": "Scholarly",
               "translator": "Swami Swarupananda",
-              "attributionSource": "Srimad Bhagavad-Gita (Advaita Ashrama, 1909)"
+              "attributionSource": "Public Domain Heritage"
             },
             {
               "language": "te",
-              "translatedText": "సజ్జనులను రక్షించుటకును, దుష్కర్ములను నాశనము చేయుటకును, ధర్మమును సుప్రతిష్ఠితము చేయుటకును నేను ప్రతి యుగమునందును అవతరించెదను.",
-              "translationType": "Literal",
-              "translator": "శ్రీ గీతా ప్రెస్ గోరఖ్‌పూర్",
-              "attributionSource": "శ్రీమద్భగవద్గీత తెలుగు అనువాదము"
+              "translatedText": "కం॥ రక్షింపఁగ సజ్జనులను\nశిక్షింపఁగ దుష్టజనుల సేమమెలర్పన్\nవీక్షింప ధర్ము వాహన\nదక్షా నేనవతరింతుఁ దగ యుగయుగమున్.",
+              "translationType": "Interpretive",
+              "translator": "Taduri Lakshminarasimha Rayakavi",
+              "attributionSource": "Public Domain Heritage"
             },
             {
               "language": "hi",
-              "translatedText": "साधु पुरुषों का उद्धार करने के लिए, पापियों का विनाश करने के लिए और धर्म की अच्छी तरह स्थापना करने के लिए मैं युग-युग में प्रकट हुआ करता हूँ।",
+              "translatedText": "[1912 OCR ड्राफ्ट — प्रूफरीडिंग अपेक्षित]: देशकी सवा और संसारका उपकार करनेवाल्को बचानेके लिये और उनपर अत्याचार करनेवाले पावियोंको घ्ल- में मिलानेंफे लिये, और साथ ही सच्चे घमेकी स्थापना करनेके लिये में दर युगम-जब जब जरूरत हो तथ तब--संसारमे अवतीण होता हूँ। |",
               "translationType": "Literal",
-              "translator": "गीताप्रेस गोरखपुर",
-              "attributionSource": "श्रीमद्भगवद्गीता साधक संजीवनी"
+              "translator": "Lakshman Narayan Garde (Saral Geeta 1912)",
+              "attributionSource": "Public Domain Heritage"
             }
           ]
         }

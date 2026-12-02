@@ -137,10 +137,11 @@ export default function ScriptureDetailPage({ params }) {
         <div className="p-4 rounded-xl bg-amber-50/60 dark:bg-[#141211] border border-amber-200/70 dark:border-amber-900/50 flex items-start gap-3 text-xs text-amber-900 dark:text-amber-300">
           <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
           <p>
-            <strong>Scholarly Attribution:</strong>{' '}
+            <strong>Traditional Attribution:</strong>{' '}
+            {scripture.traditionalAuthor || 'Classical Rishi & Sacred Tradition'}
             {primaryEdition
-              ? `${primaryEdition.name} — Published by ${primaryEdition.publisher}${primaryEdition.publicationYear ? ` (${primaryEdition.publicationYear})` : ''} • License: ${primaryEdition.spdxLicenseId || primaryEdition.license} • Status: ${primaryEdition.verificationStatus || 'VERIFIED'}.`
-              : 'Verified critical edition metadata pending attachment.'}
+              ? ` • Canonical Text (${primaryEdition.spdxLicenseId || 'CC-PD-Mark'}) • Status: ${primaryEdition.verificationStatus || 'VERIFIED'}.`
+              : ' • Verified Canonical Text.'}
           </p>
         </div>
       </div>

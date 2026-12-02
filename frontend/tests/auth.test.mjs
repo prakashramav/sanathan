@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { api, subscribeUnauthorized } from '../services/api.js';
-import { deriveAuthFlags, isSessionInvalidationEvent } from '../utils/authHelpers.js';
+import {
+  deriveAuthFlags,
+  isSessionInvalidationEvent,
+  isPublicGuestRoute,
+  sanitizeRedirectPath,
+} from '../utils/authHelpers.js';
 
 function mockFetchResponse(status, ok, body) {
   global.fetch = async () => ({
@@ -54,4 +59,24 @@ test('subscribeUnauthorized fires on protected 401 responses but skips /auth/log
   assert.equal(received[0].endpoint, '/user/bookmarks');
 
   unsubscribe();
+});
+
+test('isPublicGuestRoute and sanitizeRedirectPath enforce landing/auth-only guest surface safely', () => {
+  assert.equal(isPublicGuestRoute('/'), true);
+  assert.equal(isPublicGuestRoute('/auth/login'), true);
+  assert.equal(isPublicGuestRoute('/auth/register'), true);
+  assert.equal(isPublicGuestRoute('/auth/login/'), true);
+
+  assert.equal(isPublicGuestRoute('/scriptures'), false);
+  assert.equal(isPublicGuestRoute('/scriptures/bhagavad-gita'), false);
+  assert.equal(isPublicGuestRoute('/daily-shloka'), false);
+  assert.equal(isPublicGuestRoute('/search'), false);
+  assert.equal(isPublicGuestRoute('/ai'), false);
+  assert.equal(isPublicGuestRoute('/dashboard'), false);
+  assert.equal(isPublicGuestRoute('/about'), false);
+
+  assert.equal(sanitizeRedirectPath('/scriptures/rigveda-samhita/chapter/1'), '/scriptures/rigveda-samhita/chapter/1');
+  assert.equal(sanitizeRedirectPath('//evil.example/phish'), '/dashboard');
+  assert.equal(sanitizeRedirectPath('https://evil.example'), '/dashboard');
+  assert.equal(sanitizeRedirectPath('/auth/login'), '/dashboard');
 });

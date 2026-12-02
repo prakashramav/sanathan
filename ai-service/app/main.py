@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 import logging
 
 from app.config import settings
-from app.routers import chat, explain, search, compare, health
+from app.routers import chat, search, compare, health, translate, tts
 from app.services.retriever import retriever
 
 logging.basicConfig(level=logging.INFO)
@@ -52,9 +52,10 @@ async def verify_internal_service_token(request: Request, call_next):
 # Include Routers
 app.include_router(health.router)
 app.include_router(chat.router)
-app.include_router(explain.router)
 app.include_router(search.router)
 app.include_router(compare.router)
+app.include_router(translate.router)
+app.include_router(tts.router)
 
 if __name__ == "__main__":
     import uvicorn

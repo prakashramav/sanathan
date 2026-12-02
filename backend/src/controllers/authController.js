@@ -84,7 +84,7 @@ const sendTokenResponse = (user, statusCode, res, message = 'Success') => {
 
 const register = async (req, res, next) => {
   try {
-    const { name, email, password, preferredLanguage } = req.body;
+    const { name, email, password, preferredLanguage, scriptPreference } = req.body;
     const normalizedEmail = email.trim().toLowerCase();
 
     const existingUser = await User.findOne({ email: normalizedEmail });
@@ -102,6 +102,7 @@ const register = async (req, res, next) => {
       role: 'user',
       preferences: {
         preferredLanguage: preferredLanguage || 'en',
+        scriptPreference: scriptPreference || 'devanagari',
       },
     });
 

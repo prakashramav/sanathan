@@ -15,10 +15,12 @@ import {
   Search,
   GitCompare,
   Maximize2,
-  AlertTriangle
+  AlertTriangle,
+  Volume2
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
+import { useOptionalReader } from '@/context/ReaderContext';
 
 const SUGGESTED_QUERIES = [
   { label: 'Nishkama Karma (BG 2.47)', query: 'What is the essence of Nishkama Karma in the Bhagavad Gita?', lang: 'en' },
@@ -43,6 +45,7 @@ const INITIAL_WELCOME = {
 
 export default function ScriptureAssistantDrawer({ isOpen, onClose, embedded = false }) {
   const { user } = useAuth();
+  const reader = useOptionalReader();
   const [activeTab, setActiveTab] = useState('chat'); // 'chat' | 'semantic' | 'compare'
   const [messages, setMessages] = useState([INITIAL_WELCOME]);
   const [input, setInput] = useState('');
@@ -342,8 +345,7 @@ export default function ScriptureAssistantDrawer({ isOpen, onClose, embedded = f
                           </p>
                           {q.edition && (
                             <p className="text-[10px] text-stone-400">
-                              Edition: {q.edition.name} — {q.edition.publisher}
-                              {q.edition.publicationYear ? ` (${q.edition.publicationYear})` : ''} • {q.edition.spdxLicenseId || 'CC-PD-Mark'}
+                              Canonical Text ({q.edition.spdxLicenseId || 'CC-PD-Mark'})
                             </p>
                           )}
                         </div>
@@ -360,9 +362,6 @@ export default function ScriptureAssistantDrawer({ isOpen, onClose, embedded = f
                           ).map((t, ti) => (
                             <div key={ti} className="space-y-1">
                               <p className="text-xs text-stone-800 dark:text-stone-200">{t.translatedText}</p>
-                              <p className="text-[10px] text-stone-400 italic">
-                                Translator: {t.translator} • Source: {t.attributionSource}
-                              </p>
                             </div>
                           ))}
                         </div>
@@ -422,16 +421,52 @@ export default function ScriptureAssistantDrawer({ isOpen, onClose, embedded = f
                   {m.role === 'assistant' && (
                     <div className="pt-1 flex items-center justify-between text-[10px] text-stone-400">
                       <span>{m.grounded ? 'Strictly Grounded in Corpus' : 'Guardrail Triggered'}</span>
-                      <button
-                        onClick={() => copyText(m.id, m.text)}
-                        className="hover:text-amber-600 flex items-center gap-1 transition-colors"
-                      >
-                        {copiedId === m.id ? (
-                          <><Check className="w-3 h-3 text-emerald-600" /> <span className="text-emerald-600">Copied</span></>
-                        ) : (
-                          <><Copy className="w-3 h-3" /> <span>Copy Answer</span></>
+                      <div className="flex items-center gap-3">
+                        {reader?.setCurrentAudio && (
+                          <button
+                            onClick={() => {
+                              const segments = [];
+                              if (m.directQuotations?.[0]?.sanskritText) {
+                                segments.push({
+                                  text: m.directQuotations[0].sanskritText,
+                                  lang: 'sa',
+                                  label: `Shloka (${m.directQuotations[0].displayReference || 'Sanskrit'})`,
+                                });
+                              }
+                              const expText =
+                                m.translations?.[0]?.translatedText || m.aiExplanation || m.text;
+                              if (expText) {
+                                segments.push({
+                                  text: expText,
+                                  lang: m.translations?.[0]?.language || language || 'en',
+                                  label: 'AI Explanation',
+                                });
+                              }
+                              if (segments.length > 0) {
+                                reader.setCurrentAudio({
+                                  passageId: m.id,
+                                  reference: m.citations?.[0] || 'Dharma AI Study',
+                                  segments,
+                                });
+                              }
+                            }}
+                            className="hover:text-amber-600 flex items-center gap-1 transition-colors text-amber-700 dark:text-amber-400 font-medium"
+                            title="Read out shloka and explanation in custom narrator voice"
+                          >
+                            <Volume2 className="w-3 h-3" /> <span>Speak</span>
+                          </button>
                         )}
-                      </button>
+                        <button
+                          onClick={() => copyText(m.id, m.text)}
+                          className="hover:text-amber-600 flex items-center gap-1 transition-colors"
+                        >
+                          {copiedId === m.id ? (
+                            <><Check className="w-3 h-3 text-emerald-600" /> <span className="text-emerald-600">Copied</span></>
+                          ) : (
+                            <><Copy className="w-3 h-3" /> <span>Copy Answer</span></>
+                          )}
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>

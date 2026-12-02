@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Serif+Devanagari:wght@400;500;600;700&family=Noto+Serif+Telugu:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600;700&family=Noto+Serif+Devanagari:wght@400;500;600;700&family=Noto+Serif+Telugu:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -61,7 +61,13 @@ body {
 }
 
 .font-telugu {
-  font-family: 'Noto Serif Telugu', serif;
+  font-family: 'Noto Serif Telugu', 'Noto Sans Telugu', 'Nirmala UI', serif;
+  font-feature-settings: 'kern' 1, 'liga' 1, 'clig' 1;
+}
+
+.font-telugu-ui {
+  font-family: 'Noto Sans Telugu', 'Noto Serif Telugu', 'Nirmala UI', sans-serif;
+  font-feature-settings: 'kern' 1, 'liga' 1, 'clig' 1;
 }
 
 /* Subtle decorative traditional border */

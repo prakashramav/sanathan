@@ -5,11 +5,11 @@ export default function FAQPage() {
   const faqs = [
     {
       q: 'Where does the scripture text on SANATANA DHARMA come from?',
-      a: 'All scripture text is transcribed, verified, and indexed from documented public-domain critical editions and authorized research sources, including the Bhandarkar Oriental Research Institute (BORI) Mahabharata, Nirnaya Sagar Press editions, and classical Anandashrama Sanskrit series. We never use AI to fabricate verses or invent commentaries.',
+      a: 'All scripture text is transcribed, verified, and indexed strictly from verified pre-1929 public-domain heritage and CC-BY-SA-4.0 open repositories, honoring traditional Maharshi and Rishi lineages. We never use AI to fabricate verses or invent commentaries.',
     },
     {
       q: 'Which languages are supported for scripture translations?',
-      a: 'We currently support four primary languages: Sanskrit (Anvaya and classical commentaries), Telugu (Devotional and scholarly commentaries), Hindi (Sadhaka Sanjeevani and classical bhashyas), and English (Academic and literal translations). Additional Indian languages are in progress.',
+      a: 'We currently support four primary languages: Sanskrit (Devanagari, IAST, Telugu script, and classical commentaries), Telugu (classical and pre-1929 public-domain translations), Hindi (pre-1929 public-domain and classical commentaries), and English (public-domain translations). Additional Indian languages are in progress.',
     },
     {
       q: 'Can I listen to audio recitations?',

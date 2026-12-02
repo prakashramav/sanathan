@@ -21,27 +21,26 @@ export default function AttributionPage() {
 
       <div className="p-6 rounded-2xl bg-white dark:bg-[#1A1816] border border-stone-200 dark:border-stone-800 space-y-4">
         <h2 className="font-serif text-lg font-bold text-amber-700 dark:text-amber-400">
-          1. Public Domain Sanskrit Heritage
+          1. Classical Rishi Heritage & Public Domain Texts
         </h2>
         <p>
-          Original Sanskrit canonical scriptures (such as the Vedas, Upanishads, Mahabharata, Ramayana, and Puranas) exist in the global public domain as the eternal spiritual heritage of humanity.
+          Original Sanskrit canonical scriptures (Vedas, Upanishads, Itihasas, Puranas, Agamas, Darshanas, and Smritis) belong to the eternal spiritual heritage of humanity and exist in the global public domain. Each book is attributed primarily to its traditional Maharshi, Rishi, or classical Acharya lineage.
         </p>
         <p>
-          Our digital editions utilize critical recensions prepared by scholarly institutions, such as the <em>Bhandarkar Oriental Research Institute (BORI)</em>, <em>Nirnaya Sagar Press</em>, and the <em>Baroda Oriental Institute</em>, under fair public-interest scholarly preservation practices.
+          Open-licensed Sanskrit, Telugu, and Hindi critical transcriptions contributed via Wikimedia / Wikisource projects are preserved under the Creative Commons Attribution-ShareAlike 4.0 (<code>CC-BY-SA-4.0</code>) license alongside pre-1929 public-domain (<code>CC-PD-Mark</code> / <code>CC0-1.0</code>) translations.
         </p>
       </div>
 
       <div className="p-6 rounded-2xl bg-white dark:bg-[#1A1816] border border-stone-200 dark:border-stone-800 space-y-4">
         <h2 className="font-serif text-lg font-bold text-amber-700 dark:text-amber-400">
-          2. Translation Attribution
+          2. Copyright & Open-License Standards
         </h2>
         <p>
-          Every translated verse in Telugu, Hindi, English, or Sanskrit carries explicit attribution noting the translator or translation committee, source publication, and historical release date.
+          All copyrighted commercial editions and modern institutional presses are strictly excluded from SANATANA DHARMA. Passages display traditional Maharshi / Rishi / Acharya authorship while preserving open-license compliance metadata:
         </p>
         <ul className="list-disc pl-5 space-y-1 text-stone-600 dark:text-stone-400">
-          <li><strong>English:</strong> Dr. S. Radhakrishnan (George Allen & Unwin), Swami Swarupananda (Advaita Ashrama), F. Max Müller (Clarendon Press, Sacred Books of the East).</li>
-          <li><strong>Telugu:</strong> Gitapress Gorakhpur Editorial Board, Ramakrishna Math Pandita Sabha.</li>
-          <li><strong>Hindi:</strong> Swami Ramsukhdas (Sadhaka Sanjeevani, Gitapress), Swami Dayananda Saraswati.</li>
+          <li><strong>Public Domain (`CC-PD-Mark` / `CC0-1.0`):</strong> Pre-1929 and classical public-domain texts and historical translations free of copyright restrictions.</li>
+          <li><strong>Open License (`CC-BY-SA-4.0`):</strong> Community-proofread Sanskrit, Telugu, and Hindi editions from <code>sa.wikisource.org</code>, <code>te.wikisource.org</code>, and <code>hi.wikisource.org</code>, redistributed with required <code>CC-BY-SA-4.0</code> license compliance.</li>
         </ul>
       </div>
 

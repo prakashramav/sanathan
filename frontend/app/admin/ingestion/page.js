@@ -71,9 +71,9 @@ export default function AdminIngestionPage() {
   const [customChaptersCsv, setCustomChaptersCsv] = useState('1');
   const [numberingConvention, setNumberingConvention] = useState('700');
   const [fileFormat, setFileFormat] = useState('JSON');
-  const [editionName, setEditionName] = useState('Swami Swarupananda 1909 Advaita Ashrama Edition');
-  const [editionEditor, setEditionEditor] = useState('Swami Swarupananda');
-  const [editionPublisher, setEditionPublisher] = useState('Advaita Ashrama, Mayavati');
+  const [editionName, setEditionName] = useState('Bhagavad Gita — Traditional Canonical Edition');
+  const [editionEditor, setEditionEditor] = useState('Traditional Public Domain Edition');
+  const [editionPublisher, setEditionPublisher] = useState('Traditional Public Domain Heritage');
   const [editionYear, setEditionYear] = useState('1909');
 
   // Upload & Workflow Controls State
@@ -615,7 +615,7 @@ export default function AdminIngestionPage() {
                   disabled={!canEdit}
                   className="w-full rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 py-2"
                 >
-                  <option value="700">700 Canonical (Shankara / BORI — Ch.13 = 34)</option>
+                  <option value="700">700 Canonical (Adi Shankaracharya Tradition — Ch.13 = 34)</option>
                   <option value="701">701 Alternative (Ch.13 includes BG.13.000 = 35)</option>
                 </select>
               </div>

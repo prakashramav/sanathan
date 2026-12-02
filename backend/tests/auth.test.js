@@ -194,8 +194,25 @@ describe('Authentication, Cookies, CORS, Revocation & RBAC (/api/v1)', () => {
       ['put', '/api/v1/auth/profile'],
       ['get', '/api/v1/user/bookmarks'],
       ['get', '/api/v1/user/notes'],
+      ['get', '/api/v1/user/reading-plans'],
+      ['get', '/api/v1/subscriptions/plans'],
       ['get', '/api/v1/subscriptions/status'],
       ['get', '/api/v1/admin/reviews'],
+      ['get', '/api/v1/categories'],
+      ['get', '/api/v1/scriptures'],
+      ['get', '/api/v1/scriptures/featured'],
+      ['get', '/api/v1/scriptures/bhagavad-gita'],
+      ['get', '/api/v1/scriptures/bhagavad-gita/full'],
+      ['get', '/api/v1/chapters/scripture/000000000000000000000001'],
+      ['get', '/api/v1/passages/daily/shloka'],
+      ['get', '/api/v1/translations/passage/000000000000000000000001'],
+      ['get', '/api/v1/search?q=karma'],
+      ['get', '/api/v1/search/suggestions?q=ka'],
+      ['get', '/api/v1/ai/languages'],
+      ['get', '/api/v1/ai/tts/voices'],
+      ['get', '/api/v1/ai/tts?text=om'],
+      ['post', '/api/v1/ai/chat'],
+      ['post', '/api/v1/ai/translate-passage'],
       ['post', '/api/v1/ai/reindex'],
     ];
 
@@ -234,12 +251,27 @@ describe('Authentication, Cookies, CORS, Revocation & RBAC (/api/v1)', () => {
       .send({
         name: 'Sadhaka Updated',
         role: 'super_admin',
-        preferences: { preferredLanguage: 'hi', fontSize: 20 },
+        preferences: { preferredLanguage: 'ta', scriptPreference: 'tamil', fontSize: 20 },
       });
     expect(profileUpdate.status).toBe(200);
     expect(profileUpdate.body.data.user.name).toBe('Sadhaka Updated');
     expect(profileUpdate.body.data.user.role).toBe('user');
-    expect(profileUpdate.body.data.user.preferences.preferredLanguage).toBe('hi');
+    expect(profileUpdate.body.data.user.preferences.preferredLanguage).toBe('ta');
+    expect(profileUpdate.body.data.user.preferences.scriptPreference).toBe('tamil');
+
+    // Registration accepts any of the 21 supported Indian languages and 10 scripts
+    const indicReg = await request(app)
+      .post('/api/v1/auth/register')
+      .send({
+        name: 'Kannada Reader',
+        email: 'kannada@example.com',
+        password: 'ValidPassword123!',
+        preferredLanguage: 'kn',
+        scriptPreference: 'kannada',
+      });
+    expect(indicReg.status).toBe(201);
+    expect(indicReg.body.data.user.preferences.preferredLanguage).toBe('kn');
+    expect(indicReg.body.data.user.preferences.scriptPreference).toBe('kannada');
 
     // CORS preflight OPTIONS check with allowed frontend origin
     const preflightRes = await request(app)

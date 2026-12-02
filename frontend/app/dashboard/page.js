@@ -21,9 +21,15 @@ import {
   Globe,
   Loader2,
   LogIn,
+  Languages,
+  User as UserIcon,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { api, extractApiError } from '@/services/api';
+import {
+  INDIAN_LANGUAGE_OPTIONS,
+  SCRIPT_OPTIONS,
+} from '@/utils/indicScriptConverter';
 import {
   normalizeStreak,
   formatBookmarkItem,
@@ -44,8 +50,14 @@ const COLLECTION_COLORS = [
 ];
 
 export default function UserDashboardPage() {
-  const { user, loading: authLoading, isPremium } = useAuth();
+  const { user, loading: authLoading, isPremium, updateProfile, refreshUser } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
+
+  // Profile & Reading Language preferences state
+  const [profileName, setProfileName] = useState('');
+  const [profileLang, setProfileLang] = useState('en');
+  const [profileScript, setProfileScript] = useState('devanagari');
+  const [savingProfile, setSavingProfile] = useState(false);
 
   // Core backend-backed states (no static demo items)
   const [bookmarks, setBookmarks] = useState([]);
@@ -148,6 +160,9 @@ export default function UserDashboardPage() {
   useEffect(() => {
     if (!authLoading && user) {
       fetchDashboardData();
+      setProfileName(user.name || '');
+      setProfileLang(user.preferences?.preferredLanguage || 'en');
+      setProfileScript(user.preferences?.scriptPreference || 'devanagari');
     }
   }, [authLoading, user, fetchDashboardData]);
 
@@ -418,6 +433,49 @@ export default function UserDashboardPage() {
     setDeletingNoteId(null);
   };
 
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    const trimmedName = profileName.trim();
+    if (trimmedName.length < 2) {
+      setActionBanner({ type: 'error', message: 'Name must be at least 2 characters.' });
+      return;
+    }
+
+    setSavingProfile(true);
+    setActionBanner(null);
+
+    const payload = {
+      name: trimmedName,
+      preferences: {
+        preferredLanguage: profileLang,
+        scriptPreference: profileScript,
+      },
+    };
+
+    const res =
+      typeof updateProfile === 'function'
+        ? await updateProfile(payload)
+        : await api.put('/auth/profile', payload);
+
+    if (res.success) {
+      if (typeof updateProfile !== 'function' && typeof refreshUser === 'function') {
+        await refreshUser();
+      }
+      const langMeta = INDIAN_LANGUAGE_OPTIONS.find((l) => l.code === profileLang);
+      setActionBanner({
+        type: 'success',
+        message: `Profile saved! Chapters will now translate automatically into ${langMeta ? `${langMeta.name} (${langMeta.nativeName})` : profileLang}.`,
+      });
+    } else {
+      setActionBanner({
+        type: 'error',
+        message: extractApiError(res, 'Could not update profile preferences.'),
+      });
+    }
+
+    setSavingProfile(false);
+  };
+
   if (authLoading) {
     return (
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-20 flex flex-col items-center justify-center text-stone-500 space-y-3">
@@ -486,6 +544,19 @@ export default function UserDashboardPage() {
           <p className="text-xs text-stone-500">
             {user.email} • Personal Scripture Sanctuary
           </p>
+          <button
+            type="button"
+            onClick={() => setActiveTab('profile')}
+            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400 hover:underline"
+          >
+            <Languages className="w-3.5 h-3.5" />
+            <span>
+              Study Language:{' '}
+              {INDIAN_LANGUAGE_OPTIONS.find((l) => l.code === (user.preferences?.preferredLanguage || 'en'))?.name ||
+                'English'}{' '}
+              • Change in Profile
+            </span>
+          </button>
         </div>
 
         {/* Reading Streak Counter */}
@@ -572,6 +643,17 @@ export default function UserDashboardPage() {
             }`}
           >
             Personal Notes ({notes.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('profile')}
+            className={`pb-3 px-4 border-b-2 transition-colors flex items-center gap-1.5 ${
+              activeTab === 'profile'
+                ? 'border-amber-600 text-amber-600'
+                : 'border-transparent text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
+            }`}
+          >
+            <UserIcon className="w-3.5 h-3.5" />
+            <span>Profile &amp; Language</span>
           </button>
         </div>
 
@@ -1313,6 +1395,85 @@ export default function UserDashboardPage() {
                   })}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Profile & Language Preferences Tab Content */}
+          {activeTab === 'profile' && (
+            <div className="max-w-2xl bg-white dark:bg-[#1A1816] rounded-3xl border border-stone-200 dark:border-stone-800 p-6 sm:p-8 shadow-subtle space-y-6">
+              <div className="space-y-1">
+                <h2 className="font-serif text-xl font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
+                  <Languages className="w-5 h-5 text-amber-600" />
+                  <span>Profile &amp; Reading Language Preferences</span>
+                </h2>
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  Chapters and daily shlokas automatically show Clear Meaning and Simple Explanation in your chosen language while you study — no need to click Translate on every verse.
+                </p>
+              </div>
+
+              <form onSubmit={handleSaveProfile} className="space-y-4 text-xs">
+                <div>
+                  <label htmlFor="profile-name" className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">
+                    Full Name
+                  </label>
+                  <input
+                    id="profile-name"
+                    type="text"
+                    required
+                    minLength={2}
+                    value={profileName}
+                    onChange={(e) => setProfileName(e.target.value)}
+                    className="w-full p-3 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="profile-language" className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">
+                    Preferred Reading &amp; Explanation Language
+                  </label>
+                  <select
+                    id="profile-language"
+                    value={profileLang}
+                    onChange={(e) => setProfileLang(e.target.value)}
+                    className="w-full p-3 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  >
+                    {INDIAN_LANGUAGE_OPTIONS.map((lang) => (
+                      <option key={lang.code} value={lang.code}>
+                        {lang.name} ({lang.nativeName})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="profile-script" className="block text-stone-700 dark:text-stone-300 font-semibold mb-1">
+                    Preferred Shloka Reading Script (Lipi)
+                  </label>
+                  <select
+                    id="profile-script"
+                    value={profileScript}
+                    onChange={(e) => setProfileScript(e.target.value)}
+                    className="w-full p-3 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  >
+                    {SCRIPT_OPTIONS.map((script) => (
+                      <option key={script.id} value={script.id}>
+                        {script.label} ({script.nativeName})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    type="submit"
+                    disabled={savingProfile}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold transition-colors disabled:opacity-50"
+                  >
+                    {savingProfile && <Loader2 className="w-4 h-4 animate-spin" />}
+                    <span>{savingProfile ? 'Saving Preferences...' : 'Save Profile & Preferences'}</span>
+                  </button>
+                </div>
+              </form>
             </div>
           )}
         </>

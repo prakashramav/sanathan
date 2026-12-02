@@ -1,13 +1,26 @@
 const request = require('supertest');
+const jwt = require('jsonwebtoken');
 const app = require('../src/app');
+const config = require('../src/config/env');
 const runSeed = require('../scripts/seedDataFunc');
-const { ScriptureCategory, Scripture, Chapter, Passage, Translation } = require('../src/models');
+const { User, ScriptureCategory, Scripture, Chapter, Passage, Translation } = require('../src/models');
 const { auditScriptureDatabase, compressNumberRanges } = require('../src/services/scriptureAuditService');
 
 describe('Scripture & Content API (/api/v1)', () => {
-  let category, scripture, chapter, passage;
+  let category, scripture, chapter, passage, userToken;
 
   beforeEach(async () => {
+    const readerUser = await User.create({
+      name: 'Verified Reader',
+      email: 'reader@sanatana-dharma.org',
+      passwordHash: 'hashed-test-placeholder',
+      role: 'user',
+    });
+    userToken = jwt.sign(
+      { id: readerUser._id, role: readerUser.role, tv: readerUser.tokenVersion ?? 0 },
+      config.jwtSecret,
+      { expiresIn: '1h' }
+    );
     category = await ScriptureCategory.create({
       name: 'Itihasas',
       slug: 'itihasas',
@@ -55,8 +68,16 @@ describe('Scripture & Content API (/api/v1)', () => {
     });
   });
 
+  test('unauthenticated requests to scriptures catalog return 401 UNAUTHORIZED', async () => {
+    const res = await request(app).get('/api/v1/scriptures');
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('UNAUTHORIZED');
+  });
+
   test('GET /api/v1/categories should list active categories', async () => {
-    const res = await request(app).get('/api/v1/categories');
+    const res = await request(app)
+      .get('/api/v1/categories')
+      .set('Authorization', `Bearer ${userToken}`);
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data.categories.length).toBeGreaterThan(0);
@@ -64,7 +85,9 @@ describe('Scripture & Content API (/api/v1)', () => {
   });
 
   test('GET /api/v1/scriptures/featured should return featured scriptures', async () => {
-    const res = await request(app).get('/api/v1/scriptures/featured');
+    const res = await request(app)
+      .get('/api/v1/scriptures/featured')
+      .set('Authorization', `Bearer ${userToken}`);
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data.scriptures[0].slug).toBe('bhagavad-gita');
@@ -83,7 +106,9 @@ describe('Scripture & Content API (/api/v1)', () => {
     }));
     await Scripture.insertMany(bulkDocs);
 
-    const res = await request(app).get('/api/v1/scriptures');
+    const res = await request(app)
+      .get('/api/v1/scriptures')
+      .set('Authorization', `Bearer ${userToken}`);
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.meta.limit).toBe(500);
@@ -91,7 +116,9 @@ describe('Scripture & Content API (/api/v1)', () => {
   });
 
   test('GET /api/v1/passages/daily/shloka should return authenticated daily shloka', async () => {
-    const res = await request(app).get('/api/v1/passages/daily/shloka');
+    const res = await request(app)
+      .get('/api/v1/passages/daily/shloka')
+      .set('Authorization', `Bearer ${userToken}`);
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data.shloka).toBeDefined();
@@ -101,7 +128,9 @@ describe('Scripture & Content API (/api/v1)', () => {
   });
 
   test('GET /api/v1/search should find passage by Sanskrit or transliterated keyword', async () => {
-    const res = await request(app).get('/api/v1/search?q=karma');
+    const res = await request(app)
+      .get('/api/v1/search?q=karma')
+      .set('Authorization', `Bearer ${userToken}`);
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data.passages.length).toBeGreaterThan(0);
@@ -117,7 +146,7 @@ describe('Scripture & Content API (/api/v1)', () => {
     expect(audit.totals.scriptures).toBe(3);
     expect(audit.totals.editions).toBe(3);
     expect(audit.totals.passages).toBe(29);
-    expect(audit.totals.translations).toBe(87);
+    expect(audit.totals.translations).toBe(39);
 
     const isha = audit.scriptures.find((s) => s.slug === 'isha-upanishad');
     expect(isha).toBeDefined();
@@ -125,7 +154,7 @@ describe('Scripture & Content API (/api/v1)', () => {
     expect(isha.missingPassagesCount).toBe(0);
     expect(isha.passagesMissingSanskrit).toEqual([]);
     expect(isha.passagesMissingIast).toEqual([]);
-    expect(isha.passagesMissingTranslations).toEqual([]);
+    expect(isha.translationLanguageCounts.en).toBe(8);
     expect(isha.editions[0].spdxLicenseId).toBe('CC-PD-Mark');
     expect(isha.passagesMissingEditionOrCitation).toEqual([]);
     expect(isha.translationsMissingAttribution).toEqual([]);
@@ -138,7 +167,10 @@ describe('Scripture & Content API (/api/v1)', () => {
     expect(gita.missingPassagesCount).toBe(690);
     expect(gita.passagesMissingSanskrit).toEqual([]);
     expect(gita.passagesMissingIast).toEqual([]);
-    expect(gita.passagesMissingTranslations).toEqual([]);
+    expect(gita.translationLanguageCounts.en).toBe(10);
+    expect(gita.translationLanguageCounts.te).toBe(10);
+    expect(gita.translationLanguageCounts.hi).toBe(9);
+    expect(gita.translationsMissingAttribution).toEqual([]);
 
     // Clean seed produces zero mixed-script anomalies; verify detector catches injected Telugu-in-Devanagari contamination
     expect(audit.mixedScriptAnomalies).toEqual([]);

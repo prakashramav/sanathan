@@ -1,11 +1,16 @@
+'use client';
+
 import React from 'react';
 import Link from 'next/link';
+import { useAuth } from '@/context/AuthContext';
 
 export default function Footer() {
+  const { user } = useAuth();
+
   return (
     <footer className="bg-[#FAF6F0] dark:bg-[#151413] border-t border-[#E7E5E4] dark:border-[#292524] text-stone-700 dark:text-stone-300 text-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-10">
+        <div className={`grid grid-cols-1 ${user ? 'md:grid-cols-4' : 'md:grid-cols-3'} gap-10`}>
           
           {/* Brand Col */}
           <div className="space-y-4 md:col-span-1">
@@ -25,39 +30,64 @@ export default function Footer() {
             </p>
           </div>
 
-          {/* Quick Scripture Links */}
-          <div>
-            <h4 className="text-stone-900 dark:text-stone-100 font-semibold text-xs tracking-wider uppercase mb-4">
-              Sacred Collections
-            </h4>
-            <ul className="space-y-2.5 text-xs text-stone-600 dark:text-stone-400">
-              <li>
-                <Link href="/scriptures/bhagavad-gita" className="hover:text-amber-600">
-                  Bhagavad Gita (श्रीमद्भगवद्गीता)
-                </Link>
-              </li>
-              <li>
-                <Link href="/scriptures/isha-upanishad" className="hover:text-amber-600">
-                  Isha Upanishad (ईशावास्योपनिषद्)
-                </Link>
-              </li>
-              <li>
-                <Link href="/scriptures/rigveda-samhita" className="hover:text-amber-600">
-                  Rigveda Samhita (ऋग्वेदसंहिता)
-                </Link>
-              </li>
-              <li>
-                <Link href="/scriptures" className="hover:text-amber-600">
-                  Classical Darshanas & Sutras
-                </Link>
-              </li>
-              <li>
-                <Link href="/daily-shloka" className="hover:text-amber-600">
-                  Daily Shloka
-                </Link>
-              </li>
-            </ul>
-          </div>
+          {/* Quick Scripture Links (Authenticated only) */}
+          {user ? (
+            <div>
+              <h4 className="text-stone-900 dark:text-stone-100 font-semibold text-xs tracking-wider uppercase mb-4">
+                Sacred Collections
+              </h4>
+              <ul className="space-y-2.5 text-xs text-stone-600 dark:text-stone-400">
+                <li>
+                  <Link href="/scriptures/bhagavad-gita" className="hover:text-amber-600">
+                    Bhagavad Gita (श्रीमद्भगवद्गीता)
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/scriptures/isha-upanishad" className="hover:text-amber-600">
+                    Isha Upanishad (ईशावास्योपनिषद्)
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/scriptures/rigveda-samhita" className="hover:text-amber-600">
+                    Rigveda Samhita (ऋग्वेदसंहिता)
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/scriptures" className="hover:text-amber-600">
+                    Classical Darshanas & Sutras
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/daily-shloka" className="hover:text-amber-600">
+                    Daily Shloka
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          ) : (
+            <div>
+              <h4 className="text-stone-900 dark:text-stone-100 font-semibold text-xs tracking-wider uppercase mb-4">
+                Member Access
+              </h4>
+              <ul className="space-y-2.5 text-xs text-stone-600 dark:text-stone-400">
+                <li>
+                  <Link href="/" className="hover:text-amber-600">
+                    Landing Page
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/auth/login" className="hover:text-amber-600">
+                    Sign In
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/auth/register" className="hover:text-amber-600">
+                    Create Free Account
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          )}
 
           {/* Multilingual Access */}
           <div>
@@ -80,39 +110,41 @@ export default function Footer() {
             </ul>
           </div>
 
-          {/* Legal & Authenticity */}
-          <div>
-            <h4 className="text-stone-900 dark:text-stone-100 font-semibold text-xs tracking-wider uppercase mb-4">
-              Authenticity & Ethics
-            </h4>
-            <ul className="space-y-2.5 text-xs text-stone-600 dark:text-stone-400">
-              <li>
-                <Link href="/attribution" className="hover:text-amber-600">
-                  Content Attribution & Sources
-                </Link>
-              </li>
-              <li>
-                <Link href="/about" className="hover:text-amber-600">
-                  Editorial Committee
-                </Link>
-              </li>
-              <li>
-                <Link href="/faq" className="hover:text-amber-600">
-                  Frequently Asked Questions
-                </Link>
-              </li>
-              <li>
-                <Link href="/privacy" className="hover:text-amber-600">
-                  Privacy Policy
-                </Link>
-              </li>
-              <li>
-                <Link href="/terms" className="hover:text-amber-600">
-                  Terms & Conditions
-                </Link>
-              </li>
-            </ul>
-          </div>
+          {/* Legal & Authenticity (Authenticated only) */}
+          {user && (
+            <div>
+              <h4 className="text-stone-900 dark:text-stone-100 font-semibold text-xs tracking-wider uppercase mb-4">
+                Authenticity & Ethics
+              </h4>
+              <ul className="space-y-2.5 text-xs text-stone-600 dark:text-stone-400">
+                <li>
+                  <Link href="/attribution" className="hover:text-amber-600">
+                    Content Attribution & Sources
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/about" className="hover:text-amber-600">
+                    Editorial Committee
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/faq" className="hover:text-amber-600">
+                    Frequently Asked Questions
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/privacy" className="hover:text-amber-600">
+                    Privacy Policy
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/terms" className="hover:text-amber-600">
+                    Terms & Conditions
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          )}
 
         </div>
 

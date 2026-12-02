@@ -87,17 +87,6 @@ def test_fastapi_endpoints_end_to_end():
     assert body["data"]["grounded"] is True
     assert "RV 3.62.10" in body["data"]["citations"]
 
-    exp = client.get("/ai/explain-verse", params={"ref": "BG 2.47", "language": "en"})
-    assert exp.status_code == 200
-    exp_data = exp.json()["data"]
-    assert exp_data["found"] is True
-    assert exp_data["padavibhagaStatus"] == "AUTHENTIC_VERIFIED"
-    assert len(exp_data["wordByWordMeaning"]) >= 4
-
-    exp_missing_pada = client.get("/ai/explain-verse", params={"ref": "Isha Up. 12", "language": "en"})
-    assert exp_missing_pada.status_code == 200
-    assert exp_missing_pada.json()["data"]["padavibhagaStatus"] == "NOT_YET_DIGITIZED"
-
     sem = client.get("/ai/semantic-search", params={"q": "Gayatri"})
     assert sem.status_code == 200
     assert sem.json()["data"]["total"] >= 1

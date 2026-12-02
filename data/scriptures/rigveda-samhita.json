@@ -1,5 +1,3 @@
-
-
 {
   "scripture": {
     "title": "Rigveda Samhita",
@@ -17,9 +15,9 @@
     "isFeatured": true
   },
   "edition": {
-    "name": "Shakala Shakha Standard Samhita Text",
-    "editor": "F. Max Müller & Theodor Aufrecht",
-    "publisher": "Vedic Heritage Foundation / Chowkhamba Sanskrit Series",
+    "name": "Rigveda Samhita — Traditional Shakala Samhita Text",
+    "editor": "Traditional Public Domain Edition",
+    "publisher": "Traditional Public Domain Heritage",
     "publicationYear": 1890,
     "copyrightStatus": "PUBLIC_DOMAIN",
     "spdxLicenseId": "CC-PD-Mark",
@@ -44,23 +42,71 @@
           "deity": "Savitr",
           "rishi": "Vishvamitra Gathina",
           "wordByWordMeaning": [
-            { "word": "तत्", "transliteration": "tat", "teluguMeaning": "ఆ పరమమైన", "hindiMeaning": "उस", "englishMeaning": "that supreme" },
-            { "word": "सवितुः", "transliteration": "savituḥ", "teluguMeaning": "సవితృదేవుని యొక్క", "hindiMeaning": "सविता देव का", "englishMeaning": "of Savitr, the radiant Creator" },
-            { "word": "वरेण्यम्", "transliteration": "vareṇyam", "teluguMeaning": "శ్రేష్ఠమైన", "hindiMeaning": "श्रेष्ठ वरण करने योग्य", "englishMeaning": "most adorable / supreme" },
-            { "word": "भर्गः", "transliteration": "bhargaḥ", "teluguMeaning": "దివ్య తేజస్సును", "hindiMeaning": "दिव्य तेज को", "englishMeaning": "radiant spiritual splendour" },
-            { "word": "देवस्य", "transliteration": "devasya", "teluguMeaning": "దేవుని యొక్క", "hindiMeaning": "देव के", "englishMeaning": "of the resplendent Deity" },
-            { "word": "धीमहि", "transliteration": "dhīmahi", "teluguMeaning": "మేము ధ్యానించుచున్నాము", "hindiMeaning": "हम ध्यान करते हैं", "englishMeaning": "we meditate upon" },
-            { "word": "यः नः धियः", "transliteration": "yaḥ naḥ dhiyaḥ", "teluguMeaning": "ఎవరు మా బుద్ధులను", "hindiMeaning": "जो हमारी बुद्धियों को", "englishMeaning": "who our intellects" },
-            { "word": "प्रचोदयात्", "transliteration": "pracodayāt", "teluguMeaning": "ప్రేరేపించుగాక", "hindiMeaning": "सन्मार्ग पर प्रेरित करे", "englishMeaning": "may inspire and illuminate" }
+            {
+              "word": "तत्",
+              "transliteration": "tat",
+              "teluguMeaning": "ఆ పరమమైన",
+              "hindiMeaning": "उस",
+              "englishMeaning": "that supreme"
+            },
+            {
+              "word": "सवितुः",
+              "transliteration": "savituḥ",
+              "teluguMeaning": "సవితృదేవుని యొక్క",
+              "hindiMeaning": "सविता देव का",
+              "englishMeaning": "of Savitr, the radiant Creator"
+            },
+            {
+              "word": "वरेण्यम्",
+              "transliteration": "vareṇyam",
+              "teluguMeaning": "శ్రేష్ఠమైన",
+              "hindiMeaning": "श्रेष्ठ वरण करने योग्य",
+              "englishMeaning": "most adorable / supreme"
+            },
+            {
+              "word": "भर्गः",
+              "transliteration": "bhargaḥ",
+              "teluguMeaning": "దివ్య తేజస్సును",
+              "hindiMeaning": "दिव्य तेज को",
+              "englishMeaning": "radiant spiritual splendour"
+            },
+            {
+              "word": "देवस्य",
+              "transliteration": "devasya",
+              "teluguMeaning": "దేవుని యొక్క",
+              "hindiMeaning": "देव के",
+              "englishMeaning": "of the resplendent Deity"
+            },
+            {
+              "word": "धीमहि",
+              "transliteration": "dhīmahi",
+              "teluguMeaning": "మేము ధ్యానించుచున్నాము",
+              "hindiMeaning": "हम ध्यान करते हैं",
+              "englishMeaning": "we meditate upon"
+            },
+            {
+              "word": "यः नः धियः",
+              "transliteration": "yaḥ naḥ dhiyaḥ",
+              "teluguMeaning": "ఎవరు మా బుద్ధులను",
+              "hindiMeaning": "जो हमारी बुद्धियों को",
+              "englishMeaning": "who our intellects"
+            },
+            {
+              "word": "प्रचोदयात्",
+              "transliteration": "pracodayāt",
+              "teluguMeaning": "ప్రేరేపించుగాక",
+              "hindiMeaning": "सन्मार्ग पर प्रेरित करे",
+              "englishMeaning": "may inspire and illuminate"
+            }
           ],
           "commentaries": [
             {
               "language": "en",
-              "author": "Sayanacharya (Vedic Rigveda Bhashya Tradition)",
+              "author": "Sayanacharya",
               "tradition": "Vedic Mīmāṁsā / Śruti Bhāṣya",
               "workTitle": "Ṛgveda Saṁhitā Sāyaṇa Bhāṣya (Maṇḍala 3.62.10)",
               "commentaryText": "Sayana glosses Savitṛ as the supreme impeller and creator of the universe (sarvasya prasavitā), and 'bhargaḥ' as the effulgent light that destroys ignorance (avidyā-dāhakaṁ tejaḥ). The mantra petitions that supreme Light to direct our intellects (dhiyaḥ) toward truth and realization.",
-              "publisher": "Vaidika Samshodhana Mandala, Pune",
+              "publisher": "Traditional Public Domain Heritage",
               "publicationYear": 1933,
               "copyrightStatus": "PUBLIC_DOMAIN",
               "spdxLicenseId": "CC-PD-Mark"
@@ -72,21 +118,14 @@
               "translatedText": "May we meditate upon that supreme splendour of Savitr, the radiant Divine Creator; may He stimulate and illuminate our intellects toward truth.",
               "translationType": "Scholarly",
               "translator": "Ralph T.H. Griffith & H.H. Wilson",
-              "attributionSource": "The Hymns of the Rigveda (Benares, 1896)"
-            },
-            {
-              "language": "te",
-              "translatedText": "సకల సృష్టికి కర్తయైన ఆ సవితృదేవుని శ్రేష్ఠమైన దివ్య కాంతిని మేము ధ్యానించుచున్నాము. ఆ పరమాత్మ మా బుద్ధులను సన్మార్గమునందు ప్రేరేపించుగాక.",
-              "translationType": "Interpretive",
-              "translator": "ఆంధ్రప్రదేశ్ వేదశాస్త్ర పరిషత్",
-              "attributionSource": "ఋగ్వేద సంహిత ప్రతిపదార్థ సహిత తాత్పర్యము"
+              "attributionSource": "Public Domain Heritage"
             },
             {
               "language": "hi",
               "translatedText": "हम उस प्राणस्वरूप, दुःखनाशक, सुखस्वरूप, श्रेष्ठ, तेजस्वी, पापनाशक, देवस्वरूप सविता के दिव्य प्रकाश को धारण करें, जो हमारी बुद्धि को सन्मार्ग पर प्रेरित करे।",
               "translationType": "Interpretive",
               "translator": "स्वामी दयानन्द सरस्वती",
-              "attributionSource": "ऋग्वेदादिभाष्यभूमिका"
+              "attributionSource": "Public Domain Heritage"
             }
           ]
         }

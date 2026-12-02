@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { SUPPORTED_LANGUAGES, SUPPORTED_SCRIPTS } = require('../config/languages');
 
 const userSchema = new mongoose.Schema(
   {
@@ -42,12 +43,12 @@ const userSchema = new mongoose.Schema(
     preferences: {
       preferredLanguage: {
         type: String,
-        enum: ['sa', 'te', 'hi', 'en'],
+        enum: SUPPORTED_LANGUAGES,
         default: 'en',
       },
       scriptPreference: {
         type: String,
-        enum: ['devanagari', 'iast', 'telugu'],
+        enum: SUPPORTED_SCRIPTS,
         default: 'devanagari',
       },
       theme: {

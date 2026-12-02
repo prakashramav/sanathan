@@ -4,6 +4,7 @@ import { ReaderProvider } from '@/context/ReaderContext';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import AudioBar from '@/components/reader/AudioBar';
+import RouteAccessGuard from '@/components/auth/RouteAccessGuard';
 
 export const metadata = {
   title: 'SANATANA DHARMA – Digital Scripture Library & Knowledge Platform',
@@ -18,7 +19,9 @@ export default function RootLayout({ children }) {
         <AuthProvider>
           <ReaderProvider>
             <Navbar />
-            <main className="flex-1">{children}</main>
+            <main className="flex-1">
+              <RouteAccessGuard>{children}</RouteAccessGuard>
+            </main>
             <Footer />
             <AudioBar />
           </ReaderProvider>

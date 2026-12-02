@@ -60,6 +60,20 @@ const aiLimiter = rateLimit({
   },
 });
 
+const aiReaderLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: isProduction ? 360 : 1200, // Support chapter-wide verse auto-translation & voice narration smoothly
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      code: 'AI_RATE_LIMIT_EXCEEDED',
+      message: 'Too many translation or audio requests. Please pause briefly and try again.',
+    },
+  },
+});
+
 const searchLimiter = rateLimit({
   windowMs: 5 * 60 * 1000, // 5 minutes
   max: 120, // Limit each IP to 120 search requests per 5-minute window
@@ -74,4 +88,4 @@ const searchLimiter = rateLimit({
   },
 });
 
-module.exports = { apiLimiter, adminLimiter, authLimiter, aiLimiter, searchLimiter };
+module.exports = { apiLimiter, adminLimiter, authLimiter, aiLimiter, aiReaderLimiter, searchLimiter };

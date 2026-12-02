@@ -5,12 +5,20 @@ const runSeed = require('../scripts/seedDataFunc');
 const { User, ContentReview, Translation, Passage, AuditLog } = require('../src/models');
 
 describe('Platform Features: Full Scripture, User Study, Admin CMS, Search & AI Gateway', () => {
+  let defaultUserToken;
+
   beforeEach(async () => {
     await runSeed();
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'user@sanatana-dharma.org', password: 'User@Sanatana2026' });
+    defaultUserToken = loginRes.body.data.token;
   }, 30000);
 
   test('GET /api/v1/scriptures/isha-upanishad/full returns all 18 mantras with edition attribution and commentaries', async () => {
-    const res = await request(app).get('/api/v1/scriptures/isha-upanishad/full');
+    const res = await request(app)
+      .get('/api/v1/scriptures/isha-upanishad/full')
+      .set('Authorization', `Bearer ${defaultUserToken}`);
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data.totalChapters).toBe(1);
@@ -21,8 +29,9 @@ describe('Platform Features: Full Scripture, User Study, Admin CMS, Search & AI 
     const firstPassage = res.body.data.chapters[0].passages[0];
     expect(firstPassage.displayReference).toBe('Isha Up. 1');
     expect(firstPassage.wordByWordMeaning.length).toBeGreaterThan(0);
-    expect(firstPassage.commentaries.length).toBeGreaterThan(0);
-    expect(firstPassage.translations.length).toBe(3);
+    expect(firstPassage.commentaries.length).toBe(0);
+    expect(firstPassage.translations.length).toBe(1);
+    expect(firstPassage.translations[0].language).toBe('en');
   });
 
   test('User bookmarks, personal notes, and reading progress lifecycle works end-to-end', async () => {
@@ -191,7 +200,7 @@ describe('Platform Features: Full Scripture, User Study, Admin CMS, Search & AI 
       entityId: draftTranslation._id,
       submittedBy: reviewer._id,
       status: 'PENDING',
-      comments: 'Please verify against Advaita Ashrama edition.',
+      comments: 'Please verify against classical recension.',
     });
 
     // Unauthenticated user and standard user must be denied admin CMS endpoints
@@ -330,18 +339,24 @@ describe('Platform Features: Full Scripture, User Study, Admin CMS, Search & AI 
   });
 
   test('Full scripture API, chapter reading, language filters, and draft isolation work end-to-end', async () => {
-    const gitaFull = await request(app).get('/api/v1/scriptures/bhagavad-gita/full');
+    const gitaFull = await request(app)
+      .get('/api/v1/scriptures/bhagavad-gita/full')
+      .set('Authorization', `Bearer ${defaultUserToken}`);
     expect(gitaFull.status).toBe(200);
     expect(gitaFull.body.data.totalChapters).toBe(18);
     expect(gitaFull.body.data.totalPassages).toBe(10);
     expect(gitaFull.body.data.chapters[0].chapterNumber).toBe(1);
     expect(gitaFull.body.data.chapters[17].chapterNumber).toBe(18);
 
-    const missingFull = await request(app).get('/api/v1/scriptures/nonexistent-scripture/full');
+    const missingFull = await request(app)
+      .get('/api/v1/scriptures/nonexistent-scripture/full')
+      .set('Authorization', `Bearer ${defaultUserToken}`);
     expect(missingFull.status).toBe(404);
     expect(missingFull.body.error.code).toBe('SCRIPTURE_NOT_FOUND');
 
-    const gitaBySlug = await request(app).get('/api/v1/scriptures/bhagavad-gita');
+    const gitaBySlug = await request(app)
+      .get('/api/v1/scriptures/bhagavad-gita')
+      .set('Authorization', `Bearer ${defaultUserToken}`);
     expect(gitaBySlug.status).toBe(200);
     expect(gitaBySlug.body.data.chapters.length).toBe(18);
     const ch2Id = gitaBySlug.body.data.chapters.find((c) => c.chapterNumber === 2)._id;
@@ -358,13 +373,17 @@ describe('Platform Features: Full Scripture, User Study, Admin CMS, Search & AI 
       status: 'DRAFT',
     });
 
-    const chPassagesTe = await request(app).get(`/api/v1/passages/chapter/${ch2Id}?lang=te`);
+    const chPassagesTe = await request(app)
+      .get(`/api/v1/passages/chapter/${ch2Id}?lang=te`)
+      .set('Authorization', `Bearer ${defaultUserToken}`);
     expect(chPassagesTe.status).toBe(200);
     expect(chPassagesTe.body.data.passages.some((p) => p._id === draftInCh2._id.toString())).toBe(false);
     expect(chPassagesTe.body.data.passages.length).toBe(5);
     expect(chPassagesTe.body.data.passages.every((p) => p.translations.every((t) => t.language === 'te'))).toBe(true);
 
-    const singleChapterRes = await request(app).get(`/api/v1/chapters/${ch2Id}`);
+    const singleChapterRes = await request(app)
+      .get(`/api/v1/chapters/${ch2Id}`)
+      .set('Authorization', `Bearer ${defaultUserToken}`);
     expect(singleChapterRes.status).toBe(200);
     expect(singleChapterRes.body.data.chapter.chapterNumber).toBe(2);
   });
@@ -482,13 +501,17 @@ describe('Platform Features: Full Scripture, User Study, Admin CMS, Search & AI 
     expect(resetStreakRes.body.data.streak.currentStreak).toBe(1);
     expect(resetStreakRes.body.data.streak.longestStreak).toBe(2);
 
-    const plansRes = await request(app).get('/api/v1/user/reading-plans');
+    const plansRes = await request(app)
+      .get('/api/v1/user/reading-plans')
+      .set('Authorization', `Bearer ${userToken}`);
     expect(plansRes.status).toBe(200);
     expect(plansRes.body.data.plans.length).toBeGreaterThanOrEqual(1);
   });
 
   test('Search endpoint handles pure punctuation safely without matching entire corpus', async () => {
-    const res = await request(app).get('/api/v1/search?q=***');
+    const res = await request(app)
+      .get('/api/v1/search?q=***')
+      .set('Authorization', `Bearer ${defaultUserToken}`);
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data.passages.length).toBe(0);
@@ -497,6 +520,7 @@ describe('Platform Features: Full Scripture, User Study, Admin CMS, Search & AI 
   test('AI gateway validates queries and never fabricates answers when AI service is unreachable', async () => {
     const badChat = await request(app)
       .post('/api/v1/ai/chat')
+      .set('Authorization', `Bearer ${defaultUserToken}`)
       .send({ message: 'a' });
     expect(badChat.status).toBe(400);
     expect(badChat.body.error.code).toBe('INVALID_AI_QUERY');
@@ -504,11 +528,25 @@ describe('Platform Features: Full Scripture, User Study, Admin CMS, Search & AI 
     // When Python FastAPI service is not running on port 8000 during unit tests, gateway must return 503 rather than fabricating a verse
     const downRes = await request(app)
       .post('/api/v1/ai/chat')
+      .set('Authorization', `Bearer ${defaultUserToken}`)
       .send({ message: 'What is Nishkama Karma?' });
     expect([200, 503]).toContain(downRes.status);
     if (downRes.status === 503) {
       expect(downRes.body.success).toBe(false);
       expect(downRes.body.error.code).toBe('AI_SERVICE_UNAVAILABLE');
     }
+
+    const badTx = await request(app)
+      .post('/api/v1/ai/translate-passage')
+      .set('Authorization', `Bearer ${defaultUserToken}`)
+      .send({ reference: 'BG 2.47' });
+    expect(badTx.status).toBe(400);
+    expect(badTx.body.error.code).toBe('INVALID_TARGET_LANGUAGE');
+
+    const badTts = await request(app)
+      .get('/api/v1/ai/tts')
+      .set('Authorization', `Bearer ${defaultUserToken}`);
+    expect(badTts.status).toBe(400);
+    expect(badTts.body.error.code).toBe('INVALID_TTS_TEXT');
   });
 });

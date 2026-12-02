@@ -281,4 +281,52 @@ describe('UserDashboardPage UI Integration', () => {
       expect(screen.getByText('Brand new note on Nishkama Karma.')).toBeInTheDocument();
     });
   });
+
+  test('allows user to update preferred study language and script in Profile tab', async () => {
+    const mockUpdateProfile = jest.fn().mockResolvedValue({
+      success: true,
+      user: {
+        name: 'Arjun Sharma',
+        email: 'arjun@example.com',
+        role: 'user',
+        preferences: { preferredLanguage: 'ta', scriptPreference: 'tamil' },
+      },
+    });
+    useAuth.mockReturnValue({
+      user: {
+        name: 'Arjun Sharma',
+        email: 'arjun@example.com',
+        role: 'user',
+        preferences: { preferredLanguage: 'en', scriptPreference: 'devanagari' },
+      },
+      loading: false,
+      isPremium: false,
+      updateProfile: mockUpdateProfile,
+    });
+
+    api.get.mockResolvedValue({ success: true, data: { bookmarks: [], collections: [], notes: [], progress: [], plans: [] } });
+
+    render(<UserDashboardPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Profile & Language')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText('Profile & Language'));
+
+    const langSelect = screen.getByLabelText(/Preferred Reading & Explanation Language/i);
+    const scriptSelect = screen.getByLabelText(/Preferred Shloka Reading Script/i);
+    fireEvent.change(langSelect, { target: { value: 'ta' } });
+    fireEvent.change(scriptSelect, { target: { value: 'tamil' } });
+
+    fireEvent.click(screen.getByText('Save Profile & Preferences'));
+
+    await waitFor(() => {
+      expect(mockUpdateProfile).toHaveBeenCalledWith({
+        name: 'Arjun Sharma',
+        preferences: { preferredLanguage: 'ta', scriptPreference: 'tamil' },
+      });
+      expect(screen.getByText(/Chapters will now translate automatically into Tamil/i)).toBeInTheDocument();
+    });
+  });
 });
