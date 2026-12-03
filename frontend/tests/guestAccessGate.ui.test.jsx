@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import HomePage from '@/app/page';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
@@ -32,12 +32,6 @@ jest.mock('@/context/AuthContext', () => ({
 jest.mock('@/context/ReaderContext', () => ({
   useOptionalReader: () => ({ setCurrentAudio: jest.fn() }),
 }));
-
-jest.mock('@/components/ai/ScriptureAssistantDrawer', () => {
-  return function MockDrawer() {
-    return <div data-testid="dharma-ai-drawer" />;
-  };
-});
 
 jest.mock('@/services/api', () => {
   const actual = jest.requireActual('@/services/api');
@@ -77,7 +71,7 @@ describe('Guest Access Gating (Landing Page Only Until Sign In)', () => {
     expect(screen.queryByText(/Daily Authentic Shloka/i)).not.toBeInTheDocument();
   });
 
-  test('HomePage loads categories, Daily Shloka, and Featured Scriptures when logged in', async () => {
+  test('HomePage loads categories and Featured Scriptures without Daily Shloka when logged in', async () => {
     useAuth.mockReturnValue({ user: { _id: 'u1', name: 'Asha', role: 'user' }, loading: false });
     api.get.mockImplementation(async (endpoint) => {
       if (endpoint === '/categories') {
@@ -85,9 +79,6 @@ describe('Guest Access Gating (Landing Page Only Until Sign In)', () => {
       }
       if (endpoint === '/scriptures/featured') {
         return { success: true, data: { scriptures: [{ _id: 's1', slug: 'bhagavad-gita', title: 'Bhagavad Gita', sanskritTitle: 'भगवद्गीता', transliteratedTitle: 'Bhagavadgītā', description: 'Sacred dialogue', totalChapters: 18, totalPassages: 700, categoryId: { name: 'Itihasas' } }] } };
-      }
-      if (endpoint === '/passages/daily/shloka') {
-        return { success: true, data: { shloka: { sanskritText: 'कर्मण्येवाधिकारस्ते', transliteration: 'karmaṇyevādhikāraste', translations: [] } } };
       }
       return { success: false };
     });
@@ -99,6 +90,7 @@ describe('Guest Access Gating (Landing Page Only Until Sign In)', () => {
       expect(screen.getByText('Bhagavad Gita')).toBeInTheDocument();
       expect(screen.getByRole('link', { name: /Browse All Scriptures/i })).toBeInTheDocument();
     });
+    expect(screen.queryByText(/Daily Authentic Shloka/i)).not.toBeInTheDocument();
   });
 
   test('Navbar and Footer hide Library, Search, Daily Shloka, and Dharma AI when logged out', () => {
@@ -122,6 +114,33 @@ describe('Guest Access Gating (Landing Page Only Until Sign In)', () => {
     expect(screen.queryByText('Dharma AI')).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText(/Search Sanskrit verses/i)).not.toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /Sign In/i }).length).toBeGreaterThan(0);
+  });
+
+  test('Navbar and Footer keep Daily Shloka and Dharma AI removed when logged in', () => {
+    useAuth.mockReturnValue({
+      user: { _id: 'u1', name: 'Asha', role: 'user' },
+      loading: false,
+      logout: jest.fn(),
+      isPremium: false,
+      isAdmin: false,
+    });
+
+    render(
+      <>
+        <Navbar />
+        <Footer />
+      </>
+    );
+
+    expect(screen.getByText('Library')).toBeInTheDocument();
+    expect(screen.queryByText('Daily Shloka')).not.toBeInTheDocument();
+    expect(screen.queryByText('Dharma AI')).not.toBeInTheDocument();
+
+    // Verify tablet/mobile responsive drawer toggles cleanly
+    const menuBtn = screen.getByRole('button', { name: /Toggle navigation menu/i });
+    fireEvent.click(menuBtn);
+    expect(screen.getByText('Scripture Library')).toBeInTheDocument();
+    expect(screen.getByText('Membership & Pricing')).toBeInTheDocument();
   });
 
   test('RouteAccessGuard redirects unauthenticated visitors away from /scriptures/* to Sign In', async () => {

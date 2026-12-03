@@ -82,13 +82,44 @@ describe('AdminCmsPage UI Integration', () => {
         return {
           success: true,
           data: {
+            serverMeta: { role: 'admin-server', port: 5001, pid: 9999 },
             metrics: {
               totalScriptures: 3,
               totalPassages: 29,
               totalTranslations: approvedOnce ? 88 : 87,
               pendingReviews: approvedOnce ? 0 : 1,
+              totalUsers: 154,
+              premiumUsers: 18,
+              standardUsers: 132,
+              editorialUsers: 3,
+              adminUsers: 1,
+              activeUsers7d: 42,
+              newUsers7d: 9,
+              openBookSuggestions: 2,
+              totalBookSuggestions: 5,
             },
             recentAuditLogs: [],
+          },
+        };
+      }
+      if (endpoint.startsWith('/admin/suggestions')) {
+        return {
+          success: true,
+          data: {
+            countsByStatus: { NEW: 1, UNDER_REVIEW: 0, PLANNED: 0, ADDED: 0, DECLINED: 0, total: 1 },
+            suggestions: [
+              {
+                _id: 'sug-backend-1',
+                bookTitle: 'Vivekachudamani',
+                authorOrTradition: 'Adi Shankaracharya',
+                preferredLanguage: 'te',
+                category: 'Darshana / Philosophy',
+                reason: 'Need Telugu translation alongside Sanskrit text.',
+                submitterName: 'Suresh',
+                submitterEmail: 'suresh@example.com',
+                status: 'NEW',
+              },
+            ],
           },
         };
       }
@@ -134,6 +165,9 @@ describe('AdminCmsPage UI Integration', () => {
       expect(screen.getByText('Isha Up. 9')).toBeInTheDocument();
       expect(screen.getByText(/Swami Vivekananda/)).toBeInTheDocument();
       expect(screen.getByText('29')).toBeInTheDocument();
+      expect(screen.getByText('154')).toBeInTheDocument();
+      expect(screen.getByText(/Dedicated Admin Server :5001/i)).toBeInTheDocument();
+      expect(screen.getByText('Vivekachudamani')).toBeInTheDocument();
     });
 
     // Reject without comments triggers inline validation message cleanly without API call or alert()

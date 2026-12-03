@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { api, extractApiError } from '@/services/api';
+import OmLoader from '@/components/common/OmLoader';
 import {
   canViewIngestion,
   canOperateIngestion,
@@ -347,9 +348,8 @@ export default function AdminIngestionPage() {
 
   if (authLoading) {
     return (
-      <div className="max-w-6xl mx-auto px-4 py-20 flex flex-col items-center justify-center text-stone-500 space-y-3">
-        <Loader2 className="w-8 h-8 animate-spin text-amber-600" />
-        <p className="text-sm font-medium">Verifying ingestion permissions...</p>
+      <div className="max-w-6xl mx-auto px-4">
+        <OmLoader size="lg" message="Verifying ingestion permissions..." />
       </div>
     );
   }

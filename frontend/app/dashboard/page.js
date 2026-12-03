@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import {
-  Flame,
   Bookmark,
   MessageSquare,
   BookOpen,
@@ -26,12 +25,12 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { api, extractApiError } from '@/services/api';
+import OmLoader from '@/components/common/OmLoader';
 import {
   INDIAN_LANGUAGE_OPTIONS,
   SCRIPT_OPTIONS,
 } from '@/utils/indicScriptConverter';
 import {
-  normalizeStreak,
   formatBookmarkItem,
   formatNoteItem,
   formatProgressItem,
@@ -65,7 +64,6 @@ export default function UserDashboardPage() {
   const [notes, setNotes] = useState([]);
   const [progressList, setProgressList] = useState([]);
   const [readingPlans, setReadingPlans] = useState([]);
-  const [streak, setStreak] = useState(() => normalizeStreak(null));
 
   // Loading & feedback states
   const [loadingData, setLoadingData] = useState(false);
@@ -138,9 +136,7 @@ export default function UserDashboardPage() {
     if (progRes.success) {
       const items = Array.isArray(progRes.data?.progress) ? progRes.data.progress.map(formatProgressItem) : [];
       setProgressList(items);
-      setStreak(normalizeStreak(progRes.data?.streak, user.readingStreak));
     } else {
-      setStreak(normalizeStreak(null, user.readingStreak));
       errors.push(`Progress: ${extractApiError(progRes, 'Failed to load reading progress.')}`);
     }
 
@@ -478,9 +474,8 @@ export default function UserDashboardPage() {
 
   if (authLoading) {
     return (
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-20 flex flex-col items-center justify-center text-stone-500 space-y-3">
-        <Loader2 className="w-8 h-8 animate-spin text-amber-600" />
-        <p className="text-sm font-medium">Loading your personal study sanctuary...</p>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <OmLoader size="lg" message="Loading your personal study sanctuary..." />
       </div>
     );
   }
@@ -497,7 +492,7 @@ export default function UserDashboardPage() {
               Sign in to Access Your Study Dashboard
             </h1>
             <p className="text-sm text-stone-600 dark:text-stone-400 max-w-md mx-auto">
-              Your saved scripture bookmarks, collections, personal study notes, and daily reading streak are stored securely in your account.
+              Your saved scripture bookmarks, collections, and personal study notes are stored securely in your account.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -520,12 +515,10 @@ export default function UserDashboardPage() {
     );
   }
 
-  const streakDaysLabel = streak.currentStreak === 1 ? '1 Day' : `${streak.currentStreak} Days`;
-
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+    <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-6 sm:space-y-8">
       {/* User Welcome & Stats Header */}
-      <div className="bg-white dark:bg-[#1A1816] rounded-3xl border border-stone-200 dark:border-stone-800 p-8 shadow-card flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="bg-white dark:bg-[#1A1816] rounded-3xl border border-stone-200 dark:border-stone-800 p-5 sm:p-8 shadow-card flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-serif text-2xl sm:text-3xl font-bold text-stone-900 dark:text-stone-100">
@@ -557,21 +550,6 @@ export default function UserDashboardPage() {
               • Change in Profile
             </span>
           </button>
-        </div>
-
-        {/* Reading Streak Counter */}
-        <div className="flex items-center gap-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-2xl px-5 py-3">
-          <div className="w-10 h-10 rounded-full bg-amber-500 flex items-center justify-center text-white shadow-sm">
-            <Flame className="w-5 h-5 fill-white" />
-          </div>
-          <div>
-            <div className="text-xl font-bold text-amber-900 dark:text-amber-200 font-mono">
-              {streakDaysLabel}
-            </div>
-            <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium">
-              Daily Streak • Best: {streak.longestStreak} {streak.longestStreak === 1 ? 'Day' : 'Days'}
-            </p>
-          </div>
         </div>
       </div>
 
@@ -612,11 +590,11 @@ export default function UserDashboardPage() {
       )}
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200 dark:border-stone-800">
-        <div className="flex items-center space-x-2 text-xs font-semibold">
+      <div className="flex items-center justify-between gap-3 border-b border-stone-200 dark:border-stone-800">
+        <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto scrollbar-none whitespace-nowrap text-xs font-semibold flex-1 min-w-0">
           <button
             onClick={() => setActiveTab('overview')}
-            className={`pb-3 px-4 border-b-2 transition-colors ${
+            className={`pb-3 px-3 sm:px-4 border-b-2 transition-colors shrink-0 ${
               activeTab === 'overview'
                 ? 'border-amber-600 text-amber-600'
                 : 'border-transparent text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
@@ -626,7 +604,7 @@ export default function UserDashboardPage() {
           </button>
           <button
             onClick={() => setActiveTab('bookmarks')}
-            className={`pb-3 px-4 border-b-2 transition-colors ${
+            className={`pb-3 px-3 sm:px-4 border-b-2 transition-colors shrink-0 ${
               activeTab === 'bookmarks'
                 ? 'border-amber-600 text-amber-600'
                 : 'border-transparent text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
@@ -636,7 +614,7 @@ export default function UserDashboardPage() {
           </button>
           <button
             onClick={() => setActiveTab('notes')}
-            className={`pb-3 px-4 border-b-2 transition-colors ${
+            className={`pb-3 px-3 sm:px-4 border-b-2 transition-colors shrink-0 ${
               activeTab === 'notes'
                 ? 'border-amber-600 text-amber-600'
                 : 'border-transparent text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
@@ -646,7 +624,7 @@ export default function UserDashboardPage() {
           </button>
           <button
             onClick={() => setActiveTab('profile')}
-            className={`pb-3 px-4 border-b-2 transition-colors flex items-center gap-1.5 ${
+            className={`pb-3 px-3 sm:px-4 border-b-2 transition-colors flex items-center gap-1.5 shrink-0 ${
               activeTab === 'profile'
                 ? 'border-amber-600 text-amber-600'
                 : 'border-transparent text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
@@ -660,7 +638,7 @@ export default function UserDashboardPage() {
         <button
           onClick={fetchDashboardData}
           disabled={loadingData}
-          className="mb-2 inline-flex items-center gap-1.5 text-xs text-stone-500 hover:text-amber-600 transition-colors disabled:opacity-50"
+          className="mb-2 shrink-0 inline-flex items-center gap-1.5 text-xs text-stone-500 hover:text-amber-600 transition-colors disabled:opacity-50"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loadingData ? 'animate-spin' : ''}`} />
           <span>{loadingData ? 'Syncing...' : 'Refresh'}</span>
@@ -668,10 +646,7 @@ export default function UserDashboardPage() {
       </div>
 
       {loadingData && bookmarks.length === 0 && notes.length === 0 && progressList.length === 0 ? (
-        <div className="py-16 flex flex-col items-center justify-center text-stone-500 space-y-3">
-          <Loader2 className="w-6 h-6 animate-spin text-amber-600" />
-          <p className="text-xs">Loading bookmarks, notes, and reading checkpoints...</p>
-        </div>
+        <OmLoader size="md" message="Loading bookmarks, notes, and reading checkpoints..." />
       ) : (
         <>
           {/* Overview Tab Content */}
@@ -734,7 +709,7 @@ export default function UserDashboardPage() {
                     No reading checkpoints recorded yet
                   </h3>
                   <p className="text-xs text-stone-500">
-                    Open a scripture chapter and mark verses read to track your completion progress and daily streak.
+                    Open a scripture chapter and mark verses read to track your completion progress.
                   </p>
                   <div className="pt-1">
                     <Link
@@ -1407,7 +1382,7 @@ export default function UserDashboardPage() {
                   <span>Profile &amp; Reading Language Preferences</span>
                 </h2>
                 <p className="text-xs text-stone-500 dark:text-stone-400">
-                  Chapters and daily shlokas automatically show Clear Meaning and Simple Explanation in your chosen language while you study — no need to click Translate on every verse.
+                  Chapters automatically show Clear Meaning and Simple Explanation in your chosen language while you study — no need to click Translate on every verse.
                 </p>
               </div>
 

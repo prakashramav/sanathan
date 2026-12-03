@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Search, ChevronRight, Sparkles, ShieldCheck, AlertCircle } from 'lucide-react';
 import { api, extractApiError } from '@/services/api';
+import OmLoader from '@/components/common/OmLoader';
 
 function SearchContent() {
   const searchParams = useSearchParams();
@@ -93,7 +94,7 @@ function SearchContent() {
           Multilingual Scripture Search
         </h1>
         <p className="text-xs text-stone-500">
-          Search across Sanskrit Devanagari, Romanized IAST, Telugu, Hindi, and English — or switch to Dharma AI Semantic Concept Search.
+          Search across Sanskrit Devanagari, Romanized IAST, Telugu, Hindi, and English — or switch to Semantic Concept Search.
         </p>
 
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center max-w-3xl">
@@ -112,10 +113,10 @@ function SearchContent() {
             <Search className="w-5 h-5 text-stone-400 absolute left-3.5 top-3.5" />
           </div>
 
-          <div className="flex items-center bg-stone-100 dark:bg-stone-800 p-1 rounded-xl border border-stone-200 dark:border-stone-700 text-xs font-semibold shrink-0">
+          <div className="grid grid-cols-2 sm:flex items-center bg-stone-100 dark:bg-stone-800 p-1 rounded-xl border border-stone-200 dark:border-stone-700 text-xs font-semibold shrink-0 w-full sm:w-auto">
             <button
               onClick={() => setSearchMode('lexical')}
-              className={`px-3.5 py-2 rounded-lg transition-colors ${
+              className={`px-3.5 py-2.5 sm:py-2 rounded-lg transition-colors text-center ${
                 searchMode === 'lexical'
                   ? 'bg-white dark:bg-[#1A1816] text-stone-900 dark:text-stone-100 shadow-xs'
                   : 'text-stone-500'
@@ -125,7 +126,7 @@ function SearchContent() {
             </button>
             <button
               onClick={() => setSearchMode('semantic')}
-              className={`px-3.5 py-2 rounded-lg transition-colors flex items-center gap-1.5 ${
+              className={`px-3.5 py-2.5 sm:py-2 rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
                 searchMode === 'semantic'
                   ? 'bg-amber-600 text-white shadow-xs'
                   : 'text-stone-500 hover:text-amber-600'
@@ -189,6 +190,8 @@ function SearchContent() {
             <div className="p-8 text-center bg-stone-50 dark:bg-stone-800/40 rounded-2xl border border-stone-200 dark:border-stone-800 text-xs text-stone-500">
               Enter a verse reference (e.g., <strong>BG 2.47</strong>, <strong>Isha Up. 1</strong>), Sanskrit word, or philosophical concept above to search.
             </div>
+          ) : loading && results.passages.length === 0 ? (
+            <OmLoader size="md" message="Searching authentic texts..." />
           ) : results.passages.length > 0 ? (
             <div className="space-y-4">
               {results.passages.map((p, idx) => {
@@ -255,7 +258,7 @@ function SearchContent() {
 export default function SearchPage() {
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      <Suspense fallback={<div className="text-center py-20 text-stone-500 font-serif">Loading multilingual search interface...</div>}>
+      <Suspense fallback={<OmLoader size="md" message="Loading multilingual search interface..." />}>
         <SearchContent />
       </Suspense>
     </div>

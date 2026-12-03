@@ -1,4 +1,4 @@
-const { Bookmark, BookmarkCollection, PersonalNote, ReadingProgress, ReadingPlan, Passage, User } = require('../models');
+const { Bookmark, BookmarkCollection, PersonalNote, ReadingProgress, ReadingPlan, Passage, User, Scripture } = require('../models');
 const { successResponse, errorResponse } = require('../utils/response');
 
 const PASSAGE_POPULATE = {
@@ -264,54 +264,131 @@ const getReadingProgress = async (req, res, next) => {
 
 const updateReadingProgress = async (req, res, next) => {
   try {
-    const { scriptureId, chapterId, passageId, percentCompleted } = req.body;
+    const {
+      scriptureId,
+      chapterId,
+      passageId,
+      passageIds,
+      completed = true,
+      markChapterComplete,
+      percentCompleted,
+    } = req.body;
 
-    const progress = await ReadingProgress.findOneAndUpdate(
-      { userId: req.user._id, scriptureId },
-      {
+    const targetPassageIds = Array.from(
+      new Set([...(Array.isArray(passageIds) ? passageIds : []), ...(passageId ? [passageId] : [])].filter(Boolean))
+    );
+    const lastPassage = passageId || targetPassageIds[targetPassageIds.length - 1] || null;
+
+    let progress;
+    if (completed !== false) {
+      const setFields = {
         lastChapterId: chapterId,
-        lastPassageId: passageId,
-        $addToSet: { completedPassages: passageId },
-        percentCompleted: percentCompleted ?? 0,
         lastReadAt: new Date(),
-      },
-      { new: true, upsert: true, setDefaultsOnInsert: true }
-    )
-      .populate('scriptureId', 'title transliteratedTitle slug coverImageUrl totalChapters')
-      .populate('lastChapterId', 'chapterNumber title')
-      .populate('lastPassageId', 'passageNumber displayReference');
+      };
+      if (lastPassage) {
+        setFields.lastPassageId = lastPassage;
+      }
+      if (percentCompleted !== undefined) {
+        setFields.percentCompleted = percentCompleted;
+      }
 
-    // Update daily reading streak
+      const addToSetFields = {};
+      if (targetPassageIds.length > 0) {
+        addToSetFields.completedPassages = { $each: targetPassageIds };
+      }
+      if (markChapterComplete === true) {
+        addToSetFields.completedChapters = chapterId;
+      }
+
+      const updateQuery = { $set: setFields };
+      if (Object.keys(addToSetFields).length > 0) {
+        updateQuery.$addToSet = addToSetFields;
+      }
+
+      progress = await ReadingProgress.findOneAndUpdate(
+        { userId: req.user._id, scriptureId },
+        updateQuery,
+        { new: true, upsert: true, setDefaultsOnInsert: true }
+      );
+    } else {
+      const pullFields = {};
+      if (targetPassageIds.length > 0) {
+        pullFields.completedPassages = { $in: targetPassageIds };
+      }
+      if (markChapterComplete === false || (markChapterComplete === undefined && targetPassageIds.length > 0)) {
+        pullFields.completedChapters = chapterId;
+      }
+
+      const updateQuery = {
+        $set: {
+          lastReadAt: new Date(),
+          ...(percentCompleted !== undefined ? { percentCompleted } : {}),
+        },
+        ...(Object.keys(pullFields).length > 0 ? { $pull: pullFields } : {}),
+      };
+
+      progress = await ReadingProgress.findOneAndUpdate(
+        { userId: req.user._id, scriptureId },
+        updateQuery,
+        { new: true }
+      );
+    }
+
+    if (progress && percentCompleted === undefined) {
+      const scripture = await Scripture.findById(scriptureId).select('totalPassages totalChapters');
+      let computedPercent = progress.percentCompleted || 0;
+      if (scripture?.totalPassages > 0) {
+        computedPercent = Math.min(100, Math.round((progress.completedPassages.length / scripture.totalPassages) * 100));
+      } else if (scripture?.totalChapters > 0 && Array.isArray(progress.completedChapters)) {
+        computedPercent = Math.min(100, Math.round((progress.completedChapters.length / scripture.totalChapters) * 100));
+      }
+      if (computedPercent !== progress.percentCompleted) {
+        progress.percentCompleted = computedPercent;
+        await progress.save();
+      }
+    }
+
+    if (progress) {
+      await progress.populate([
+        { path: 'scriptureId', select: 'title transliteratedTitle slug coverImageUrl totalChapters' },
+        { path: 'lastChapterId', select: 'chapterNumber title' },
+        { path: 'lastPassageId', select: 'passageNumber displayReference' },
+      ]);
+    }
+
+    // Update daily reading streak when actively marking verses or chapters read
     const user = await User.findById(req.user._id);
     if (!user.readingStreak) {
       user.readingStreak = { currentStreak: 0, longestStreak: 0, lastActiveDate: null };
     }
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const lastActive = user.readingStreak.lastActiveDate ? new Date(user.readingStreak.lastActiveDate) : null;
-    if (lastActive) lastActive.setHours(0, 0, 0, 0);
-
     let streakUpdated = false;
-    if (!lastActive) {
-      user.readingStreak.currentStreak = 1;
-      user.readingStreak.longestStreak = 1;
-      user.readingStreak.lastActiveDate = new Date();
-      streakUpdated = true;
-    } else {
-      const diffDays = Math.round((today - lastActive) / (1000 * 60 * 60 * 24));
-      if (diffDays === 1) {
-        user.readingStreak.currentStreak += 1;
-        if (user.readingStreak.currentStreak > user.readingStreak.longestStreak) {
-          user.readingStreak.longestStreak = user.readingStreak.currentStreak;
-        }
-        user.readingStreak.lastActiveDate = new Date();
-        streakUpdated = true;
-      } else if (diffDays > 1) {
+    if (completed !== false) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const lastActive = user.readingStreak.lastActiveDate ? new Date(user.readingStreak.lastActiveDate) : null;
+      if (lastActive) lastActive.setHours(0, 0, 0, 0);
+
+      if (!lastActive) {
         user.readingStreak.currentStreak = 1;
+        user.readingStreak.longestStreak = 1;
         user.readingStreak.lastActiveDate = new Date();
         streakUpdated = true;
+      } else {
+        const diffDays = Math.round((today - lastActive) / (1000 * 60 * 60 * 24));
+        if (diffDays === 1) {
+          user.readingStreak.currentStreak += 1;
+          if (user.readingStreak.currentStreak > user.readingStreak.longestStreak) {
+            user.readingStreak.longestStreak = user.readingStreak.currentStreak;
+          }
+          user.readingStreak.lastActiveDate = new Date();
+          streakUpdated = true;
+        } else if (diffDays > 1) {
+          user.readingStreak.currentStreak = 1;
+          user.readingStreak.lastActiveDate = new Date();
+          streakUpdated = true;
+        }
       }
     }
 

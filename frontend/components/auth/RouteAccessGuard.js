@@ -3,9 +3,10 @@
 import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Loader2, Lock, LogIn } from 'lucide-react';
+import { Lock, LogIn } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { isPublicGuestRoute } from '@/utils/authHelpers';
+import OmLoader from '@/components/common/OmLoader';
 
 /**
  * Restricts unauthenticated visitors to public landing/auth pages and redirects
@@ -30,9 +31,8 @@ export default function RouteAccessGuard({ children }) {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-24 flex flex-col items-center justify-center text-stone-500 space-y-3">
-        <Loader2 className="w-7 h-7 animate-spin text-amber-600" />
-        <p className="text-xs font-medium">Verifying your session...</p>
+      <div className="max-w-4xl mx-auto px-4">
+        <OmLoader size="lg" message="Verifying your session..." />
       </div>
     );
   }

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useReader } from '@/context/ReaderContext';
 import { useAuth } from '@/context/AuthContext';
 import { api, extractApiError } from '@/services/api';
+import OmLoader from '@/components/common/OmLoader';
 import {
   convertSanskritToScript,
   getScriptMeta,
@@ -18,6 +19,7 @@ import {
   ChevronUp,
   Languages,
   Loader2,
+  CheckCircle2,
 } from 'lucide-react';
 
 // Shared chapter-level queue so scrolling translates visible shlokas automatically without bursting API limits
@@ -54,7 +56,14 @@ function enqueuePassageTranslation(dedupeKey, taskFn) {
   return promise;
 }
 
-export default function VerseCard({ passage, chapterTitle, scriptureTitle, chapterManagedBatch = false }) {
+export default function VerseCard({
+  passage,
+  chapterTitle,
+  scriptureTitle,
+  chapterManagedBatch = false,
+  isRead: controlledIsRead,
+  onToggleRead = null,
+}) {
   const {
     scriptMode,
     aiTargetLanguage,
@@ -67,10 +76,13 @@ export default function VerseCard({ passage, chapterTitle, scriptureTitle, chapt
     lineHeight,
     currentAudio,
     setCurrentAudio,
+    isPassageRead,
+    setPassagesReadState,
   } = useReader();
   const { user } = useAuth();
 
   const [isBookmarked, setIsBookmarked] = useState(false);
+  const [localFallbackRead, setLocalFallbackRead] = useState(false);
   const [showPadavibhaga, setShowPadavibhaga] = useState(false);
   const [showCommentaries, setShowCommentaries] = useState(false);
   const [aiTranslateLoading, setAiTranslateLoading] = useState(false);
@@ -259,14 +271,36 @@ export default function VerseCard({ passage, chapterTitle, scriptureTitle, chapt
   const wordList = passage.wordByWordMeaning || [];
   const commentaryList = passage.commentaries || [];
 
+  const effectiveIsRead =
+    controlledIsRead !== undefined
+      ? Boolean(controlledIsRead)
+      : isPassageRead
+      ? isPassageRead(passage._id)
+      : localFallbackRead;
+
+  const handleToggleReadClick = () => {
+    const nextRead = !effectiveIsRead;
+    if (onToggleRead) {
+      onToggleRead(passage, nextRead);
+    } else if (setPassagesReadState) {
+      setPassagesReadState([passage._id], { completed: nextRead });
+    } else {
+      setLocalFallbackRead(nextRead);
+    }
+  };
+
   return (
     <article
       ref={cardRef}
       id={`verse-${passage.passageNumber}`}
-      className="bg-white dark:bg-[#1A1816] border border-stone-200 dark:border-stone-800 rounded-2xl p-6 sm:p-8 shadow-card mb-8 transition-all hover:border-amber-300 dark:hover:border-amber-900/50"
+      className={`bg-white dark:bg-[#1A1816] border rounded-2xl p-4 sm:p-6 md:p-8 shadow-card mb-6 sm:mb-8 transition-all ${
+        effectiveIsRead
+          ? 'border-emerald-300/80 dark:border-emerald-800/70'
+          : 'border-stone-200 dark:border-stone-800 hover:border-amber-300 dark:hover:border-amber-900/50'
+      }`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-6 border-b border-stone-100 dark:border-stone-800">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3.5 sm:pb-4 mb-5 sm:mb-6 border-b border-stone-100 dark:border-stone-800">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-xs font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-3 py-1 rounded-md border border-amber-200 dark:border-amber-800">
             {passage.displayReference || `Verse ${passage.passageNumber}`}
           </span>
@@ -284,6 +318,21 @@ export default function VerseCard({ passage, chapterTitle, scriptureTitle, chapt
         </div>
 
         <div className="flex items-center space-x-1.5 sm:space-x-2 text-stone-400 dark:text-stone-500 flex-wrap">
+          <button
+            type="button"
+            onClick={handleToggleReadClick}
+            aria-pressed={effectiveIsRead}
+            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors ${
+              effectiveIsRead
+                ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950/50 dark:hover:text-emerald-300'
+            }`}
+            title={effectiveIsRead ? 'Marked as Read (click to unmark)' : 'Mark verse as Read'}
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>{effectiveIsRead ? 'Read' : 'Mark Read'}</span>
+          </button>
+
           <button
             onClick={handlePlayBoth}
             disabled={speakerLoading}
@@ -316,8 +365,8 @@ export default function VerseCard({ passage, chapterTitle, scriptureTitle, chapt
         </div>
       </div>
 
-      <div className={viewMode === 'side-by-side' ? 'grid grid-cols-1 lg:grid-cols-2 gap-8' : 'space-y-6'}>
-        <div className="bg-[#FAF6F0] dark:bg-[#141211] p-5 sm:p-6 rounded-xl border border-stone-200/70 dark:border-stone-800/70">
+      <div className={viewMode === 'side-by-side' ? 'grid grid-cols-1 md:grid-cols-2 gap-5 lg:gap-8' : 'space-y-5 sm:space-y-6'}>
+        <div className="bg-[#FAF6F0] dark:bg-[#141211] p-4 sm:p-6 rounded-xl border border-stone-200/70 dark:border-stone-800/70">
           <div className="flex items-center justify-between gap-2 mb-3">
             <span className="text-[10px] font-mono uppercase tracking-wider text-amber-800 dark:text-amber-400">
               {scriptMeta.label} • {scriptMeta.nativeName}
@@ -420,9 +469,10 @@ export default function VerseCard({ passage, chapterTitle, scriptureTitle, chapt
               </div>
 
               {isAiTranslating && !cachedAiTranslation && (
-                <p className="text-xs text-stone-600 dark:text-stone-400 animate-pulse">
-                  Generating clear meaning &amp; simple explanation in {activeAiLangMeta?.name || 'selected language'}...
-                </p>
+                <OmLoader
+                  size="inline"
+                  message={`Generating clear meaning & simple explanation in ${activeAiLangMeta?.name || 'selected language'}...`}
+                />
               )}
 
               {aiTranslateError && (

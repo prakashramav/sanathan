@@ -21,12 +21,18 @@ const readingProgressSchema = new mongoose.Schema(
     lastPassageId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Passage',
-      required: true,
+      required: false,
     },
     completedPassages: [
       {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Passage',
+      },
+    ],
+    completedChapters: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Chapter',
       },
     ],
     percentCompleted: {

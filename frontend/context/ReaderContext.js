@@ -1,7 +1,13 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import {
+  applyPassageReadChange,
+  loadLocalReadState,
+  mergeServerProgressIntoReadState,
+  saveLocalReadState,
+} from '@/utils/readingProgress';
 
 const ReaderContext = createContext(null);
 const AI_CACHE_STORAGE_KEY = 'sanatana_ai_trans_cache';
@@ -39,6 +45,8 @@ export function ReaderProvider({ children }) {
   const [lineHeight, setLineHeight] = useState(1.9);
   // Currently playing audio / speech queue tracking
   const [currentAudio, setCurrentAudio] = useState(null);
+  // Local-first read tracking (hydrated after mount to preserve clean SSR hydration)
+  const [readState, setReadState] = useState({ passages: [], chaptersBySlug: {} });
 
   useEffect(() => {
     const saved = localStorage.getItem('sanatana_reader_prefs');
@@ -92,6 +100,51 @@ export function ReaderProvider({ children }) {
       savePreferences(updates);
     }
   }, [user]);
+
+  useEffect(() => {
+    setReadState(loadLocalReadState(user?._id || user?.id || null));
+  }, [user?._id, user?.id]);
+
+  const readPassageSet = useMemo(() => new Set(readState.passages || []), [readState.passages]);
+
+  const isPassageRead = useCallback(
+    (passageId) => Boolean(passageId && readPassageSet.has(String(passageId))),
+    [readPassageSet]
+  );
+
+  const isChapterRead = useCallback(
+    (slug, chapterNumber) =>
+      Boolean(
+        slug &&
+          Number(chapterNumber) > 0 &&
+          (readState.chaptersBySlug?.[slug] || []).includes(Number(chapterNumber))
+      ),
+    [readState.chaptersBySlug]
+  );
+
+  const setPassagesReadState = useCallback(
+    (passageIds, options = {}) => {
+      const uid = user?._id || user?.id || null;
+      setReadState((prev) => {
+        const next = applyPassageReadChange(prev, passageIds, options);
+        saveLocalReadState(uid, next);
+        return next;
+      });
+    },
+    [user?._id, user?.id]
+  );
+
+  const hydrateServerReadState = useCallback(
+    (progressList, slug = null, chaptersList = []) => {
+      const uid = user?._id || user?.id || null;
+      setReadState((prev) => {
+        const next = mergeServerProgressIntoReadState(prev, progressList, slug, chaptersList);
+        saveLocalReadState(uid, next);
+        return next;
+      });
+    },
+    [user?._id, user?.id]
+  );
 
   const savePreferences = (newPrefs) => {
     try {
@@ -176,6 +229,12 @@ export function ReaderProvider({ children }) {
         },
         currentAudio,
         setCurrentAudio,
+        authUser: user || null,
+        readState,
+        isPassageRead,
+        isChapterRead,
+        setPassagesReadState,
+        hydrateServerReadState,
       }}
     >
       {children}

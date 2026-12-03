@@ -1,5 +1,10 @@
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+const ADMIN_API_BASE_URL = process.env.NEXT_PUBLIC_ADMIN_API_URL || API_BASE_URL;
 const DEFAULT_TIMEOUT_MS = 15000;
+
+function resolveBaseUrl(endpoint = '') {
+  return endpoint.startsWith('/admin') ? ADMIN_API_BASE_URL : API_BASE_URL;
+}
 
 const unauthorizedListeners = new Set();
 
@@ -17,6 +22,10 @@ function isCredentialSubmissionEndpoint(endpoint = '') {
 
 export function getApiBaseUrl() {
   return API_BASE_URL;
+}
+
+export function getAdminApiBaseUrl() {
+  return ADMIN_API_BASE_URL;
 }
 
 export function extractApiError(response, fallbackMessage = 'An unexpected error occurred.') {
@@ -74,7 +83,7 @@ async function request(method, endpoint, data = undefined, options = {}) {
   }
 
   try {
-    const res = await fetch(`${API_BASE_URL}${endpoint}`, fetchOptions);
+    const res = await fetch(`${resolveBaseUrl(endpoint)}${endpoint}`, fetchOptions);
     const contentType = res.headers?.get?.('content-type') || '';
 
     let payload = null;

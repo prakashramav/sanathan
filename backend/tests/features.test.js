@@ -162,6 +162,37 @@ describe('Platform Features: Full Scripture, User Study, Admin CMS, Search & AI 
     expect(progGet.status).toBe(200);
     expect(progGet.body.data.progress.length).toBe(1);
     expect(progGet.body.data.progress[0].lastPassageId.displayReference).toBe('BG 2.47');
+
+    // 3b. Batch mark chapter read & unmark a single verse cleanly
+    const extraPassage = await Passage.findOne({ chapterId: passage.chapterId, passageNumber: { $ne: passage.passageNumber } });
+    expect(extraPassage).not.toBeNull();
+
+    const batchReadRes = await request(app)
+      .post('/api/v1/user/progress')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        scriptureId: passage.scriptureId.toString(),
+        chapterId: passage.chapterId.toString(),
+        passageIds: [passage._id.toString(), extraPassage._id.toString()],
+        markChapterComplete: true,
+      });
+    expect(batchReadRes.status).toBe(200);
+    expect(batchReadRes.body.data.progress.completedPassages.length).toBeGreaterThanOrEqual(2);
+    expect(batchReadRes.body.data.progress.completedChapters.map(String)).toContain(passage.chapterId.toString());
+
+    const unmarkVerseRes = await request(app)
+      .post('/api/v1/user/progress')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        scriptureId: passage.scriptureId.toString(),
+        chapterId: passage.chapterId.toString(),
+        passageId: passage._id.toString(),
+        completed: false,
+        markChapterComplete: false,
+      });
+    expect(unmarkVerseRes.status).toBe(200);
+    expect(unmarkVerseRes.body.data.progress.completedPassages.map(String)).not.toContain(passage._id.toString());
+    expect(unmarkVerseRes.body.data.progress.completedChapters.map(String)).not.toContain(passage.chapterId.toString());
   });
 
   test('Admin review decision workflow transitions DRAFT translation to PUBLISHED and writes AuditLog', async () => {

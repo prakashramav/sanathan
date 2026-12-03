@@ -4,6 +4,8 @@ import {
   hasEditorialAccess,
   hasFullAdminAccess,
   normalizeAdminMetrics,
+  normalizeUserStats,
+  formatBookSuggestionItem,
   formatReviewItem,
   formatAuditLogItem,
   validateDecisionInput,
@@ -94,4 +96,44 @@ test('validateDecisionInput requires reviewer comments for rejection and change 
   assert.equal(validateDecisionInput('CHANGES_REQUESTED', '').valid, false);
   assert.equal(validateDecisionInput('REJECTED', 'Mistranslated second pada').comments, 'Mistranslated second pada');
   assert.equal(validateDecisionInput('INVALID_ACTION', 'note').valid, false);
+});
+
+test('normalizeUserStats and formatBookSuggestionItem format user metrics and reader requests cleanly', () => {
+  assert.deepEqual(normalizeUserStats(null), {
+    totalUsers: 0,
+    premiumUsers: 0,
+    standardUsers: 0,
+    editorialUsers: 0,
+    adminUsers: 0,
+    activeUsers7d: 0,
+    newUsers7d: 0,
+    openBookSuggestions: 0,
+    totalBookSuggestions: 0,
+  });
+
+  const stats = normalizeUserStats({
+    totalUsers: 1200,
+    premiumUsers: 45,
+    standardUsers: 1150,
+    activeUsers7d: 310,
+    newUsers7d: 88,
+    openBookSuggestions: 4,
+    totalBookSuggestions: 9,
+  });
+  assert.equal(stats.totalUsers, 1200);
+  assert.equal(stats.activeUsers7d, 310);
+  assert.equal(stats.openBookSuggestions, 4);
+
+  const formatted = formatBookSuggestionItem({
+    _id: 'sug-1',
+    bookTitle: 'Ashtavakra Gita',
+    authorOrTradition: 'Sage Ashtavakra',
+    preferredLanguage: 'te',
+    category: 'Darshana',
+    status: 'NEW',
+    userId: { name: 'Kaveri', email: 'kaveri@example.com' },
+  });
+  assert.equal(formatted.bookTitle, 'Ashtavakra Gita');
+  assert.equal(formatted.submitterName, 'Kaveri');
+  assert.equal(formatted.status, 'NEW');
 });

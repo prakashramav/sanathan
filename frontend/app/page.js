@@ -61,15 +61,15 @@ const PLATFORM_FEATURES = [
   },
   {
     icon: Headphones,
-    title: 'Custom Cloned Speaker & Neural Voice',
+    title: 'Multilingual Verse Voice Narration',
     description:
-      'Listen aloud to the Sanskrit shloka followed seamlessly by its translated meaning and explanation using your custom cloned voice or neural Indian TTS.',
+      'Listen aloud to the Sanskrit shloka followed seamlessly by its translated meaning and explanation using neural Indian TTS or browser speech.',
   },
   {
     icon: ShieldCheck,
-    title: 'Zero-Hallucination Dharma AI & Search',
+    title: 'Multilingual Scripture & Concept Search',
     description:
-      'Search 1.14M+ passages by reference, Devanagari, IAST, or semantic meaning with RAG Q&A grounded strictly in stored scriptures.',
+      'Search 1.14M+ passages by verse reference, Devanagari, IAST, Telugu, Hindi, English, or semantic concept matching.',
   },
   {
     icon: BookMarked,
@@ -89,17 +89,15 @@ export default function HomePage() {
   const { user, loading: authLoading } = useAuth();
   const [categories, setCategories] = useState([]);
   const [featuredScriptures, setFeaturedScriptures] = useState([]);
-  const [dailyShloka, setDailyShloka] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const loadHomeData = useCallback(async () => {
     setLoading(true);
     setError('');
-    const [catRes, scripRes, dailyRes] = await Promise.all([
+    const [catRes, scripRes] = await Promise.all([
       api.get('/categories'),
       api.get('/scriptures/featured'),
-      api.get('/passages/daily/shloka'),
     ]);
 
     if (!catRes.success || !scripRes.success) {
@@ -112,9 +110,6 @@ export default function HomePage() {
     if (scripRes.success && Array.isArray(scripRes.data?.scriptures)) {
       setFeaturedScriptures(scripRes.data.scriptures);
     }
-    if (dailyRes.success && dailyRes.data?.shloka) {
-      setDailyShloka(dailyRes.data.shloka);
-    }
     setLoading(false);
   }, []);
 
@@ -123,7 +118,6 @@ export default function HomePage() {
     if (!user) {
       setCategories([]);
       setFeaturedScriptures([]);
-      setDailyShloka(null);
       setError('');
       setLoading(false);
       return;
@@ -134,7 +128,7 @@ export default function HomePage() {
   return (
     <div className="space-y-20 pb-20">
       {/* HERO SECTION */}
-      <section className="relative overflow-hidden pt-16 pb-20 md:pt-24 md:pb-28 bg-gradient-to-b from-[#FAF6F0] via-[#FDFBF7] to-[#FAF6F0] dark:from-[#151413] dark:via-[#121110] dark:to-[#151413] border-b border-stone-200 dark:border-stone-800">
+      <section className="relative overflow-hidden pt-12 pb-16 sm:pt-16 sm:pb-20 md:pt-24 md:pb-28 bg-gradient-to-b from-[#FAF6F0] via-[#FDFBF7] to-[#FAF6F0] dark:from-[#151413] dark:via-[#121110] dark:to-[#151413] border-b border-stone-200 dark:border-stone-800">
         <div className="absolute inset-0 opacity-[0.03] dark:opacity-[0.05] pointer-events-none flex items-center justify-center">
           <div className="w-[800px] h-[800px] rounded-full border-[40px] border-amber-600 flex items-center justify-center">
             <div className="w-[500px] h-[500px] rounded-full border-[20px] border-amber-600 flex items-center justify-center">
@@ -143,20 +137,20 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-8">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-100 dark:bg-amber-950/70 border border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 text-xs sm:text-sm font-medium shadow-xs">
-            <ShieldCheck className="w-4 h-4 text-amber-600" />
-            <span>334 Sacred Scriptures • 21 Indian Languages • Custom Cloned Voice Narration</span>
+        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6 sm:space-y-8">
+          <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 rounded-full bg-amber-100 dark:bg-amber-950/70 border border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 text-[11px] sm:text-sm font-medium shadow-xs">
+            <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>334 Sacred Scriptures • 21 Indian Languages • Multilingual Voice Narration</span>
           </div>
 
           <div className="space-y-4">
-            <h1 className="font-serif text-4xl sm:text-6xl md:text-7xl font-bold tracking-tight text-stone-900 dark:text-stone-50 leading-[1.15]">
+            <h1 className="font-serif text-3xl sm:text-5xl md:text-7xl font-bold tracking-tight text-stone-900 dark:text-stone-50 leading-[1.15]">
               Discover the Wisdom.
               <span className="block text-transparent bg-clip-text bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700">
                 Preserve the Knowledge.
               </span>
             </h1>
-            <p className="max-w-3xl mx-auto text-base sm:text-xl text-stone-600 dark:text-stone-300 leading-relaxed font-normal">
+            <p className="max-w-3xl mx-auto text-sm sm:text-lg md:text-xl text-stone-600 dark:text-stone-300 leading-relaxed font-normal">
               A sacred digital scripture sanctuary bringing together <span className="font-semibold text-amber-700 dark:text-amber-400">334 books</span> across <span className="font-semibold text-amber-700 dark:text-amber-400">15 classical traditions</span> — with live reading across <span className="font-medium text-amber-700 dark:text-amber-400">10 Indian scripts</span>, clear everyday AI explanations in <span className="font-medium text-amber-700 dark:text-amber-400">21 languages</span>, and spoken verse narration.
             </p>
           </div>
@@ -168,13 +162,13 @@ export default function HomePage() {
                   <input
                     type="text"
                     name="q"
-                    placeholder="Search by verse (e.g., 'BG 2.47'), Sanskrit (कर्मण्येवाधिकारस्ते), or concept..."
-                    className="w-full pl-12 pr-32 py-4 sm:py-5 rounded-2xl bg-white dark:bg-[#1A1816] border border-stone-300 dark:border-stone-700 text-stone-900 dark:text-stone-100 placeholder-stone-400 text-base focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    placeholder="Search verse (BG 2.47) or Sanskrit..."
+                    className="w-full pl-10 sm:pl-12 pr-24 sm:pr-32 py-3.5 sm:py-5 rounded-2xl bg-white dark:bg-[#1A1816] border border-stone-300 dark:border-stone-700 text-stone-900 dark:text-stone-100 placeholder-stone-400 text-sm sm:text-base focus:outline-none focus:ring-2 focus:ring-amber-500"
                   />
-                  <Search className="w-5 h-5 text-stone-400 absolute left-4 top-5 sm:top-5.5" />
+                  <Search className="w-4 h-4 sm:w-5 sm:h-5 text-stone-400 absolute left-3.5 sm:left-4 top-4 sm:top-5.5" />
                   <button
                     type="submit"
-                    className="absolute right-2.5 top-2.5 bottom-2.5 px-6 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-medium text-sm transition-all shadow-sm flex items-center gap-1.5"
+                    className="absolute right-2 top-2 bottom-2 sm:right-2.5 sm:top-2.5 sm:bottom-2.5 px-4 sm:px-6 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-medium text-xs sm:text-sm transition-all shadow-sm flex items-center gap-1"
                   >
                     <span>Search</span>
                     <ChevronRight className="w-4 h-4" />
@@ -272,60 +266,6 @@ export default function HomePage() {
 
       {user && (
         <>
-          {/* DAILY SHLOKA HIGHLIGHT */}
-          <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="bg-gradient-to-br from-amber-50 via-white to-amber-50/40 dark:from-[#181615] dark:via-[#1A1816] dark:to-[#181615] border border-amber-200 dark:border-amber-900/60 rounded-3xl p-6 sm:p-10 shadow-card">
-              <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 text-xs font-bold uppercase tracking-widest">
-                  <Sparkles className="w-4 h-4" />
-                  <span>Daily Authentic Shloka</span>
-                </div>
-                <Link
-                  href="/daily-shloka"
-                  className="text-xs font-semibold text-stone-500 hover:text-amber-600 flex items-center gap-1"
-                >
-                  View Full Verse Breakdown <ChevronRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-
-              {loading ? (
-                <div className="p-8 text-center text-xs text-stone-500 animate-pulse">
-                  Loading daily authenticated shloka...
-                </div>
-              ) : dailyShloka ? (
-                <div className="space-y-6">
-                  <div className="p-6 bg-white dark:bg-[#141211] rounded-2xl border border-stone-200/80 dark:border-stone-800 text-center space-y-3">
-                    <p className="font-sanskrit text-2xl sm:text-3xl text-stone-900 dark:text-stone-50 leading-relaxed font-semibold whitespace-pre-line">
-                      {dailyShloka.sanskritText}
-                    </p>
-                    <p className="font-serif italic text-stone-600 dark:text-stone-400 text-sm sm:text-base whitespace-pre-line">
-                      {dailyShloka.transliteration}
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-                    {(dailyShloka.translations || []).map((t, i) => (
-                      <div key={i} className="p-4 rounded-xl bg-stone-50 dark:bg-stone-800/50 border border-stone-200/60 dark:border-stone-800 space-y-1">
-                        <div className="text-[11px] font-bold text-amber-700 dark:text-amber-400 uppercase">
-                          {t.language === 'en' && 'English Translation'}
-                          {t.language === 'te' && 'తెలుగు అనువాదము'}
-                          {t.language === 'hi' && 'हिन्दी भावार्थ'}
-                        </div>
-                        <p className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed">
-                          {t.translatedText}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <div className="p-6 text-center text-xs text-stone-500">
-                  No daily shloka is currently available.
-                </div>
-              )}
-            </div>
-          </section>
-
           {/* SCRIPTURE CATEGORIES EXPLORATION */}
           <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
             <div className="text-center space-y-3 max-w-2xl mx-auto">

@@ -52,12 +52,63 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: sanatana_backend
+    container_name: sanatana_backend_1
     restart: always
+    command: ["npm", "run", "start:balanced"]
     ports:
       - "5000:5000"
     environment:
       PORT: 5000
+      CLUSTER_WORKERS: 2
+      NODE_ENV: development
+      CLIENT_URL: http://localhost:3000
+      MONGODB_URI: mongodb://mongodb:27017/sanatana_dharma
+      REDIS_URL: redis://redis:6379
+      AI_SERVICE_URL: http://ai-service:8000
+      AI_SERVICE_KEY: dev_internal_ai_service_key_2026
+      JWT_SECRET: dev_jwt_secret_key_sanatana_dharma_2026
+      JWT_EXPIRES_IN: 7d
+      COOKIE_SECRET: dev_cookie_secret_sanatana_dharma
+    depends_on:
+      - mongodb
+      - redis
+      - ai-service
+
+  backend-2:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: sanatana_backend_2
+    restart: always
+    command: ["npm", "run", "start:balanced"]
+    environment:
+      PORT: 5000
+      CLUSTER_WORKERS: 2
+      NODE_ENV: development
+      CLIENT_URL: http://localhost:3000
+      MONGODB_URI: mongodb://mongodb:27017/sanatana_dharma
+      REDIS_URL: redis://redis:6379
+      AI_SERVICE_URL: http://ai-service:8000
+      AI_SERVICE_KEY: dev_internal_ai_service_key_2026
+      JWT_SECRET: dev_jwt_secret_key_sanatana_dharma_2026
+      JWT_EXPIRES_IN: 7d
+      COOKIE_SECRET: dev_cookie_secret_sanatana_dharma
+    depends_on:
+      - mongodb
+      - redis
+      - ai-service
+
+  backend-admin:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: sanatana_backend_admin
+    restart: always
+    command: ["npm", "run", "start:admin"]
+    ports:
+      - "5001:5001"
+    environment:
+      ADMIN_PORT: 5001
       NODE_ENV: development
       CLIENT_URL: http://localhost:3000
       MONGODB_URI: mongodb://mongodb:27017/sanatana_dharma
@@ -82,9 +133,25 @@ services:
       - "3000:3000"
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:5000/api/v1
+      NEXT_PUBLIC_ADMIN_API_URL: http://localhost:5001/api/v1
       NEXT_PUBLIC_APP_URL: http://localhost:3000
     depends_on:
       - backend
+      - backend-admin
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: sanatana_load_balancer
+    restart: always
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - frontend
+      - backend
+      - backend-2
+      - backend-admin
 
 volumes:
   mongo_data:

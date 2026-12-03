@@ -9,7 +9,9 @@ const {
   ContentVersion,
   AuditLog,
   Payment,
+  BookSuggestion,
 } = require('../models');
+const config = require('../config/env');
 const { successResponse, errorResponse } = require('../utils/response');
 
 const EDITORIAL_ENTITIES = ['Passage', 'Translation', 'Edition', 'Scripture', 'Commentary', 'IngestionBatch', 'SourceRegistry'];
@@ -142,6 +144,7 @@ async function hydrateReviewEntities(reviews) {
 const getAdminAnalytics = async (req, res, next) => {
   try {
     const adminAccess = isFullAdmin(req.user);
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
     const [
       totalScriptures,
@@ -150,6 +153,13 @@ const getAdminAnalytics = async (req, res, next) => {
       pendingReviews,
       totalUsers,
       premiumUsers,
+      standardUsers,
+      editorialUsers,
+      adminUsers,
+      activeUsers7d,
+      newUsers7d,
+      openBookSuggestions,
+      totalBookSuggestions,
       recentPayments,
       recentAuditLogs,
     ] = await Promise.all([
@@ -161,6 +171,20 @@ const getAdminAnalytics = async (req, res, next) => {
       adminAccess
         ? User.countDocuments({ role: { $in: ['premium_user', 'admin', 'super_admin'] } })
         : Promise.resolve(undefined),
+      adminAccess ? User.countDocuments({ role: 'user' }) : Promise.resolve(undefined),
+      adminAccess ? User.countDocuments({ role: { $in: ['reviewer', 'editor'] } }) : Promise.resolve(undefined),
+      adminAccess ? User.countDocuments({ role: { $in: ['admin', 'super_admin'] } }) : Promise.resolve(undefined),
+      adminAccess
+        ? User.countDocuments({
+            $or: [
+              { 'readingStreak.lastActiveDate': { $gte: sevenDaysAgo } },
+              { updatedAt: { $gte: sevenDaysAgo } },
+            ],
+          })
+        : Promise.resolve(undefined),
+      adminAccess ? User.countDocuments({ createdAt: { $gte: sevenDaysAgo } }) : Promise.resolve(undefined),
+      BookSuggestion.countDocuments({ status: { $in: ['NEW', 'UNDER_REVIEW', 'PLANNED'] } }),
+      BookSuggestion.countDocuments(),
       adminAccess
         ? Payment.find({ status: 'captured' }).sort({ createdAt: -1 }).limit(5).populate('userId', 'name email')
         : Promise.resolve([]),
@@ -175,13 +199,32 @@ const getAdminAnalytics = async (req, res, next) => {
       totalPassages,
       totalTranslations,
       pendingReviews,
-      ...(adminAccess ? { totalUsers, premiumUsers } : {}),
+      openBookSuggestions,
+      totalBookSuggestions,
+      ...(adminAccess
+        ? {
+            totalUsers,
+            premiumUsers,
+            standardUsers,
+            editorialUsers,
+            adminUsers,
+            activeUsers7d,
+            newUsers7d,
+          }
+        : {}),
+    };
+
+    const serverMeta = req.serverMeta || {
+      role: process.env.SERVER_ROLE || 'public-api',
+      port: Number(process.env.SERVER_PORT_ACTIVE || config.port),
+      pid: process.pid,
     };
 
     return successResponse(
       res,
       {
         metrics,
+        serverMeta,
         recentPayments,
         recentAuditLogs,
       },
