@@ -900,6 +900,7 @@ class PassageTranslator:
         items: List[Dict[str, Any]],
         target_language: str,
         force_ai: bool = True,
+        strict_llm: bool = False,
     ) -> List[Dict[str, Any]]:
         """Translate a batch of chapter passages with bulk DB lookup and chunked Gemini calls."""
         if not items:
@@ -1015,6 +1016,39 @@ class PassageTranslator:
             if bkey in batch_pairs:
                 translated_text, explanation_text = batch_pairs[bkey]
                 engine_name = settings.gemini_model
+            elif strict_llm:
+                # Try cloud OpenAI-compatible backup if configured, otherwise leave uncached for clean retry
+                translated_text = None
+                explanation_text = ""
+                engine_name = ""
+                if settings.groq_api_key:
+                    pair = self._explain_with_openai_compat(
+                        settings.groq_api_key,
+                        "https://api.groq.com/openai/v1",
+                        settings.groq_model,
+                        entry["resolvedSanskrit"],
+                        entry["richContext"],
+                        entry["resolvedRef"],
+                        target_meta,
+                    )
+                    if pair:
+                        translated_text, explanation_text = pair
+                        engine_name = settings.groq_model
+                if not translated_text and settings.openai_api_key:
+                    pair = self._explain_with_openai_compat(
+                        settings.openai_api_key,
+                        settings.openai_base_url,
+                        settings.openai_model,
+                        entry["resolvedSanskrit"],
+                        entry["richContext"],
+                        entry["resolvedRef"],
+                        target_meta,
+                    )
+                    if pair:
+                        translated_text, explanation_text = pair
+                        engine_name = settings.openai_model
+                if not translated_text:
+                    continue
             else:
                 try:
                     translated_text, explanation_text, engine_name = self._generate_single_pair(

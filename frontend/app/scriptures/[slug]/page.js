@@ -1,13 +1,18 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import { BookOpen, Layers, ShieldCheck, ChevronRight, AlertCircle } from 'lucide-react';
+import { BookOpen, Layers, ShieldCheck, ChevronRight, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { api, extractApiError } from '@/services/api';
 import { getEpicUnitLabels } from '@/utils/scriptureLabels';
+import { useOptionalReader } from '@/context/ReaderContext';
+import { loadLocalReadState } from '@/utils/readingProgress';
+import OmLoader from '@/components/common/OmLoader';
 
 export default function ScriptureDetailPage({ params }) {
   const { slug } = params;
+  const reader = useOptionalReader();
+  const hydratedRef = useRef('');
 
   const [scripture, setScripture] = useState(null);
   const [sections, setSections] = useState([]);
@@ -16,6 +21,14 @@ export default function ScriptureDetailPage({ params }) {
   const [editions, setEditions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [fallbackChaptersRead, setFallbackChaptersRead] = useState([]);
+
+  useEffect(() => {
+    if (!reader) {
+      const local = loadLocalReadState(null);
+      setFallbackChaptersRead(local.chaptersBySlug?.[slug] || []);
+    }
+  }, [reader, slug]);
 
   const loadDetail = useCallback(async () => {
     setLoading(true);
@@ -43,10 +56,30 @@ export default function ScriptureDetailPage({ params }) {
     loadDetail();
   }, [loadDetail]);
 
+  useEffect(() => {
+    const authUser = reader?.authUser;
+    const hydrateFn = reader?.hydrateServerReadState;
+    if (!authUser || !hydrateFn || chapters.length === 0) return;
+
+    const key = `${authUser._id || authUser.id || authUser.email}:${slug}`;
+    if (hydratedRef.current === key) return;
+    hydratedRef.current = key;
+
+    let cancelled = false;
+    api.get('/user/progress').then((progRes) => {
+      if (!cancelled && progRes?.success && Array.isArray(progRes.data?.progress)) {
+        hydrateFn(progRes.data.progress, slug, chapters);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [reader?.authUser, reader?.hydrateServerReadState, slug, chapters]);
+
   if (loading) {
     return (
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center text-xs text-stone-500 animate-pulse">
-        Loading authentic scripture details...
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <OmLoader size="lg" message="Loading authentic scripture details..." />
       </div>
     );
   }
@@ -81,10 +114,13 @@ export default function ScriptureDetailPage({ params }) {
     sections.length > 0 && selectedSectionNum !== 'all'
       ? chapters.filter((ch) => String(ch.sectionNumber ?? sectionById.get(ch.sectionId)?.sectionNumber) === selectedSectionNum)
       : chapters;
+  const completedChapterNums = new Set(
+    reader ? reader.readState?.chaptersBySlug?.[slug] || [] : fallbackChaptersRead
+  );
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
-      <nav className="flex items-center space-x-2 text-xs text-stone-500">
+    <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8 sm:space-y-12">
+      <nav className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500">
         <Link href="/" className="hover:text-amber-600">Home</Link>
         <span>/</span>
         <Link href="/scriptures" className="hover:text-amber-600">Scriptures</Link>
@@ -92,7 +128,7 @@ export default function ScriptureDetailPage({ params }) {
         <span className="text-stone-800 dark:text-stone-200 font-medium">{scripture.title}</span>
       </nav>
 
-      <div className="bg-white dark:bg-[#1A1816] border border-stone-200 dark:border-stone-800 rounded-3xl p-8 sm:p-12 shadow-card space-y-6">
+      <div className="bg-white dark:bg-[#1A1816] border border-stone-200 dark:border-stone-800 rounded-3xl p-5 sm:p-8 lg:p-12 shadow-card space-y-6">
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
           <div className="space-y-4 max-w-3xl">
             <span className="text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-widest bg-amber-50 dark:bg-amber-950/60 px-3 py-1 rounded-full border border-amber-200 dark:border-amber-800">
@@ -120,13 +156,19 @@ export default function ScriptureDetailPage({ params }) {
               <span>Period: <strong>{scripture.estimatedPeriod}</strong></span>
               <span>Total {topLabels.unitPlural}: <strong>{scripture.totalChapters}</strong></span>
               <span>Passages: <strong>{scripture.totalPassages}</strong></span>
+              {completedChapterNums.size > 0 && (
+                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-semibold">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>{completedChapterNums.size} / {chapters.length || scripture.totalChapters} {topLabels.unitPlural} Read</span>
+                </span>
+              )}
             </div>
           </div>
 
-          <div className="shrink-0">
+          <div className="w-full md:w-auto shrink-0">
             <Link
               href={`/scriptures/${scripture.slug}/chapter/${firstChapterNum}`}
-              className="px-8 py-3.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm shadow-md transition-all flex items-center gap-2"
+              className="w-full md:w-auto px-6 sm:px-8 py-3.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm shadow-md transition-all flex items-center justify-center gap-2"
             >
               <BookOpen className="w-4 h-4" />
               <span>Start Reading ({sections.length > 0 ? `${topLabels.unitSingular} ${firstLocalNum}` : `Chapter ${firstChapterNum}`})</span>
@@ -147,9 +189,9 @@ export default function ScriptureDetailPage({ params }) {
       </div>
 
       <div className="space-y-6">
-        <div className="flex items-center justify-between border-b border-stone-200 dark:border-stone-800 pb-4">
-          <h2 className="font-serif text-2xl font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
-            <Layers className="w-5 h-5 text-amber-600" />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-200 dark:border-stone-800 pb-4">
+          <h2 className="font-serif text-xl sm:text-2xl font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
+            <Layers className="w-5 h-5 text-amber-600 shrink-0" />
             <span>{sections.length > 0 ? `${topLabels.sectionPlural} & ${topLabels.unitPlural}` : 'Chapters & Sections'}</span>
           </h2>
           <span className="text-xs text-stone-500 font-medium">
@@ -194,15 +236,26 @@ export default function ScriptureDetailPage({ params }) {
               : sections.find((s) => s.sectionNumber === ch.sectionNumber);
             const chapterLabels = getEpicUnitLabels(sec?.sectionType || sections[0]?.sectionType, scripture.slug);
             const badgeNum = ch.localChapterNumber || ch.chapterNumber;
+            const isChapterDone = completedChapterNums.has(Number(ch.chapterNumber));
             return (
             <Link
               key={ch._id}
               href={`/scriptures/${scripture.slug}/chapter/${ch.chapterNumber}`}
-              className="p-5 rounded-2xl bg-white dark:bg-[#1A1816] border border-stone-200 dark:border-stone-800 hover:border-amber-400 transition-all flex items-center justify-between shadow-subtle hover:shadow-card group"
+              className={`p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#1A1816] border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 shadow-subtle hover:shadow-card group ${
+                isChapterDone
+                  ? 'border-emerald-300/80 dark:border-emerald-800/70 hover:border-emerald-500'
+                  : 'border-stone-200 dark:border-stone-800 hover:border-amber-400'
+              }`}
             >
               <div className="space-y-1.5 max-w-3xl">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="w-8 h-8 rounded-full bg-amber-100 dark:bg-stone-800 text-amber-800 dark:text-amber-400 font-bold text-xs flex items-center justify-center">
+                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+                  <span
+                    className={`w-8 h-8 rounded-full font-bold text-xs flex items-center justify-center shrink-0 ${
+                      isChapterDone
+                        ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-amber-100 dark:bg-stone-800 text-amber-800 dark:text-amber-400'
+                    }`}
+                  >
                     {badgeNum}
                   </span>
                   {sec && (
@@ -210,14 +263,20 @@ export default function ScriptureDetailPage({ params }) {
                       {sec.title}
                     </span>
                   )}
-                  <h3 className="font-serif text-lg font-bold text-stone-900 dark:text-stone-100 group-hover:text-amber-600 transition-colors">
+                  <h3 className="font-serif text-base sm:text-lg font-bold text-stone-900 dark:text-stone-100 group-hover:text-amber-600 transition-colors">
                     {ch.title}
                   </h3>
                   <span className="font-sanskrit text-amber-700 dark:text-amber-400 text-sm hidden sm:inline-block">
                     {ch.sanskritTitle}
                   </span>
+                  {isChapterDone && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Completed</span>
+                    </span>
+                  )}
                 </div>
-                <p className="text-xs text-stone-500 dark:text-stone-400 pl-11">
+                <p className="text-xs text-stone-500 dark:text-stone-400 sm:pl-11">
                   {ch.summary}
                 </p>
               </div>

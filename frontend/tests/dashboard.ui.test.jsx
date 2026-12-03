@@ -79,7 +79,7 @@ describe('UserDashboardPage UI Integration', () => {
     expect(api.get).not.toHaveBeenCalled();
   });
 
-  test('loads live bookmarks, collections, notes, progress, streak, and surfaces errors with retry', async () => {
+  test('loads live bookmarks, collections, notes, progress, and surfaces errors with retry', async () => {
     useAuth.mockReturnValue({
       user: { name: 'Arjun Sharma', email: 'arjun@example.com', role: 'user' },
       loading: false,
@@ -134,8 +134,7 @@ describe('UserDashboardPage UI Integration', () => {
 
     await waitFor(() => {
       expect(screen.getByText(/Namaste, Arjun Sharma/i)).toBeInTheDocument();
-      expect(screen.getByText('5 Days')).toBeInTheDocument();
-      expect(screen.getByText(/Best: 9 Days/i)).toBeInTheDocument();
+      expect(screen.queryByText(/Daily Streak/i)).not.toBeInTheDocument();
       expect(screen.getByText(/42% Completed/i)).toBeInTheDocument();
       expect(screen.getByText(/Last verse read: Isha Up\. 8/i)).toBeInTheDocument();
       expect(screen.getByText('Isha Daily Contemplation')).toBeInTheDocument();

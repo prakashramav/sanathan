@@ -57,11 +57,6 @@ export default function Footer() {
                     Classical Darshanas & Sutras
                   </Link>
                 </li>
-                <li>
-                  <Link href="/daily-shloka" className="hover:text-amber-600">
-                    Daily Shloka
-                  </Link>
-                </li>
               </ul>
             </div>
           ) : (

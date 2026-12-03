@@ -44,12 +44,23 @@ const updateNoteSchema = z.object({
   { message: 'At least one field must be provided to update note' }
 );
 
-const updateProgressSchema = z.object({
-  scriptureId: objectIdString,
-  chapterId: objectIdString,
-  passageId: objectIdString,
-  percentCompleted: z.number().min(0).max(100).optional(),
-});
+const updateProgressSchema = z
+  .object({
+    scriptureId: objectIdString,
+    chapterId: objectIdString,
+    passageId: objectIdString.optional(),
+    passageIds: z.array(objectIdString).min(1).max(500).optional(),
+    completed: z.boolean().optional().default(true),
+    markChapterComplete: z.boolean().optional(),
+    percentCompleted: z.number().min(0).max(100).optional(),
+  })
+  .refine(
+    (data) =>
+      Boolean(data.passageId) ||
+      (Array.isArray(data.passageIds) && data.passageIds.length > 0) ||
+      data.markChapterComplete !== undefined,
+    { message: 'passageId, passageIds, or markChapterComplete is required' }
+  );
 
 module.exports = {
   idParamSchema,

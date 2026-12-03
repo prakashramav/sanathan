@@ -7,13 +7,17 @@ import {
   ChevronRight, 
   ArrowLeft,
   ShieldCheck,
-  AlertCircle
+  AlertCircle,
+  CheckCircle2
 } from 'lucide-react';
 import TypographyControls from '@/components/reader/TypographyControls';
 import VerseCard from '@/components/reader/VerseCard';
 import { useOptionalReader } from '@/context/ReaderContext';
 import { api, extractApiError } from '@/services/api';
 import { getEpicUnitLabels } from '@/utils/scriptureLabels';
+import { tryLoadStaticTranslations } from '@/utils/staticCorpus';
+import { applyPassageReadChange, loadLocalReadState, saveLocalReadState } from '@/utils/readingProgress';
+import OmLoader from '@/components/common/OmLoader';
 
 export default function ChapterReaderPage({ params }) {
   const { slug, chapterNum } = params;
@@ -34,6 +38,14 @@ export default function ChapterReaderPage({ params }) {
   const [editions, setEditions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [fallbackReadState, setFallbackReadState] = useState({ passages: [], chaptersBySlug: {} });
+  const hydratedProgressSlugRef = useRef('');
+
+  useEffect(() => {
+    if (!reader) {
+      setFallbackReadState(loadLocalReadState(null));
+    }
+  }, [reader]);
 
   const loadLiveChapter = useCallback(async () => {
     setLoading(true);
@@ -74,6 +86,27 @@ export default function ChapterReaderPage({ params }) {
   useEffect(() => {
     loadLiveChapter();
   }, [loadLiveChapter]);
+
+  // Hydrate server reading progress when an authenticated reader opens a scripture
+  useEffect(() => {
+    const authUser = reader?.authUser;
+    const hydrateFn = reader?.hydrateServerReadState;
+    if (!authUser || !hydrateFn || chapters.length === 0) return;
+
+    const hydrationKey = `${authUser._id || authUser.id || authUser.email}:${slug}`;
+    if (hydratedProgressSlugRef.current === hydrationKey) return;
+    hydratedProgressSlugRef.current = hydrationKey;
+
+    let cancelled = false;
+    api.get('/user/progress').then((progRes) => {
+      if (!cancelled && progRes?.success && Array.isArray(progRes.data?.progress)) {
+        hydrateFn(progRes.data.progress, slug, chapters);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [reader?.authUser, reader?.hydrateServerReadState, slug, chapters]);
 
   // Bulk-translate chapter shlokas in fast chunks whenever a target language is active
   useEffect(() => {
@@ -134,15 +167,30 @@ export default function ChapterReaderPage({ params }) {
     const timerId = setTimeout(async () => {
       if (cancelled) return;
       try {
-        const firstSlice = uncached.slice(0, 12);
+        let remaining = uncached;
+        const staticItems = await tryLoadStaticTranslations(slug, currentChapterNum, activeAiLang);
+        if (!cancelled && Array.isArray(staticItems) && staticItems.length > 0) {
+          cacheAiTranslationsBatch(activeAiLang, staticItems);
+          const covered = new Set(
+            staticItems.map((it) => it?.passageId || it?.displayReference).filter(Boolean)
+          );
+          remaining = uncached.filter((p) => !covered.has(p._id) && !covered.has(p.displayReference));
+        }
+        if (cancelled) return;
+        if (remaining.length === 0) {
+          lastPrefetchKeyRef.current = batchKey;
+          return;
+        }
+
+        const firstSlice = remaining.slice(0, 12);
         const firstRes = await runBatchSlice(firstSlice);
         if (!cancelled && firstRes.success && Array.isArray(firstRes.data)) {
           cacheAiTranslationsBatch(activeAiLang, firstRes.data);
         }
 
         let allOk = Boolean(firstRes.success);
-        for (let idx = 12; idx < uncached.length && !cancelled; idx += 24) {
-          const chunk = uncached.slice(idx, idx + 24);
+        for (let idx = 12; idx < remaining.length && !cancelled; idx += 24) {
+          const chunk = remaining.slice(idx, idx + 24);
           const chunkRes = await runBatchSlice(chunk);
           if (!cancelled && chunkRes.success && Array.isArray(chunkRes.data)) {
             cacheAiTranslationsBatch(activeAiLang, chunkRes.data);
@@ -174,8 +222,8 @@ export default function ChapterReaderPage({ params }) {
 
   if (loading) {
     return (
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center text-xs text-stone-500 animate-pulse">
-        Loading verified chapter passages...
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        <OmLoader size="lg" message="Loading verified chapter passages..." />
       </div>
     );
   }
@@ -216,19 +264,112 @@ export default function ChapterReaderPage({ params }) {
     ? getEpicUnitLabels(sectionById.get(nextChapter.sectionId)?.sectionType || sections[0]?.sectionType, scripture.slug)
     : currentLabels;
 
+  const activePassagesReadSet = new Set(
+    reader?.readState?.passages ?? fallbackReadState.passages ?? []
+  );
+  const readInChapterCount = passages.reduce(
+    (acc, p) => (activePassagesReadSet.has(String(p._id)) ? acc + 1 : acc),
+    0
+  );
+  const isChapterFlagged = reader?.isChapterRead
+    ? reader.isChapterRead(slug, currentChapter?.chapterNumber || currentChapterNum)
+    : (fallbackReadState.chaptersBySlug?.[slug] || []).includes(Number(currentChapter?.chapterNumber || currentChapterNum));
+  const isCurrentChapterRead =
+    isChapterFlagged || (passages.length > 0 && readInChapterCount === passages.length);
+
+  const applyReadUpdate = (passageIds, options) => {
+    if (reader?.setPassagesReadState) {
+      reader.setPassagesReadState(passageIds, options);
+    } else {
+      setFallbackReadState((prev) => {
+        const next = applyPassageReadChange(prev, passageIds, options);
+        saveLocalReadState(null, next);
+        return next;
+      });
+    }
+  };
+
+  const handleToggleVerseRead = async (passage, nextRead) => {
+    if (!passage?._id) return;
+    const pid = String(passage._id);
+    const updatedSet = new Set(activePassagesReadSet);
+    if (nextRead) {
+      updatedSet.add(pid);
+    } else {
+      updatedSet.delete(pid);
+    }
+    const allInChapterNowRead =
+      passages.length > 0 && passages.every((p) => updatedSet.has(String(p._id)));
+
+    const chNumber = currentChapter?.chapterNumber || currentChapterNum;
+    applyReadUpdate([pid], {
+      slug,
+      chapterNumber: chNumber,
+      markChapter: nextRead ? allInChapterNowRead : false,
+      completed: nextRead,
+    });
+
+    if (reader?.authUser && scripture?._id && currentChapter?._id) {
+      await api.post('/user/progress', {
+        scriptureId: scripture._id,
+        chapterId: currentChapter._id,
+        passageId: pid,
+        completed: nextRead,
+        markChapterComplete: nextRead ? allInChapterNowRead : false,
+      });
+    }
+  };
+
+  const handleToggleChapterRead = async () => {
+    const targetCompleted = !isCurrentChapterRead;
+    const chNumber = currentChapter?.chapterNumber || currentChapterNum;
+    const chapterPassageIds = passages.map((p) => String(p._id)).filter(Boolean);
+
+    applyReadUpdate(chapterPassageIds, {
+      slug,
+      chapterNumber: chNumber,
+      markChapter: targetCompleted,
+      completed: targetCompleted,
+    });
+
+    if (reader?.authUser && scripture?._id && currentChapter?._id) {
+      if (chapterPassageIds.length === 0) {
+        await api.post('/user/progress', {
+          scriptureId: scripture._id,
+          chapterId: currentChapter._id,
+          completed: targetCompleted,
+          markChapterComplete: targetCompleted,
+        });
+        return;
+      }
+
+      for (let idx = 0; idx < chapterPassageIds.length; idx += 500) {
+        const chunk = chapterPassageIds.slice(idx, idx + 500);
+        await api.post('/user/progress', {
+          scriptureId: scripture._id,
+          chapterId: currentChapter._id,
+          passageId: chunk[chunk.length - 1],
+          passageIds: chunk,
+          completed: targetCompleted,
+          markChapterComplete: targetCompleted,
+        });
+      }
+    }
+  };
+
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="max-w-5xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 pb-24 sm:pb-12 space-y-6 sm:space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-200 dark:border-stone-800 pb-4">
         <Link
           href={`/scriptures/${scripture.slug}`}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 hover:text-amber-600 transition-colors"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4 shrink-0" />
           <span>Back to {scripture.title} Overview (All {scripture.totalChapters} {topLabels.unitPlural})</span>
         </Link>
 
-        <div className="flex items-center gap-2 text-xs">
-          <span className="text-stone-400 font-medium">
+        <div className="flex items-center gap-2 text-xs w-full sm:w-auto min-w-0">
+          <span className="text-stone-400 font-medium shrink-0">
             {currentLabels.unitSingular}:
           </span>
           <select
@@ -236,7 +377,7 @@ export default function ChapterReaderPage({ params }) {
             onChange={(e) => {
               window.location.href = `/scriptures/${scripture.slug}/chapter/${e.target.value}`;
             }}
-            className="bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded-lg px-2.5 py-1 text-xs font-semibold text-stone-800 dark:text-stone-200 focus:outline-none focus:ring-1 focus:ring-amber-500"
+            className="w-full sm:w-auto sm:max-w-xs md:max-w-sm truncate bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-stone-800 dark:text-stone-200 focus:outline-none focus:ring-1 focus:ring-amber-500"
           >
             {chapters.map((ch) => {
               const sec = ch.sectionId ? sectionById.get(ch.sectionId) : null;
@@ -249,6 +390,9 @@ export default function ChapterReaderPage({ params }) {
               return (
                 <option key={ch._id} value={ch.chapterNumber}>
                   {prefix}{chLabels.unitShort} {ch.localChapterNumber || ch.chapterNumber}: {ch.title}{countSuffix}
+                  {(reader?.isChapterRead ? reader.isChapterRead(slug, ch.chapterNumber) : (fallbackReadState.chaptersBySlug?.[slug] || []).includes(Number(ch.chapterNumber)))
+                    ? ' ✓'
+                    : ''}
                 </option>
               );
             })}
@@ -283,6 +427,21 @@ export default function ChapterReaderPage({ params }) {
 
         <div className="pt-2 flex flex-wrap items-center justify-center gap-2 text-xs text-stone-400 font-mono">
           <span>{passages.length} verified verses loaded</span>
+          {passages.length > 0 && (
+            <>
+              <span>•</span>
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-sans font-semibold ${
+                  isCurrentChapterRead
+                    ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300'
+                }`}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                {readInChapterCount}/{passages.length} verses read
+              </span>
+            </>
+          )}
           {primaryEdition && (
             <>
               <span>•</span>
@@ -306,6 +465,8 @@ export default function ChapterReaderPage({ params }) {
               chapterTitle={currentChapter?.title}
               scriptureTitle={scripture.title}
               chapterManagedBatch={Boolean(activeAiLang)}
+              isRead={activePassagesReadSet.has(String(p._id))}
+              onToggleRead={handleToggleVerseRead}
             />
           ))
         ) : (
@@ -318,31 +479,49 @@ export default function ChapterReaderPage({ params }) {
         )}
       </div>
 
-      <div className="pt-8 border-t border-stone-200 dark:border-stone-800 flex items-center justify-between">
+      <div className="pt-8 border-t border-stone-200 dark:border-stone-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         {prevChapter ? (
           <Link
             href={`/scriptures/${scripture.slug}/chapter/${prevChapter.chapterNumber}`}
-            className="px-5 py-2.5 rounded-full bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-200 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+            className="px-5 py-2.5 rounded-full bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
             <span>Previous {prevLabels.unitSingular} ({prevLabels.unitShort} {prevChapter.localChapterNumber || prevChapter.chapterNumber})</span>
           </Link>
         ) : (
-          <div className="text-xs text-stone-400 font-medium italic">
+          <div className="text-xs text-stone-400 font-medium italic text-center sm:text-left">
             Beginning of {scripture.title}
           </div>
         )}
 
+        <button
+          type="button"
+          onClick={handleToggleChapterRead}
+          aria-pressed={isCurrentChapterRead}
+          className={`px-5 py-2.5 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors border ${
+            isCurrentChapterRead
+              ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-sm'
+              : 'bg-white dark:bg-[#1A1816] hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
+          }`}
+        >
+          <CheckCircle2 className="w-4 h-4" />
+          <span>
+            {isCurrentChapterRead
+              ? `${currentLabels.unitSingular} Completed`
+              : `Mark ${currentLabels.unitSingular} as Read`}
+          </span>
+        </button>
+
         {nextChapter ? (
           <Link
             href={`/scriptures/${scripture.slug}/chapter/${nextChapter.chapterNumber}`}
-            className="px-6 py-2.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors"
+            className="px-6 py-2.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-colors"
           >
             <span>Next {nextLabels.unitSingular} ({nextLabels.unitShort} {nextChapter.localChapterNumber || nextChapter.chapterNumber})</span>
             <ChevronRight className="w-4 h-4" />
           </Link>
         ) : (
-          <div className="text-xs text-amber-700 dark:text-amber-400 font-semibold">
+          <div className="text-xs text-amber-700 dark:text-amber-400 font-semibold text-center sm:text-right">
             ✓ Final Available {currentLabels.unitSingular} Completed
           </div>
         )}

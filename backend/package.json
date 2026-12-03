@@ -5,6 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "start:balanced": "node clusterServer.js",
+    "start:admin": "node adminServer.js",
     "dev": "node --watch server.js",
     "seed": "node scripts/seed.js",
     "test": "jest --detectOpenHandles --forceExit"

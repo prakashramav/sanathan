@@ -265,7 +265,7 @@ export default function AudioBar() {
   };
 
   return (
-    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-11/12 max-w-2xl bg-[#1C1A18]/95 backdrop-blur-md text-white rounded-2xl shadow-2xl p-4 border border-amber-900/40 flex items-center justify-between gap-4">
+    <div className="fixed bottom-3 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-50 sm:w-11/12 max-w-2xl bg-[#1C1A18]/95 backdrop-blur-md text-white rounded-2xl shadow-2xl p-3 sm:p-4 border border-amber-900/40 flex items-center justify-between gap-2.5 sm:gap-4">
       <audio
         ref={audioRef}
         onEnded={() => {

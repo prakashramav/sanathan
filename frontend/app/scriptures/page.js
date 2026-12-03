@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { BookOpen, Search, ChevronRight, AlertCircle } from 'lucide-react';
 import { api, extractApiError } from '@/services/api';
+import OmLoader from '@/components/common/OmLoader';
 
 export default function ScriptureLibraryPage() {
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -97,22 +98,20 @@ export default function ScriptureLibraryPage() {
           ))}
         </div>
 
-        <div className="relative min-w-[260px]">
+        <div className="relative w-full sm:w-64 md:w-72 shrink-0">
           <input
             type="text"
             placeholder="Filter by title..."
             value={searchFilter}
             onChange={(e) => setSearchFilter(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 text-xs rounded-full bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-1 focus:ring-amber-500"
+            className="w-full pl-9 pr-3 py-2.5 text-xs rounded-full bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-1 focus:ring-amber-500"
           />
-          <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-2.5" />
+          <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-3" />
         </div>
       </div>
 
       {loading ? (
-        <div className="py-12 text-center text-xs text-stone-500 animate-pulse">
-          Loading scripture archive...
-        </div>
+        <OmLoader size="lg" message="Loading scripture archive..." />
       ) : filteredScriptures.length === 0 ? (
         <div className="p-10 text-center bg-white dark:bg-[#1A1816] border border-stone-200 dark:border-stone-800 rounded-2xl text-xs text-stone-500">
           No scriptures matched your selected category or filter.

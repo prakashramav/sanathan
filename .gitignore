@@ -28,3 +28,6 @@ backend/uploads/
 *.log
 *.pem
 *.key
+
+# Ignore Markdown documentation files
+*.md

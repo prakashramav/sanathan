@@ -13,13 +13,13 @@ export default function TypographyControls() {
   } = useReader();
 
   return (
-    <div className="bg-[#FAF6F0] dark:bg-[#1A1816] border border-stone-200 dark:border-stone-800 rounded-2xl p-4 shadow-sm mb-6 transition-all">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="bg-[#FAF6F0] dark:bg-[#1A1816] border border-stone-200 dark:border-stone-800 rounded-2xl p-3 sm:p-4 shadow-sm mb-6 transition-all">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
         {/* View & Font Scaling Controls */}
-        <div className="flex flex-wrap items-center gap-3 w-full justify-between">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full justify-between">
 
-          {/* View Mode (Side-by-Side vs Stacked) */}
-          <div className="hidden sm:flex items-center bg-stone-200 dark:bg-stone-800 rounded-lg p-0.5">
+          {/* View Mode (Side-by-Side on Tablet md+ vs Stacked) */}
+          <div className="hidden md:flex items-center bg-stone-200 dark:bg-stone-800 rounded-lg p-0.5">
             <button
               onClick={() => setViewMode('stacked')}
               className={`p-1.5 rounded-md text-xs transition-colors ${

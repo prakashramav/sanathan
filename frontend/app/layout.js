@@ -6,6 +6,12 @@ import Footer from '@/components/layout/Footer';
 import AudioBar from '@/components/reader/AudioBar';
 import RouteAccessGuard from '@/components/auth/RouteAccessGuard';
 
+export const viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
+
 export const metadata = {
   title: 'SANATANA DHARMA – Digital Scripture Library & Knowledge Platform',
   description: 'Preserving and studying authentic Sanskrit scriptures with verified translations in Sanskrit, Telugu, Hindi, and English.',

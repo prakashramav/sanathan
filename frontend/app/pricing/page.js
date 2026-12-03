@@ -67,10 +67,10 @@ export default function PricingPage() {
       </div>
 
       {/* Pricing Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
         
         {/* FREE PLAN */}
-        <div className="rounded-3xl border border-stone-200 dark:border-stone-800 p-8 bg-white dark:bg-[#1A1816] flex flex-col justify-between shadow-subtle space-y-6">
+        <div className="rounded-3xl border border-stone-200 dark:border-stone-800 p-6 sm:p-8 bg-white dark:bg-[#1A1816] flex flex-col justify-between shadow-subtle space-y-6">
           <div className="space-y-4">
             <h3 className="font-serif text-2xl font-bold text-stone-900 dark:text-stone-100">
               Sadhaka (Free)
@@ -94,10 +94,6 @@ export default function PricingPage() {
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-600 shrink-0" />
                 <span>Basic search and suggestions</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Daily authenticated Shloka</span>
               </li>
             </ul>
           </div>

@@ -23,6 +23,8 @@ const cookieSecure =
 
 const config = {
   port: parseInt(process.env.PORT || '5000', 10),
+  adminPort: parseInt(process.env.ADMIN_PORT || '5001', 10),
+  clusterWorkers: parseInt(process.env.CLUSTER_WORKERS || '0', 10),
   nodeEnv,
   clientUrl: process.env.CLIENT_URL || 'http://localhost:3000',
   corsAllowedOrigins: parseOrigins(process.env.CORS_ORIGINS),

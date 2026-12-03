@@ -32,6 +32,15 @@ body {
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 /* Custom scrollbar for authentic parchment feel */
 ::-webkit-scrollbar {
   width: 8px;
@@ -78,4 +87,70 @@ body {
 
 .sacred-glow {
   box-shadow: 0 0 25px -5px rgba(234, 88, 12, 0.15);
+}
+
+/* Animated Om logo loading aura and sacred mandala rings */
+@keyframes om-aura-pulse {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 0.95;
+  }
+}
+
+@keyframes om-symbol-breathe {
+  0%, 100% {
+    transform: scale(0.97);
+    text-shadow: 0 0 12px rgba(217, 119, 6, 0.25);
+  }
+  50% {
+    transform: scale(1.06);
+    text-shadow: 0 0 22px rgba(234, 88, 12, 0.55);
+  }
+}
+
+@keyframes om-ring-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes om-ring-counter {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+.om-loader-aura {
+  animation: om-aura-pulse 2.2s ease-in-out infinite;
+}
+
+.om-loader-symbol {
+  animation: om-symbol-breathe 2.2s ease-in-out infinite;
+}
+
+.om-loader-ring {
+  animation: om-ring-spin 6s linear infinite;
+}
+
+.om-loader-ring-inner {
+  animation: om-ring-counter 9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om-loader-aura,
+  .om-loader-symbol,
+  .om-loader-ring,
+  .om-loader-ring-inner {
+    animation: none;
+  }
 }
