@@ -1,4 +1,4 @@
-const { Bookmark, BookmarkCollection, PersonalNote, ReadingProgress, ReadingPlan, Passage, User, Scripture } = require('../models');
+const { Bookmark, BookmarkCollection, PersonalNote, ReadingProgress, ReadingPlan, Passage, Scripture } = require('../models');
 const { successResponse, errorResponse } = require('../utils/response');
 
 const PASSAGE_POPULATE = {
@@ -240,7 +240,7 @@ const deleteNote = async (req, res, next) => {
   }
 };
 
-// Reading Progress & Streak
+// Reading Progress
 const getReadingProgress = async (req, res, next) => {
   try {
     const progressList = await ReadingProgress.find({ userId: req.user._id })
@@ -249,14 +249,7 @@ const getReadingProgress = async (req, res, next) => {
       .populate('lastPassageId', 'passageNumber displayReference')
       .sort({ lastReadAt: -1 });
 
-    const user = await User.findById(req.user._id).select('readingStreak');
-    const streak = user?.readingStreak || {
-      currentStreak: 0,
-      longestStreak: 0,
-      lastActiveDate: null,
-    };
-
-    return successResponse(res, { progress: progressList, streak }, 'Reading progress retrieved.');
+    return successResponse(res, { progress: progressList }, 'Reading progress retrieved.');
   } catch (error) {
     next(error);
   }
@@ -356,47 +349,7 @@ const updateReadingProgress = async (req, res, next) => {
       ]);
     }
 
-    // Update daily reading streak when actively marking verses or chapters read
-    const user = await User.findById(req.user._id);
-    if (!user.readingStreak) {
-      user.readingStreak = { currentStreak: 0, longestStreak: 0, lastActiveDate: null };
-    }
-
-    let streakUpdated = false;
-    if (completed !== false) {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-
-      const lastActive = user.readingStreak.lastActiveDate ? new Date(user.readingStreak.lastActiveDate) : null;
-      if (lastActive) lastActive.setHours(0, 0, 0, 0);
-
-      if (!lastActive) {
-        user.readingStreak.currentStreak = 1;
-        user.readingStreak.longestStreak = 1;
-        user.readingStreak.lastActiveDate = new Date();
-        streakUpdated = true;
-      } else {
-        const diffDays = Math.round((today - lastActive) / (1000 * 60 * 60 * 24));
-        if (diffDays === 1) {
-          user.readingStreak.currentStreak += 1;
-          if (user.readingStreak.currentStreak > user.readingStreak.longestStreak) {
-            user.readingStreak.longestStreak = user.readingStreak.currentStreak;
-          }
-          user.readingStreak.lastActiveDate = new Date();
-          streakUpdated = true;
-        } else if (diffDays > 1) {
-          user.readingStreak.currentStreak = 1;
-          user.readingStreak.lastActiveDate = new Date();
-          streakUpdated = true;
-        }
-      }
-    }
-
-    if (streakUpdated) {
-      await user.save();
-    }
-
-    return successResponse(res, { progress, streak: user.readingStreak }, 'Reading checkpoint updated.');
+    return successResponse(res, { progress }, 'Reading checkpoint updated.');
   } catch (error) {
     next(error);
   }

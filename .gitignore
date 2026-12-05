@@ -20,6 +20,9 @@ coverage/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+vagdhenu-engine/
+ai-service/static_chant_cache/
+frontend/public/audio/chants/
 
 # Generated scripture download caches, quarantined uploads & local logs
 backend/storage/pilots/

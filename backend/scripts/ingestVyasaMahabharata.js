@@ -155,25 +155,6 @@ async function fetchAdhyayaSanskrit(parvaNum, adhyayaNum) {
   const rawWikitext = data.parse.wikitext['*'];
   const revid = data.parse.revid;
 
-  // Parse post-table Nilakantha Tippana (commentary) notes indexed by P-A-V
-  const tableEnd = rawWikitext.lastIndexOf('</table>');
-  const tippanaByVerse = {};
-  if (tableEnd !== -1) {
-    const afterTable = rawWikitext.slice(tableEnd + 8);
-    for (const line of afterTable.split(/\r?\n/)) {
-      const m = line.trim().match(/^(\d+)-(\d+)-(\d+)\s+(.+)$/);
-      if (m) {
-        const vNum = parseInt(m[3], 10);
-        const cleanedNote = m[4].replace(/'''?/g, '').trim();
-        if (cleanedNote) {
-          tippanaByVerse[vNum] = tippanaByVerse[vNum]
-            ? `${tippanaByVerse[vNum]}\n${cleanedNote}`
-            : cleanedNote;
-        }
-      }
-    }
-  }
-
   // Parse table rows: merge speaker rows (*x) with the following/surrounding verse, and group split a/b rows by verseNumber
   const rows = [...rawWikitext.matchAll(/<tr><td>([\s\S]*?)<td>([\s\S]*?)<\/tr>/gi)];
   const verseMap = new Map();
@@ -242,8 +223,6 @@ async function fetchAdhyayaSanskrit(parvaNum, adhyayaNum) {
       entry.distinctNums.length > 1
         ? [`Vulgate ${parvaNum}.${adhyayaNum}.${entry.distinctNums[0]}–${entry.distinctNums[entry.distinctNums.length - 1]}`]
         : [];
-    const note = tippanaByVerse[entry.verseNumber];
-
     verses.push({
       verse: entry.verseNumber,
       originalSourceVerseNumber:
@@ -256,21 +235,7 @@ async function fetchAdhyayaSanskrit(parvaNum, adhyayaNum) {
       sanskritText: combinedSanskrit,
       transliteration: devanagariToIAST(combinedSanskrit),
       teluguScript: devanagariToTeluguScript(combinedSanskrit),
-      commentaries: note
-        ? [
-            {
-              language: 'sa',
-              author: 'Nilakantha Chaturdhara (17th Century CE)',
-              tradition: 'Mahabharata Classical Tika',
-              workTitle: 'Bharatabhavadipa (Nilakantha Tippana)',
-              commentaryText: normalizeUnicodeNFC(note),
-              publisher: 'Sanskrit Wikisource (CC BY-SA 4.0)',
-              publicationYear: 1680,
-              copyrightStatus: 'PUBLIC_DOMAIN',
-              spdxLicenseId: 'CC-PD-Mark',
-            },
-          ]
-        : [],
+      commentaries: [],
     });
   }
 

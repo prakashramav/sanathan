@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  normalizeStreak,
   formatBookmarkItem,
   formatNoteItem,
   formatProgressItem,
@@ -10,26 +9,6 @@ import {
   parseTagInput,
   flattenScripturePassages,
 } from '../utils/dashboardHelpers.js';
-
-test('normalizeStreak defaults strictly to zero without static fallback values', () => {
-  assert.deepEqual(normalizeStreak(null), {
-    currentStreak: 0,
-    longestStreak: 0,
-    lastActiveDate: null,
-  });
-
-  assert.deepEqual(normalizeStreak({ currentStreak: 7, longestStreak: 14, lastActiveDate: '2026-11-27T00:00:00.000Z' }), {
-    currentStreak: 7,
-    longestStreak: 14,
-    lastActiveDate: '2026-11-27T00:00:00.000Z',
-  });
-
-  assert.deepEqual(normalizeStreak(undefined, { currentStreak: -2, longestStreak: 'abc' }), {
-    currentStreak: 0,
-    longestStreak: 0,
-    lastActiveDate: null,
-  });
-});
 
 test('formatBookmarkItem and filterBookmarksByCollection handle populated collections and uncategorized items', () => {
   const b1 = formatBookmarkItem({

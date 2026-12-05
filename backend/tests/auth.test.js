@@ -204,16 +204,13 @@ describe('Authentication, Cookies, CORS, Revocation & RBAC (/api/v1)', () => {
       ['get', '/api/v1/scriptures/bhagavad-gita'],
       ['get', '/api/v1/scriptures/bhagavad-gita/full'],
       ['get', '/api/v1/chapters/scripture/000000000000000000000001'],
-      ['get', '/api/v1/passages/daily/shloka'],
       ['get', '/api/v1/translations/passage/000000000000000000000001'],
       ['get', '/api/v1/search?q=karma'],
       ['get', '/api/v1/search/suggestions?q=ka'],
       ['get', '/api/v1/ai/languages'],
       ['get', '/api/v1/ai/tts/voices'],
       ['get', '/api/v1/ai/tts?text=om'],
-      ['post', '/api/v1/ai/chat'],
       ['post', '/api/v1/ai/translate-passage'],
-      ['post', '/api/v1/ai/reindex'],
     ];
 
     for (const [method, url] of unauthEndpoints) {
@@ -233,7 +230,6 @@ describe('Authentication, Cookies, CORS, Revocation & RBAC (/api/v1)', () => {
     const forbiddenForStandardUser = [
       ['get', '/api/v1/admin/analytics'],
       ['get', '/api/v1/admin/reviews'],
-      ['post', '/api/v1/ai/reindex'],
       ['post', '/api/v1/scriptures'],
       ['post', '/api/v1/translations'],
     ];

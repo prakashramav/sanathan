@@ -1,0 +1,284 @@
+import asyncio
+import base64
+import hashlib
+import json
+import logging
+import re
+import time
+import unicodedata
+from pathlib import Path
+from typing import Dict, Optional, Tuple
+from urllib.parse import urljoin
+
+import httpx
+
+from app.config import settings
+
+logger = logging.getLogger(__name__)
+
+_AI_SERVICE_ROOT = Path(__file__).resolve().parents[2]
+_SUPPORTED_EXTENSIONS = (".wav", ".mp3", ".ogg", ".flac")
+_DEFAULT_COOLDOWN_SECONDS = 60.0
+
+
+def canonical_chant_key(text: str) -> str:
+    """Compute a punctuation-insensitive hash key for caching Sanskrit verse chants."""
+    normalized = unicodedata.normalize("NFC", text or "").strip()
+    if not normalized:
+        return ""
+    stripped = re.sub(r"[\s।॥\|\.,:;!\?\u0964\u0965०-९\d\-–—'\"()\[\]]+", "", normalized).lower()
+    if not stripped:
+        return ""
+    return hashlib.sha256(stripped.encode("utf-8")).hexdigest()[:24]
+
+
+def prepare_vagdhenu_input(text: str) -> str:
+    """Clean trailing verse index numbers while preserving pāda structure for meter detection."""
+    cleaned = unicodedata.normalize("NFC", text or "").strip()
+    if not cleaned:
+        return ""
+    cleaned = cleaned.replace("\r\n", "\n")
+    cleaned = re.sub(r"॥\s*[\d०-९\-\.\s]+\s*॥", "॥", cleaned)
+    cleaned = re.sub(r"\|\|\s*[\d\-\.\s]+\s*\|\|", "॥", cleaned)
+    cleaned = re.sub(r"[ \t]+", " ", cleaned)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip()
+    return cleaned[:1500]
+
+
+def sniff_audio_media_type(data: bytes, filename_hint: Optional[str] = None) -> Tuple[str, str]:
+    """Identify WAV/MP3/OGG/FLAC MIME type and file extension from audio bytes."""
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WAVE":
+        return "audio/wav", ".wav"
+    if data.startswith(b"OggS"):
+        return "audio/ogg", ".ogg"
+    if data.startswith(b"fLaC"):
+        return "audio/flac", ".flac"
+    if data.startswith(b"ID3") or (len(data) >= 2 and data[0] == 0xFF and (data[1] & 0xE0) == 0xE0):
+        return "audio/mpeg", ".mp3"
+
+    hint = (filename_hint or "").lower()
+    if hint.endswith(".wav"):
+        return "audio/wav", ".wav"
+    if hint.endswith(".ogg"):
+        return "audio/ogg", ".ogg"
+    if hint.endswith(".flac"):
+        return "audio/flac", ".flac"
+    return "audio/mpeg", ".mp3"
+
+
+class VagdhenuClient:
+    """Client + local cache for IISc Vāgdhenu meter-aware Sanskrit verse recitation."""
+
+    def __init__(
+        self,
+        base_url: Optional[str] = None,
+        hf_token: Optional[str] = None,
+        audio_dir: Optional[str] = None,
+        timeout_seconds: Optional[float] = None,
+    ):
+        self.base_url: str = (base_url if base_url is not None else (settings.vagdhenu_url or "")).strip().rstrip("/")
+        self.hf_token: Optional[str] = hf_token if hf_token is not None else settings.vagdhenu_hf_token
+        self.audio_dir_setting: str = audio_dir if audio_dir is not None else settings.vagdhenu_audio_dir
+        self.timeout_seconds: float = float(
+            timeout_seconds if timeout_seconds is not None else settings.vagdhenu_timeout_seconds
+        )
+        self._cooldown_until: float = 0.0
+        self._inflight: Dict[str, asyncio.Future] = {}
+
+    @property
+    def audio_dir(self) -> Path:
+        raw = Path(self.audio_dir_setting or "./static_chant_cache")
+        if raw.is_absolute():
+            return raw
+        return (_AI_SERVICE_ROOT / raw).resolve()
+
+    def is_remote_configured(self) -> bool:
+        return bool(self.base_url)
+
+    def cached_count(self) -> int:
+        cache_dir = self.audio_dir
+        if not cache_dir.is_dir():
+            return 0
+        count = 0
+        for ext in _SUPPORTED_EXTENSIONS:
+            count += sum(1 for p in cache_dir.glob(f"*{ext}") if p.is_file() and p.stat().st_size > 64)
+        return count
+
+    def _auth_headers(self) -> Dict[str, str]:
+        if self.hf_token and self.hf_token.strip():
+            return {"Authorization": f"Bearer {self.hf_token.strip()}"}
+        return {}
+
+    def get_cached_audio(self, text: str) -> Optional[Tuple[bytes, str, str]]:
+        key = canonical_chant_key(text)
+        if not key:
+            return None
+        cache_dir = self.audio_dir
+        if not cache_dir.is_dir():
+            return None
+        for ext in _SUPPORTED_EXTENSIONS:
+            candidate = cache_dir / f"{key}{ext}"
+            if candidate.is_file() and candidate.stat().st_size > 64:
+                try:
+                    data = candidate.read_bytes()
+                    media_type, _ = sniff_audio_media_type(data, candidate.name)
+                    return data, media_type, "vagdhenu-chant"
+                except OSError as exc:
+                    logger.warning("Failed reading cached Vagdhenu file %s: %s", candidate, exc)
+        return None
+
+    def save_cached_audio(self, text: str, data: bytes, filename_hint: Optional[str] = None) -> Optional[Path]:
+        key = canonical_chant_key(text)
+        if not key or len(data) <= 64:
+            return None
+        _, ext = sniff_audio_media_type(data, filename_hint)
+        cache_dir = self.audio_dir
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        target = cache_dir / f"{key}{ext}"
+        tmp_path = cache_dir / f".{key}.tmp"
+        tmp_path.write_bytes(data)
+        tmp_path.replace(target)
+        return target
+
+    def _resolve_file_url(self, file_obj: object) -> Optional[str]:
+        if isinstance(file_obj, str):
+            return file_obj if file_obj.startswith("http") else f"{self.base_url}/gradio_api/file={file_obj.lstrip('/')}"
+        if not isinstance(file_obj, dict):
+            return None
+        direct_url = file_obj.get("url")
+        if isinstance(direct_url, str) and direct_url.strip():
+            if direct_url.startswith("http"):
+                return direct_url
+            return urljoin(f"{self.base_url}/", direct_url.lstrip("/"))
+        path = file_obj.get("path")
+        if isinstance(path, str) and path.strip():
+            return f"{self.base_url}/gradio_api/file={path.lstrip('/')}"
+        return None
+
+    async def _download_audio_bytes(self, client: httpx.AsyncClient, url: str) -> Tuple[bytes, Optional[str]]:
+        resp = await client.get(url, headers=self._auth_headers())
+        resp.raise_for_status()
+        data = resp.content
+        if len(data) <= 64:
+            raise RuntimeError("Vagdhenu downloaded audio file was empty.")
+        return data, url
+
+    async def _call_remote_synthesize(
+        self, prepared_text: str, meter_choice: str, seed: int
+    ) -> Tuple[bytes, str, str]:
+        headers = self._auth_headers()
+        async with httpx.AsyncClient(timeout=self.timeout_seconds, follow_redirects=True) as client:
+            if self.base_url.endswith("/synthesize") and "/gradio_api/" not in self.base_url:
+                resp = await client.post(
+                    self.base_url,
+                    json={"text": prepared_text, "meter_choice": meter_choice, "seed": seed},
+                    headers=headers,
+                )
+                resp.raise_for_status()
+                ctype = (resp.headers.get("content-type") or "").lower()
+                if ctype.startswith("audio/") or resp.content[:4] in (b"RIFF", b"OggS", b"fLaC"):
+                    data = resp.content
+                    hint = None
+                else:
+                    payload = resp.json()
+                    if payload.get("audio_base64"):
+                        data = base64.b64decode(payload["audio_base64"])
+                        hint = payload.get("filename")
+                    elif payload.get("url"):
+                        data, hint = await self._download_audio_bytes(client, payload["url"])
+                    else:
+                        raise RuntimeError("Unsupported custom Vagdhenu response payload.")
+                media_type, _ = sniff_audio_media_type(data, hint)
+                return data, media_type, "vagdhenu-chant"
+
+            # Standard Gradio 4/5/6 queue-less HTTP + SSE contract (/gradio_api/call/synthesize)
+            call_url = f"{self.base_url}/gradio_api/call/synthesize"
+            init_resp = await client.post(
+                call_url,
+                json={"data": [prepared_text, meter_choice, seed]},
+                headers=headers,
+            )
+            init_resp.raise_for_status()
+            event_id = init_resp.json().get("event_id")
+            if not event_id:
+                raise RuntimeError("Vagdhenu Gradio API did not return event_id.")
+
+            sse_url = f"{call_url}/{event_id}"
+            file_url: Optional[str] = None
+            current_event = ""
+            async with client.stream("GET", sse_url, headers=headers) as sse_resp:
+                sse_resp.raise_for_status()
+                async for line in sse_resp.aiter_lines():
+                    stripped = line.strip()
+                    if not stripped:
+                        continue
+                    if stripped.startswith("event:"):
+                        current_event = stripped.split(":", 1)[1].strip().lower()
+                        if current_event == "error":
+                            raise RuntimeError("Vagdhenu remote Space returned error event.")
+                    elif stripped.startswith("data:") and current_event == "complete":
+                        raw_json = stripped.split(":", 1)[1].strip()
+                        parsed = json.loads(raw_json)
+                        if isinstance(parsed, list) and parsed:
+                            file_url = self._resolve_file_url(parsed[0])
+                        break
+
+            if not file_url:
+                raise RuntimeError("Vagdhenu SSE stream completed without output audio URL.")
+
+            data, hint = await self._download_audio_bytes(client, file_url)
+            media_type, _ = sniff_audio_media_type(data, hint)
+            return data, media_type, "vagdhenu-chant"
+
+    async def synthesize_sanskrit(
+        self,
+        text: str,
+        meter_choice: str = "__auto__",
+        seed: int = 60,
+    ) -> Optional[Tuple[bytes, str, str]]:
+        """Return Vāgdhenu Sanskrit chant bytes from local disk cache or configured GPU server."""
+        cached = self.get_cached_audio(text)
+        if cached is not None:
+            return cached
+
+        if not self.is_remote_configured():
+            return None
+
+        now = time.monotonic()
+        if now < self._cooldown_until:
+            return None
+
+        prepared = prepare_vagdhenu_input(text)
+        key = canonical_chant_key(text)
+        if not prepared or not key:
+            return None
+
+        inflight = self._inflight.get(key)
+        if inflight is not None:
+            return await asyncio.shield(inflight)
+
+        loop = asyncio.get_running_loop()
+        future: asyncio.Future = loop.create_future()
+        self._inflight[key] = future
+
+        try:
+            audio_bytes, media_type, voice_label = await self._call_remote_synthesize(
+                prepared_text=prepared, meter_choice=meter_choice, seed=seed
+            )
+            _, ext = sniff_audio_media_type(audio_bytes)
+            self.save_cached_audio(text, audio_bytes, filename_hint=f"{key}{ext}")
+            result = (audio_bytes, media_type, voice_label)
+            if not future.done():
+                future.set_result(result)
+            return result
+        except Exception as exc:
+            self._cooldown_until = time.monotonic() + _DEFAULT_COOLDOWN_SECONDS
+            logger.warning("Vagdhenu unavailable; falling back to Indian Neural TTS: %s", exc)
+            if not future.done():
+                future.set_result(None)
+            return None
+        finally:
+            self._inflight.pop(key, None)
+
+
+vagdhenu_client = VagdhenuClient()

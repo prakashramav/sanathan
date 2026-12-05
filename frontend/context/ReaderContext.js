@@ -4,26 +4,24 @@ import React, { createContext, useContext, useState, useEffect, useRef, useCallb
 import { useAuth } from '@/context/AuthContext';
 import {
   applyPassageReadChange,
+  clearInMemoryReadStates,
   loadLocalReadState,
   mergeServerProgressIntoReadState,
   saveLocalReadState,
 } from '@/utils/readingProgress';
+import {
+  clearInMemoryReaderCaches,
+  getInMemoryAiTranslations,
+  getInMemoryReaderPrefs,
+  purgeSanatanaLocalStorage,
+  setInMemoryAiTranslations,
+  setInMemoryReaderPrefs,
+} from '@/utils/readerMemoryCache';
 
 const ReaderContext = createContext(null);
-const AI_CACHE_STORAGE_KEY = 'sanatana_ai_trans_cache';
-const AI_CACHE_MAX_ENTRIES = 250;
 
 function persistAiTranslationsCache(cacheObj) {
-  try {
-    const entries = Object.entries(cacheObj || {});
-    const trimmed =
-      entries.length > AI_CACHE_MAX_ENTRIES
-        ? Object.fromEntries(entries.slice(entries.length - AI_CACHE_MAX_ENTRIES))
-        : cacheObj;
-    localStorage.setItem(AI_CACHE_STORAGE_KEY, JSON.stringify(trimmed));
-  } catch (e) {
-    // Ignore storage quota errors gracefully
-  }
+  setInMemoryAiTranslations(cacheObj);
 }
 
 export function ReaderProvider({ children }) {
@@ -49,36 +47,29 @@ export function ReaderProvider({ children }) {
   const [readState, setReadState] = useState({ passages: [], chaptersBySlug: {} });
 
   useEffect(() => {
-    const saved = localStorage.getItem('sanatana_reader_prefs');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed.scriptMode) setScriptMode(parsed.scriptMode);
-        if (parsed.aiTargetLanguage !== undefined) setAiTargetLanguage(parsed.aiTargetLanguage);
-        if (parsed.viewMode) setViewMode(parsed.viewMode);
-        if (parsed.fontSize) setFontSize(parsed.fontSize);
-        if (parsed.lineHeight) setLineHeight(parsed.lineHeight);
-      } catch (e) {
-        console.warn('Could not parse reader preferences', e);
-      }
-    }
-    try {
-      const savedCache = localStorage.getItem(AI_CACHE_STORAGE_KEY);
-      if (savedCache) {
-        const parsedCache = JSON.parse(savedCache);
-        if (parsedCache && typeof parsedCache === 'object') {
-          setAiTranslations(parsedCache);
-        }
-      }
-    } catch (e) {
-      console.warn('Could not parse cached AI translations', e);
+    purgeSanatanaLocalStorage();
+    const savedPrefs = getInMemoryReaderPrefs();
+    if (savedPrefs.scriptMode) setScriptMode(savedPrefs.scriptMode);
+    if (savedPrefs.aiTargetLanguage !== undefined) setAiTargetLanguage(savedPrefs.aiTargetLanguage);
+    if (savedPrefs.viewMode) setViewMode(savedPrefs.viewMode);
+    if (savedPrefs.fontSize) setFontSize(savedPrefs.fontSize);
+    if (savedPrefs.lineHeight) setLineHeight(savedPrefs.lineHeight);
+
+    const savedCache = getInMemoryAiTranslations();
+    if (savedCache && Object.keys(savedCache).length > 0) {
+      setAiTranslations(savedCache);
     }
   }, []);
 
   // Automatically align reader translation language & script with logged-in user profile preferences
   useEffect(() => {
     if (!user) {
-      lastProfilePrefKeyRef.current = '';
+      if (lastProfilePrefKeyRef.current) {
+        lastProfilePrefKeyRef.current = '';
+        clearInMemoryReaderCaches();
+        clearInMemoryReadStates();
+        setAiTranslations({});
+      }
       return;
     }
     const prefLang = user.preferences?.preferredLanguage || '';
@@ -147,19 +138,15 @@ export function ReaderProvider({ children }) {
   );
 
   const savePreferences = (newPrefs) => {
-    try {
-      const merged = {
-        scriptMode,
-        aiTargetLanguage,
-        viewMode,
-        fontSize,
-        lineHeight,
-        ...newPrefs,
-      };
-      localStorage.setItem('sanatana_reader_prefs', JSON.stringify(merged));
-    } catch (e) {
-      console.warn('Could not save reader preferences', e);
-    }
+    const merged = {
+      scriptMode,
+      aiTargetLanguage,
+      viewMode,
+      fontSize,
+      lineHeight,
+      ...newPrefs,
+    };
+    setInMemoryReaderPrefs(merged);
   };
 
   const cacheAiTranslation = useCallback((passageKey, langCode, translationObj) => {

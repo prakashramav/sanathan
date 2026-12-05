@@ -105,7 +105,6 @@ describe('UserDashboardPage UI Integration', () => {
                 lastReadAt: '2026-11-27T05:00:00.000Z',
               },
             ],
-            streak: { currentStreak: 5, longestStreak: 9 },
           },
         };
       }
@@ -155,7 +154,7 @@ describe('UserDashboardPage UI Integration', () => {
       if (endpoint === '/user/bookmarks') return { success: true, data: { bookmarks: [SAMPLE_BOOKMARK] } };
       if (endpoint === '/user/collections') return { success: true, data: { collections: [] } };
       if (endpoint === '/user/notes') return { success: true, data: { notes: [SAMPLE_NOTE] } };
-      if (endpoint === '/user/progress') return { success: true, data: { progress: [], streak: { currentStreak: 0, longestStreak: 0 } } };
+      if (endpoint === '/user/progress') return { success: true, data: { progress: [] } };
       if (endpoint === '/user/reading-plans') return { success: true, data: { plans: [] } };
       if (endpoint === '/scriptures') return { success: true, data: { scriptures: [{ _id: 'sc-bg', title: 'Bhagavad Gita', slug: 'bhagavad-gita' }] } };
       if (endpoint === '/scriptures/bhagavad-gita/full') {

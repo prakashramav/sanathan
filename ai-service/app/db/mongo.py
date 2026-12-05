@@ -3,12 +3,15 @@ from bson import ObjectId
 from datetime import datetime, timezone
 from typing import Optional, Dict, Any, List
 from app.config import settings
+import json
 import logging
+import os
+import re
 
 logger = logging.getLogger(__name__)
 
-# Core study scriptures prioritized for fast in-memory Qdrant startup indexing
-CORE_RAG_SLUGS = [
+# Core study scriptures prioritized by default in corpus pre-translation
+CORE_CORPUS_SLUGS = [
     "bhagavad-gita",
     "isha-upanishad",
     "rigveda",
@@ -18,11 +21,21 @@ CORE_RAG_SLUGS = [
     "mandukya-upanishad",
 ]
 
+_FALLBACK_FILES = ("isha-upanishad.json", "bhagavad-gita-core.json", "rigveda-samhita.json")
+
+
+def _normalize_ref_key(reference: str) -> str:
+    text = (reference or "").strip().lower()
+    text = re.sub(r"bhagavad\s*gita", "bg", text)
+    text = text.replace("gita", "bg")
+    return text.replace(" ", "").replace(".", "")
+
 
 class MongoRepository:
     def __init__(self):
         self.client = MongoClient(settings.mongodb_uri, serverSelectionTimeoutMS=2500)
         self.db = self.client.get_database()
+        self._fallback_by_ref: Optional[Dict[str, Dict[str, Any]]] = None
 
     def _enrich_passages(
         self,
@@ -147,47 +160,66 @@ class MongoRepository:
             })
         return enriched
 
-    def get_all_passages(self, max_passages: int = 350):
-        """Retrieve a bounded set of published passages for in-memory vector indexing."""
-        try:
-            scriptures_list = list(self.db.scriptures.find({"status": "PUBLISHED"}))
-            scriptures = {str(s["_id"]): s for s in scriptures_list}
-            if not scriptures:
-                return []
+    def _load_fallback_passages(self) -> Dict[str, Dict[str, Any]]:
+        if self._fallback_by_ref is not None:
+            return self._fallback_by_ref
 
-            total_count = self.db.passages.estimated_document_count()
-            if total_count <= max_passages:
-                passages = list(self.db.passages.find({"status": "PUBLISHED"}).limit(max_passages))
-                return self._enrich_passages(passages, scriptures=scriptures)
-
-            # Large corpus guard: explicitly ensure foundational verses & core study chapters are indexed
-            passages: List[Dict[str, Any]] = []
-            seen_ids = set()
-
-            for key_ref in ["BG 2.47", "BG 2.48", "BG 2.20", "RV 3.62.10", "Isha Up. 1", "Isha Up. 12"]:
-                doc = self.db.passages.find_one({"displayReference": key_ref, "status": "PUBLISHED"})
-                if doc and doc["_id"] not in seen_ids:
-                    seen_ids.add(doc["_id"])
-                    passages.append(doc)
-
-            slug_map = {s.get("slug"): s["_id"] for s in scriptures_list}
-            for slug in CORE_RAG_SLUGS:
-                s_obj = slug_map.get(slug)
-                if not s_obj:
+        by_ref: Dict[str, Dict[str, Any]] = {}
+        scriptures_dir = os.path.join(os.path.dirname(__file__), "..", "..", "..", "data", "scriptures")
+        if os.path.exists(scriptures_dir):
+            for fname in _FALLBACK_FILES:
+                fpath = os.path.join(scriptures_dir, fname)
+                if not os.path.exists(fpath):
                     continue
-                remaining = max_passages - len(passages)
-                if remaining <= 0:
-                    break
-                batch_limit = min(60, remaining)
-                for p in self.db.passages.find({"scriptureId": s_obj, "status": "PUBLISHED"}).limit(batch_limit):
-                    if p["_id"] not in seen_ids:
-                        seen_ids.add(p["_id"])
-                        passages.append(p)
+                with open(fpath, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                scrip = data.get("scripture", {})
+                ed = data.get("edition", {})
+                for ch in data.get("chapters", []):
+                    for p in ch.get("passages", []):
+                        disp_ref = str(p.get("displayReference", ""))
+                        if not disp_ref:
+                            continue
+                        by_ref[_normalize_ref_key(disp_ref)] = {
+                            "displayReference": disp_ref,
+                            "passageNumber": p.get("passageNumber", 1),
+                            "passageType": p.get("passageType", "Shloka"),
+                            "sanskritText": p.get("sanskritText", ""),
+                            "transliteration": p.get("transliteration", ""),
+                            "teluguScript": p.get("teluguScript", ""),
+                            "meter": p.get("meter", ""),
+                            "deity": p.get("deity", ""),
+                            "rishi": p.get("rishi", ""),
+                            "verificationStatus": ed.get("verificationStatus", "VERIFIED"),
+                            "scripture": scrip.get("title", ""),
+                            "scriptureTransliterated": scrip.get("transliteratedTitle", ""),
+                            "scriptureSanskrit": scrip.get("sanskritTitle", ""),
+                            "scriptureSlug": scrip.get("slug", ""),
+                            "chapterNumber": ch.get("chapterNumber", 1),
+                            "chapterTitle": ch.get("title", ""),
+                            "edition": {
+                                "name": ed.get("name", "Standard Critical Edition"),
+                                "editor": ed.get("editor", ""),
+                                "publisher": ed.get("publisher", ""),
+                                "publicationYear": ed.get("publicationYear"),
+                                "copyrightStatus": ed.get("copyrightStatus", "PUBLIC_DOMAIN"),
+                                "spdxLicenseId": ed.get("spdxLicenseId", "CC-PD-Mark"),
+                            },
+                            "wordByWordMeaning": p.get("wordByWordMeaning", []),
+                            "translations": p.get("translations", []),
+                            "commentaries": p.get("commentaries", []),
+                        }
 
-            return self._enrich_passages(passages, scriptures=scriptures)
-        except Exception as e:
-            logger.warning(f"MongoDB fetch notice (using JSON scripture corpus fallback): {e}")
-            return []
+        self._fallback_by_ref = by_ref
+        return by_ref
+
+    def get_fallback_passage_by_reference(self, reference: str) -> Optional[Dict[str, Any]]:
+        """Resolve curated local JSON corpus passages when MongoDB is unavailable."""
+        key = _normalize_ref_key(reference)
+        if not key:
+            return None
+        fallback_map = self._load_fallback_passages()
+        return fallback_map.get(key)
 
     def get_passage_by_id_or_ref(
         self,

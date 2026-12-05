@@ -3,16 +3,16 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { api, extractApiError, subscribeUnauthorized } from '@/services/api';
 import { deriveAuthFlags, isSessionInvalidationEvent } from '@/utils/authHelpers';
+import { clearInMemoryReaderCaches, purgeSanatanaLocalStorage } from '@/utils/readerMemoryCache';
+import { clearInMemoryReadStates } from '@/utils/readingProgress';
 
 const AuthContext = createContext(null);
 
-function clearLegacyBrowserAuthStorage() {
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  try {
-    window.localStorage.removeItem('sanatana_token');
-    window.localStorage.removeItem('sanatana_user');
-  } catch {
-    // Ignore storage access errors in restricted privacy contexts
+function clearLegacyBrowserAuthStorage({ clearMemory = false } = {}) {
+  purgeSanatanaLocalStorage();
+  if (clearMemory) {
+    clearInMemoryReaderCaches();
+    clearInMemoryReadStates();
   }
 }
 
@@ -54,7 +54,7 @@ export function AuthProvider({ children }) {
     const unsubscribe = subscribeUnauthorized((event) => {
       const wasSignedIn = Boolean(userRef.current);
       setUser(null);
-      clearLegacyBrowserAuthStorage();
+      clearLegacyBrowserAuthStorage({ clearMemory: true });
       if (isSessionInvalidationEvent(event, wasSignedIn)) {
         setSessionExpired(true);
       }
@@ -120,7 +120,7 @@ export function AuthProvider({ children }) {
     }
     setUser(null);
     setSessionExpired(false);
-    clearLegacyBrowserAuthStorage();
+    clearLegacyBrowserAuthStorage({ clearMemory: true });
   };
 
   const clearSessionExpired = useCallback(() => {

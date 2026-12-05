@@ -14,7 +14,6 @@ import {
   MessageSquare,
   RotateCcw,
   Users,
-  BookPlus,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { api, extractApiError } from '@/services/api';
@@ -22,10 +21,8 @@ import OmLoader from '@/components/common/OmLoader';
 import {
   hasEditorialAccess,
   hasFullAdminAccess,
-  BOOK_SUGGESTION_STATUSES,
   normalizeAdminMetrics,
   normalizeUserStats,
-  formatBookSuggestionItem,
   formatReviewItem,
   formatAuditLogItem,
   validateDecisionInput,
@@ -53,18 +50,6 @@ export default function AdminCmsPage() {
   const [reviews, setReviews] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [pendingBatches, setPendingBatches] = useState([]);
-  const [suggestions, setSuggestions] = useState([]);
-  const [suggestionCounts, setSuggestionCounts] = useState({
-    NEW: 0,
-    UNDER_REVIEW: 0,
-    PLANNED: 0,
-    ADDED: 0,
-    DECLINED: 0,
-    total: 0,
-  });
-  const [suggestionFilter, setSuggestionFilter] = useState('ALL');
-  const [suggestionNoteDrafts, setSuggestionNoteDrafts] = useState({});
-  const [updatingSuggestionId, setUpdatingSuggestionId] = useState('');
   const [batchApprovalNote, setBatchApprovalNote] = useState('Verified Sanskrit, English, Telugu, and Hindi sources for publication.');
   const [confirmBatchId, setConfirmBatchId] = useState('');
   const [approvingBatchId, setApprovingBatchId] = useState('');
@@ -88,14 +73,13 @@ export default function AdminCmsPage() {
       api.get('/admin/analytics'),
       api.get(`/admin/reviews?status=${encodeURIComponent(statusFilter)}`),
       api.get('/admin/ingestion/batches').catch(() => ({ success: false })),
-      api.get(`/admin/suggestions?status=${encodeURIComponent(suggestionFilter)}`).catch(() => ({ success: false })),
     ];
 
     if (canViewFullAudit) {
       requests.push(api.get('/admin/audit-logs?page=1&limit=25'));
     }
 
-    const [anRes, revRes, batchRes, suggRes, auditRes] = await Promise.all(requests);
+    const [anRes, revRes, batchRes, auditRes] = await Promise.all(requests);
     const errors = [];
 
     if (anRes.success && anRes.data) {
@@ -134,15 +118,6 @@ export default function AdminCmsPage() {
       setPendingBatches([]);
     }
 
-    if (suggRes?.success && Array.isArray(suggRes.data?.suggestions)) {
-      setSuggestions(suggRes.data.suggestions.map(formatBookSuggestionItem));
-      if (suggRes.data.countsByStatus) {
-        setSuggestionCounts(suggRes.data.countsByStatus);
-      }
-    } else {
-      setSuggestions([]);
-    }
-
     if (canViewFullAudit && auditRes) {
       if (auditRes.success && Array.isArray(auditRes.data?.logs)) {
         setAuditLogs(auditRes.data.logs.map(formatAuditLogItem));
@@ -156,43 +131,13 @@ export default function AdminCmsPage() {
     }
 
     setLoadingData(false);
-  }, [canReview, canViewFullAudit, statusFilter, suggestionFilter]);
+  }, [canReview, canViewFullAudit, statusFilter]);
 
   useEffect(() => {
     if (!authLoading && canReview) {
       loadAdminData();
     }
   }, [authLoading, canReview, loadAdminData]);
-
-  const handleSuggestionStatusUpdate = async (suggestion, nextStatus) => {
-    if (!canViewFullAudit || !suggestion?.id) return;
-    setUpdatingSuggestionId(suggestion.id);
-    setActionBanner(null);
-
-    const noteDraft =
-      suggestionNoteDrafts[suggestion.id] !== undefined
-        ? suggestionNoteDrafts[suggestion.id]
-        : suggestion.adminNotes || '';
-
-    const res = await api.patch(`/admin/suggestions/${suggestion.id}`, {
-      status: nextStatus,
-      adminNotes: noteDraft.trim(),
-    });
-
-    if (res.success) {
-      setActionBanner({
-        type: 'success',
-        message: `Book suggestion "${suggestion.bookTitle}" updated to ${nextStatus}.`,
-      });
-      await loadAdminData();
-    } else {
-      setActionBanner({
-        type: 'error',
-        message: extractApiError(res, 'Could not update book suggestion status.'),
-      });
-    }
-    setUpdatingSuggestionId('');
-  };
 
   const handleDecision = async (review, decision) => {
     const rawComments = commentDrafts[review.id] ?? '';
@@ -442,9 +387,9 @@ export default function AdminCmsPage() {
         </div>
       </div>
 
-      {/* Reader Users Count & Book Requests Overview (Admin Role) */}
+      {/* Reader Users Count Overview (Admin Role) */}
       {canViewFullAudit && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
           <div className="p-5 rounded-2xl bg-white dark:bg-[#1A1816] border border-emerald-200/80 dark:border-emerald-900/50 space-y-1">
             <p className="text-xs text-stone-500 font-medium flex items-center gap-1.5">
               <Users className="w-3.5 h-3.5 text-emerald-600" />
@@ -475,19 +420,6 @@ export default function AdminCmsPage() {
             </p>
             <p className="text-[11px] text-stone-500">
               Editorial: {userStats.editorialUsers} • Admins: {userStats.adminUsers}
-            </p>
-          </div>
-
-          <div className="p-5 rounded-2xl bg-white dark:bg-[#1A1816] border border-amber-200/80 dark:border-amber-900/50 space-y-1">
-            <p className="text-xs text-stone-500 font-medium flex items-center gap-1.5">
-              <BookPlus className="w-3.5 h-3.5 text-amber-600" />
-              <span>Reader Book Suggestions</span>
-            </p>
-            <p className="text-2xl font-bold text-amber-600 font-mono">
-              {userStats.openBookSuggestions}
-            </p>
-            <p className="text-[11px] text-stone-500">
-              {userStats.totalBookSuggestions} total requests submitted
             </p>
           </div>
         </div>
@@ -758,148 +690,6 @@ export default function AdminCmsPage() {
                       {rev.decidedAt && (
                         <span>Decided {new Date(rev.decidedAt).toLocaleString()}</span>
                       )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Reader Book Suggestions Inbox */}
-      <div className="space-y-4 pt-6 border-t border-stone-200 dark:border-stone-800">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="font-serif text-xl font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
-              <BookPlus className="w-5 h-5 text-amber-600" />
-              <span>Reader Book Suggestions ({suggestionCounts.total || suggestions.length})</span>
-            </h2>
-            <p className="text-xs text-stone-500">
-              Review scripture and book requests submitted by readers across the Library and Contact pages.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {BOOK_SUGGESTION_STATUSES.map((st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setSuggestionFilter(st)}
-                className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
-                  suggestionFilter === st
-                    ? 'bg-amber-600 text-white border-amber-600'
-                    : 'bg-white dark:bg-[#1A1816] text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-700 hover:border-amber-500'
-                }`}
-              >
-                {st.replace('_', ' ')}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {suggestions.length === 0 ? (
-          <div className="p-6 rounded-xl bg-stone-50 dark:bg-stone-800/30 border border-stone-200/60 dark:border-stone-800 text-xs text-stone-500">
-            No reader book suggestions match this filter yet.
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {suggestions.map((sug) => {
-              const isBusySug = updatingSuggestionId === sug.id;
-              return (
-                <div
-                  key={sug.id}
-                  className="p-5 rounded-2xl bg-white dark:bg-[#1A1816] border border-stone-200 dark:border-stone-800 shadow-card space-y-3 text-xs"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-serif text-base font-bold text-stone-900 dark:text-stone-100">
-                          {sug.bookTitle}
-                        </span>
-                        <span className="px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-[11px] font-semibold">
-                          {sug.category}
-                        </span>
-                        <span className="px-2 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-mono text-[11px]">
-                          Lang: {sug.preferredLanguage}
-                        </span>
-                      </div>
-                      <p className="text-stone-500">
-                        Requested by <strong>{sug.submitterName}</strong>
-                        {sug.submitterEmail ? ` (${sug.submitterEmail})` : ''}
-                        {sug.authorOrTradition ? ` • Author/Tradition: ${sug.authorOrTradition}` : ''}
-                      </p>
-                    </div>
-
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-200">
-                      {sug.status}
-                    </span>
-                  </div>
-
-                  {sug.reason && (
-                    <p className="p-3 rounded-xl bg-[#FAF6F0] dark:bg-[#141211] text-stone-700 dark:text-stone-300">
-                      {sug.reason}
-                    </p>
-                  )}
-
-                  {sug.sourceLinkOrEdition && (
-                    <p className="text-[11px] text-stone-500 font-mono">
-                      Edition / Reference: {sug.sourceLinkOrEdition}
-                    </p>
-                  )}
-
-                  {canViewFullAudit && (
-                    <div className="pt-2 border-t border-stone-100 dark:border-stone-800 space-y-2">
-                      <input
-                        type="text"
-                        value={
-                          suggestionNoteDrafts[sug.id] !== undefined
-                            ? suggestionNoteDrafts[sug.id]
-                            : sug.adminNotes
-                        }
-                        onChange={(e) =>
-                          setSuggestionNoteDrafts((prev) => ({
-                            ...prev,
-                            [sug.id]: e.target.value,
-                          }))
-                        }
-                        placeholder="Admin notes (optional)..."
-                        className="w-full rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 py-1.5 text-xs"
-                      />
-                      <div className="flex flex-wrap items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          disabled={isBusySug}
-                          onClick={() => handleSuggestionStatusUpdate(sug, 'UNDER_REVIEW')}
-                          className="px-3 py-1 rounded-lg border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 font-semibold disabled:opacity-50"
-                        >
-                          Under Review
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isBusySug}
-                          onClick={() => handleSuggestionStatusUpdate(sug, 'PLANNED')}
-                          className="px-3 py-1 rounded-lg border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 font-semibold disabled:opacity-50"
-                        >
-                          Mark Planned
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isBusySug}
-                          onClick={() => handleSuggestionStatusUpdate(sug, 'ADDED')}
-                          className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold disabled:opacity-50"
-                        >
-                          Mark Added
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isBusySug}
-                          onClick={() => handleSuggestionStatusUpdate(sug, 'DECLINED')}
-                          className="px-3 py-1 rounded-lg border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 font-semibold disabled:opacity-50"
-                        >
-                          Decline
-                        </button>
-                      </div>
                     </div>
                   )}
                 </div>

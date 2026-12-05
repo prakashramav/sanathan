@@ -46,20 +46,6 @@ const authLimiter = rateLimit({
   },
 });
 
-const aiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 60, // Limit AI RAG endpoints to prevent abuse
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    success: false,
-    error: {
-      code: 'AI_RATE_LIMIT_EXCEEDED',
-      message: 'Too many AI queries from this IP. Please wait before submitting additional scripture queries.',
-    },
-  },
-});
-
 const aiReaderLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: isProduction ? 360 : 1200, // Support chapter-wide verse auto-translation & voice narration smoothly
@@ -88,4 +74,4 @@ const searchLimiter = rateLimit({
   },
 });
 
-module.exports = { apiLimiter, adminLimiter, authLimiter, aiLimiter, aiReaderLimiter, searchLimiter };
+module.exports = { apiLimiter, adminLimiter, authLimiter, aiReaderLimiter, searchLimiter };

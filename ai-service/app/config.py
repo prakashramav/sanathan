@@ -17,11 +17,6 @@ class Settings(BaseSettings):
     # MongoDB
     mongodb_uri: str = "mongodb://localhost:27017/sanatana_dharma"
 
-    # Qdrant Vector Store (":memory:", local directory path, or http://qdrant:6333)
-    qdrant_url: Optional[str] = ":memory:"
-    qdrant_api_key: Optional[str] = None
-    collection_name: str = "sanatana_scriptures"
-
     # Optional LLM API keys for direct native-quality Indian-language meanings & explanations
     google_api_key: Optional[str] = None
     gemini_api_key: Optional[str] = None
@@ -36,13 +31,15 @@ class Settings(BaseSettings):
     ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "llama3.2:latest"
 
+    # Optional Vāgdhenu (IISc meter-aware Sanskrit chanting) endpoint & local cache directory
+    vagdhenu_url: Optional[str] = None
+    vagdhenu_hf_token: Optional[str] = None
+    vagdhenu_audio_dir: str = "./static_chant_cache"
+    vagdhenu_timeout_seconds: float = 110.0
+
     @property
     def resolved_gemini_key(self) -> Optional[str]:
         return self.google_api_key or self.gemini_api_key
-
-    # Strict Grounding Controls
-    similarity_threshold: float = 0.18
-    max_retrieved_passages: int = 5
 
 
 settings = Settings()

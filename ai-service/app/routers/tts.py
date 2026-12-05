@@ -1,6 +1,5 @@
 from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import Response
-from typing import Optional
+from fastapi.responses import Response, StreamingResponse
 
 from app.services.tts_service import (
     tts_service,
@@ -8,6 +7,7 @@ from app.services.tts_service import (
     BROWSER_TTS_LOCALE_MAP,
     UnsupportedVoiceError,
 )
+from app.services.vagdhenu_client import vagdhenu_client
 
 router = APIRouter(prefix="/ai", tags=["Neural Speaker TTS"])
 
@@ -19,6 +19,11 @@ async def list_tts_voices():
         "data": {
             "neuralVoices": VOICE_MAP,
             "browserLocales": BROWSER_TTS_LOCALE_MAP,
+            "vagdhenu": {
+                "configured": vagdhenu_client.is_remote_configured(),
+                "cachedChants": vagdhenu_client.cached_count(),
+                "mode": "remote+cache" if vagdhenu_client.is_remote_configured() else "cache+fallback",
+            },
         },
     }
 
@@ -31,19 +36,40 @@ async def synthesize_tts_endpoint(
     rate: str = Query("1.0", description="Playback speed multiplier (0.75-1.5) or percentage ('+0%')"),
 ):
     try:
-        audio_bytes, voice_used = await tts_service.synthesize_mp3(
+        first_chunk, remainder, voice_used, media_type, engine = await tts_service.synthesize_with_fallback(
             text=text,
             lang=lang,
             gender=gender,
             rate=rate,
         )
-        return Response(
-            content=audio_bytes,
-            media_type="audio/mpeg",
-            headers={
-                "X-TTS-Voice": voice_used,
-                "Cache-Control": "public, max-age=86400",
-            },
+        cache_control = (
+            "no-store"
+            if (lang or "sa").strip().lower() == "sa"
+            and vagdhenu_client.is_remote_configured()
+            and engine != "vagdhenu"
+            else "public, max-age=86400"
+        )
+        headers = {
+            "X-TTS-Voice": voice_used,
+            "X-TTS-Engine": engine,
+            "Cache-Control": cache_control,
+        }
+        if remainder is None:
+            return Response(
+                content=first_chunk,
+                media_type=media_type,
+                headers=headers,
+            )
+
+        async def audio_stream():
+            yield first_chunk
+            async for chunk in remainder:
+                yield chunk
+
+        return StreamingResponse(
+            audio_stream(),
+            media_type=media_type,
+            headers=headers,
         )
     except UnsupportedVoiceError as uve:
         raise HTTPException(status_code=422, detail=str(uve))

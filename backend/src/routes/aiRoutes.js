@@ -1,9 +1,9 @@
 const express = require('express');
+const { Readable } = require('stream');
 const router = express.Router();
 const config = require('../config/env');
 const { authenticate } = require('../middleware/authMiddleware');
-const { requireRoles } = require('../middleware/roleMiddleware');
-const { aiLimiter, aiReaderLimiter } = require('../middleware/rateLimiter');
+const { aiReaderLimiter } = require('../middleware/rateLimiter');
 const { errorResponse } = require('../utils/response');
 
 async function proxyToAi(req, res, path, method = 'GET', body = null, timeoutMs = 20000) {
@@ -41,14 +41,14 @@ async function proxyToAi(req, res, path, method = 'GET', body = null, timeoutMs 
     console.warn(`[AI Proxy Notice] Unavailable at ${path}:`, err.message);
     return errorResponse(
       res,
-      'Sanatana Dharma AI service is temporarily unavailable. Please verify that the Python FastAPI service is running.',
+      'Sanatana Dharma translation & TTS service is temporarily unavailable. Please verify that the Python FastAPI service is running.',
       503,
       'AI_SERVICE_UNAVAILABLE'
     );
   }
 }
 
-async function proxyBinaryToAi(req, res, path, timeoutMs = 80000) {
+async function proxyBinaryToAi(req, res, path, timeoutMs = 120000) {
   try {
     const url = new URL(path, config.aiServiceUrl);
     if (req.query) {
@@ -80,14 +80,39 @@ async function proxyBinaryToAi(req, res, path, timeoutMs = 80000) {
       }
     }
 
-    const buffer = Buffer.from(await aiRes.arrayBuffer());
     const contentType = aiRes.headers.get('content-type') || 'audio/mpeg';
     const voiceHeader = aiRes.headers.get('x-tts-voice');
+    const engineHeader = aiRes.headers.get('x-tts-engine');
     res.setHeader('Content-Type', contentType);
     res.setHeader('Cache-Control', aiRes.headers.get('cache-control') || 'public, max-age=86400');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     if (voiceHeader) {
       res.setHeader('X-TTS-Voice', voiceHeader);
     }
+    if (engineHeader) {
+      res.setHeader('X-TTS-Engine', engineHeader);
+    }
+
+    if (aiRes.body && typeof Readable.fromWeb === 'function') {
+      res.status(200);
+      const nodeStream = Readable.fromWeb(aiRes.body);
+      req.on('close', () => {
+        if (!res.writableEnded) {
+          controller.abort();
+          nodeStream.destroy();
+        }
+      });
+      nodeStream.on('error', () => {
+        if (!res.headersSent) {
+          errorResponse(res, 'Neural speech synthesis stream interrupted.', 502, 'TTS_STREAM_ERROR');
+        } else if (!res.writableEnded) {
+          res.end();
+        }
+      });
+      return nodeStream.pipe(res);
+    }
+
+    const buffer = Buffer.from(await aiRes.arrayBuffer());
     return res.status(200).send(buffer);
   } catch (err) {
     console.warn(`[AI Audio Proxy Notice] Unavailable at ${path}:`, err.message);
@@ -104,33 +129,8 @@ router.get('/health', (req, res) => {
   return proxyToAi(req, res, '/ai/health', 'GET');
 });
 
-// Require signed-in user for all scripture AI chat, explanation, semantic search, translation, and TTS endpoints
+// Require signed-in user for scripture translation and neural TTS endpoints
 router.use(authenticate);
-
-router.post('/chat', aiLimiter, (req, res) => {
-  if (!req.body || !req.body.message || typeof req.body.message !== 'string' || req.body.message.trim().length < 2) {
-    return errorResponse(res, 'A valid question message (minimum 2 characters) is required.', 400, 'INVALID_AI_QUERY');
-  }
-  return proxyToAi(req, res, '/ai/chat', 'POST', req.body);
-});
-
-router.get('/semantic-search', aiLimiter, (req, res) => {
-  if (!req.query.q || typeof req.query.q !== 'string' || req.query.q.trim().length < 2) {
-    return errorResponse(res, 'Query parameter "q" (minimum 2 characters) is required.', 400, 'INVALID_SEMANTIC_QUERY');
-  }
-  return proxyToAi(req, res, '/ai/semantic-search', 'GET');
-});
-
-router.get('/cross-compare', aiLimiter, (req, res) => {
-  if (!req.query.theme || typeof req.query.theme !== 'string' || req.query.theme.trim().length < 2) {
-    return errorResponse(res, 'Query parameter "theme" (minimum 2 characters) is required.', 400, 'INVALID_COMPARE_THEME');
-  }
-  return proxyToAi(req, res, '/ai/cross-compare', 'GET');
-});
-
-router.post('/reindex', requireRoles('admin', 'super_admin'), (req, res) => {
-  return proxyToAi(req, res, '/ai/reindex', 'POST');
-});
 
 router.get('/languages', (req, res) => {
   return proxyToAi(req, res, '/ai/languages', 'GET');

@@ -1,13 +1,18 @@
 /**
- * Zero-cost local-first reading progress helpers with seamless backend sync hydration.
- * Works for both unauthenticated / CDN-cached readers and signed-in accounts.
+ * Strictly in-memory reading progress state synced with authenticated MongoDB (/user/progress).
+ * Keeps user IDs and reading history out of browser localStorage.
  */
 
 const READ_STATE_PREFIX = 'sanatana_read_state:';
 const MAX_LOCAL_PASSAGES = 5000;
+const inMemoryReadStateByUser = new Map();
 
 export function getReadStorageKey(userId = null) {
   return `${READ_STATE_PREFIX}${userId || 'guest'}`;
+}
+
+export function clearInMemoryReadStates() {
+  inMemoryReadStateByUser.clear();
 }
 
 export function normalizeReadState(raw) {
@@ -29,24 +34,21 @@ export function normalizeReadState(raw) {
 }
 
 export function loadLocalReadState(userId = null) {
-  if (typeof window === 'undefined' || !window.localStorage) {
-    return { passages: [], chaptersBySlug: {} };
-  }
+  const key = getReadStorageKey(userId);
   try {
-    const raw = window.localStorage.getItem(getReadStorageKey(userId));
-    return raw ? normalizeReadState(JSON.parse(raw)) : { passages: [], chaptersBySlug: {} };
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem(key);
+    }
   } catch {
-    return { passages: [], chaptersBySlug: {} };
+    // Ignore storage restriction errors
   }
+  const existing = inMemoryReadStateByUser.get(key);
+  return existing ? normalizeReadState(existing) : { passages: [], chaptersBySlug: {} };
 }
 
 export function saveLocalReadState(userId = null, state) {
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  try {
-    window.localStorage.setItem(getReadStorageKey(userId), JSON.stringify(normalizeReadState(state)));
-  } catch {
-    // Ignore storage quota restrictions gracefully
-  }
+  const key = getReadStorageKey(userId);
+  inMemoryReadStateByUser.set(key, normalizeReadState(state));
 }
 
 export function applyPassageReadChange(
