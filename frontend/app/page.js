@@ -67,15 +67,15 @@ const PLATFORM_FEATURES = [
   },
   {
     icon: ShieldCheck,
-    title: 'Multilingual Scripture & Concept Search',
+    title: 'Multilingual Scripture Search',
     description:
-      'Search 1.14M+ passages by verse reference, Devanagari, IAST, Telugu, Hindi, English, or semantic concept matching.',
+      'Search 1.14M+ passages by verse reference, Devanagari, IAST, Telugu, Hindi, or English keywords.',
   },
   {
     icon: BookMarked,
     title: 'Personal Study Sanctuary',
     description:
-      'Bookmark verses into custom color collections, write private tagged reflection notes, track study streaks, and follow guided reading plans.',
+      'Bookmark verses into custom color collections, write private tagged reflection notes, track reading progress, and follow guided reading plans.',
   },
   {
     icon: FileCheck2,

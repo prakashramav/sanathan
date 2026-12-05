@@ -69,9 +69,7 @@ test('isPublicGuestRoute and sanitizeRedirectPath enforce landing/auth-only gues
 
   assert.equal(isPublicGuestRoute('/scriptures'), false);
   assert.equal(isPublicGuestRoute('/scriptures/bhagavad-gita'), false);
-  assert.equal(isPublicGuestRoute('/daily-shloka'), false);
   assert.equal(isPublicGuestRoute('/search'), false);
-  assert.equal(isPublicGuestRoute('/ai'), false);
   assert.equal(isPublicGuestRoute('/dashboard'), false);
   assert.equal(isPublicGuestRoute('/about'), false);
 

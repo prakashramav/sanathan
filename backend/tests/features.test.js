@@ -142,7 +142,7 @@ describe('Platform Features: Full Scripture, User Study, Admin CMS, Search & AI 
       .set('Authorization', `Bearer ${token}`);
     expect(noteDelAgain.status).toBe(404);
 
-    // 3. Reading Progress & Streak
+    // 3. Reading Progress
     const progRes = await request(app)
       .post('/api/v1/user/progress')
       .set('Authorization', `Bearer ${token}`)
@@ -154,7 +154,7 @@ describe('Platform Features: Full Scripture, User Study, Admin CMS, Search & AI 
       });
     expect(progRes.status).toBe(200);
     expect(progRes.body.data.progress.percentCompleted).toBe(25);
-    expect(progRes.body.data.streak.currentStreak).toBeGreaterThanOrEqual(1);
+    expect(progRes.body.data.streak).toBeUndefined();
 
     const progGet = await request(app)
       .get('/api/v1/user/progress')
@@ -419,7 +419,7 @@ describe('Platform Features: Full Scripture, User Study, Admin CMS, Search & AI 
     expect(singleChapterRes.body.data.chapter.chapterNumber).toBe(2);
   });
 
-  test('Bookmarks toggle off, collection ownership checks, note isolation, and streak day progression work accurately', async () => {
+  test('Bookmarks toggle off, collection ownership checks, note isolation, and reading progress validation work accurately', async () => {
     const userLogin = await request(app)
       .post('/api/v1/auth/login')
       .send({ email: 'user@sanatana-dharma.org', password: 'User@Sanatana2026' });
@@ -482,7 +482,7 @@ describe('Platform Features: Full Scripture, User Study, Admin CMS, Search & AI 
     expect(userNotesRes.status).toBe(200);
     expect(userNotesRes.body.data.notes.length).toBe(0);
 
-    // 3. Consecutive-day streak increment & gap reset preserving longestStreak, plus invalid percent rejection
+    // 3. Reading checkpoint persistence & invalid percent validation
     const badProgress = await request(app)
       .post('/api/v1/user/progress')
       .set('Authorization', `Bearer ${userToken}`)
@@ -494,13 +494,7 @@ describe('Platform Features: Full Scripture, User Study, Admin CMS, Search & AI 
       });
     expect(badProgress.status).toBe(400);
 
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    await User.findByIdAndUpdate(userId, {
-      readingStreak: { currentStreak: 1, longestStreak: 1, lastActiveDate: yesterday },
-    });
-
-    const day2Res = await request(app)
+    const checkpointRes = await request(app)
       .post('/api/v1/user/progress')
       .set('Authorization', `Bearer ${userToken}`)
       .send({
@@ -509,28 +503,9 @@ describe('Platform Features: Full Scripture, User Study, Admin CMS, Search & AI 
         passageId: passage._id.toString(),
         percentCompleted: 40,
       });
-    expect(day2Res.status).toBe(200);
-    expect(day2Res.body.data.streak.currentStreak).toBe(2);
-    expect(day2Res.body.data.streak.longestStreak).toBe(2);
-
-    const threeDaysAgo = new Date();
-    threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
-    await User.findByIdAndUpdate(userId, {
-      'readingStreak.lastActiveDate': threeDaysAgo,
-    });
-
-    const resetStreakRes = await request(app)
-      .post('/api/v1/user/progress')
-      .set('Authorization', `Bearer ${userToken}`)
-      .send({
-        scriptureId: passage.scriptureId.toString(),
-        chapterId: passage.chapterId.toString(),
-        passageId: passage._id.toString(),
-        percentCompleted: 50,
-      });
-    expect(resetStreakRes.status).toBe(200);
-    expect(resetStreakRes.body.data.streak.currentStreak).toBe(1);
-    expect(resetStreakRes.body.data.streak.longestStreak).toBe(2);
+    expect(checkpointRes.status).toBe(200);
+    expect(checkpointRes.body.data.progress.completedPassages).toContain(passage._id.toString());
+    expect(checkpointRes.body.data.streak).toBeUndefined();
 
     const plansRes = await request(app)
       .get('/api/v1/user/reading-plans')
@@ -548,31 +523,20 @@ describe('Platform Features: Full Scripture, User Study, Admin CMS, Search & AI 
     expect(res.body.data.passages.length).toBe(0);
   });
 
-  test('AI gateway validates queries and never fabricates answers when AI service is unreachable', async () => {
-    const badChat = await request(app)
-      .post('/api/v1/ai/chat')
-      .set('Authorization', `Bearer ${defaultUserToken}`)
-      .send({ message: 'a' });
-    expect(badChat.status).toBe(400);
-    expect(badChat.body.error.code).toBe('INVALID_AI_QUERY');
-
-    // When Python FastAPI service is not running on port 8000 during unit tests, gateway must return 503 rather than fabricating a verse
-    const downRes = await request(app)
-      .post('/api/v1/ai/chat')
-      .set('Authorization', `Bearer ${defaultUserToken}`)
-      .send({ message: 'What is Nishkama Karma?' });
-    expect([200, 503]).toContain(downRes.status);
-    if (downRes.status === 503) {
-      expect(downRes.body.success).toBe(false);
-      expect(downRes.body.error.code).toBe('AI_SERVICE_UNAVAILABLE');
-    }
-
+  test('Translation and TTS gateway validates request parameters cleanly', async () => {
     const badTx = await request(app)
       .post('/api/v1/ai/translate-passage')
       .set('Authorization', `Bearer ${defaultUserToken}`)
       .send({ reference: 'BG 2.47' });
     expect(badTx.status).toBe(400);
     expect(badTx.body.error.code).toBe('INVALID_TARGET_LANGUAGE');
+
+    const badBatch = await request(app)
+      .post('/api/v1/ai/translate-batch')
+      .set('Authorization', `Bearer ${defaultUserToken}`)
+      .send({ targetLanguage: 'te' });
+    expect(badBatch.status).toBe(400);
+    expect(badBatch.body.error.code).toBe('INVALID_BATCH_TRANSLATE');
 
     const badTts = await request(app)
       .get('/api/v1/ai/tts')

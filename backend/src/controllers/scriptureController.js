@@ -122,7 +122,9 @@ const getFullScripture = async (req, res, next) => {
 
     const [translations, commentaries] = await Promise.all([
       Translation.find({ passageId: { $in: passageIds }, status: 'PUBLISHED' }),
-      Commentary.find({ passageId: { $in: passageIds }, status: 'PUBLISHED' }),
+      slug === 'vyasa-mahabharata'
+        ? Promise.resolve([])
+        : Commentary.find({ passageId: { $in: passageIds }, status: 'PUBLISHED' }),
     ]);
 
     const translationsMap = {};

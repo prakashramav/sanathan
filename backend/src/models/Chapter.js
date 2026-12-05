@@ -88,5 +88,9 @@ const chapterSchema = new mongoose.Schema(
 
 chapterSchema.index({ editionId: 1, chapterNumber: 1 }, { unique: true });
 chapterSchema.index({ scriptureId: 1, chapterNumber: 1 });
+chapterSchema.index(
+  { title: 'text', transliteratedTitle: 'text', sanskritTitle: 'text' },
+  { default_language: 'none', language_override: 'textSearchLanguage' }
+);
 
 module.exports = mongoose.models.Chapter || mongoose.model('Chapter', chapterSchema);

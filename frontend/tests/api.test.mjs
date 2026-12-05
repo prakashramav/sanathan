@@ -92,7 +92,7 @@ test('api handles non-JSON error responses safely without crashing', async () =>
     body: 'Bad Gateway',
   });
 
-  const res = await api.get('/passages/daily/shloka');
+  const res = await api.get('/scriptures/bhagavad-gita');
   assert.equal(res.success, false);
   assert.equal(res.status, 502);
   assert.equal(res.error.message, 'Bad Gateway');

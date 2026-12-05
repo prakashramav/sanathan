@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useOptionalReader } from '@/context/ReaderContext';
+import { api } from '@/services/api';
 import { 
   BookOpen, 
   Search, 
@@ -19,12 +21,58 @@ import {
 import { hasEditorialAccess } from '@/utils/adminHelpers';
 
 export default function Navbar() {
+  const router = useRouter();
   const { user, logout, isPremium, isAdmin } = useAuth();
   const reader = useOptionalReader();
   const canAccessCms = isAdmin || hasEditorialAccess(user);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isDark, setIsDark] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [suggestions, setSuggestions] = useState([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const searchBoxRef = useRef(null);
+
+  const activeUserId = user?._id || user?.id || user?.email || '';
+
+  useEffect(() => {
+    if (!activeUserId) {
+      setSuggestions((prev) => (prev.length > 0 ? [] : prev));
+      setShowSuggestions((prev) => (prev ? false : prev));
+      return undefined;
+    }
+    const clean = searchQuery.trim();
+    if (clean.length < 2) {
+      setSuggestions((prev) => (prev.length > 0 ? [] : prev));
+      return undefined;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.get(`/search/suggestions?q=${encodeURIComponent(clean)}`, {
+          timeoutMs: 5000,
+        });
+        if (!cancelled && res?.success && Array.isArray(res.data?.suggestions)) {
+          setSuggestions(res.data.suggestions);
+        }
+      } catch {
+        // Ignore transient suggestion failures silently
+      }
+    }, 220);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchQuery, activeUserId]);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(event.target)) {
+        setShowSuggestions(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const handleLogout = async () => {
     setIsMenuOpen(false);
@@ -44,8 +92,11 @@ export default function Navbar() {
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     if (!user) return;
-    if (searchQuery.trim()) {
-      window.location.href = `/search?q=${encodeURIComponent(searchQuery.trim())}`;
+    const trimmed = searchQuery.trim();
+    if (trimmed) {
+      setShowSuggestions(false);
+      setIsMenuOpen(false);
+      router.push(`/search?q=${encodeURIComponent(trimmed)}`);
     }
   };
 
@@ -71,17 +122,64 @@ export default function Navbar() {
 
           {/* Search Bar (Tablet md+ & Desktop — authenticated only) */}
           {user && (
-            <div className="hidden md:flex flex-1 max-w-xs lg:max-w-md mx-3 lg:mx-8">
+            <div ref={searchBoxRef} className="hidden md:flex flex-1 max-w-xs lg:max-w-md mx-3 lg:mx-8 relative">
               <form onSubmit={handleSearchSubmit} className="relative w-full">
                 <input
                   type="text"
                   placeholder="Search Sanskrit verses, IAST, or keywords..."
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onFocus={() => setShowSuggestions(true)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setShowSuggestions(true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setShowSuggestions(false);
+                  }}
                   className="w-full pl-10 pr-4 py-2 text-sm rounded-full bg-[#F5EFEB] dark:bg-[#1C1A18] border border-stone-200 dark:border-stone-800 text-stone-900 dark:text-stone-100 placeholder-stone-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50"
                 />
                 <Search className="w-4 h-4 text-stone-500 absolute left-3.5 top-2.5" />
               </form>
+
+              {showSuggestions && searchQuery.trim().length >= 2 && (suggestions.length > 0) && (
+                <div className="absolute left-0 right-0 top-full mt-2 bg-white dark:bg-[#1C1A18] border border-stone-200 dark:border-stone-800 rounded-2xl shadow-xl overflow-hidden z-50">
+                  {suggestions.map((item, idx) => {
+                    const href =
+                      item.type === 'passage'
+                        ? `/scriptures/${item.slug}/chapter/${item.chapterNumber}#verse-${item.passageNumber}`
+                        : `/scriptures/${item.slug}`;
+                    return (
+                      <Link
+                        key={`${item.slug}-${item.type}-${idx}`}
+                        href={href}
+                        onClick={() => setShowSuggestions(false)}
+                        className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors border-b border-stone-100 dark:border-stone-800/70 last:border-b-0"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-semibold text-stone-900 dark:text-stone-100 truncate">
+                            {item.label}
+                          </p>
+                          {item.sanskritTitle && (
+                            <p className="font-sanskrit text-[11px] text-amber-700 dark:text-amber-400 truncate">
+                              {item.sanskritTitle}
+                            </p>
+                          )}
+                        </div>
+                        <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-stone-500 shrink-0">
+                          {item.type === 'passage' ? 'Verse' : 'Book'}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={handleSearchSubmit}
+                    className="w-full text-left px-4 py-2.5 text-xs font-semibold text-amber-700 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-950/20 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors"
+                  >
+                    Search all results for &ldquo;{searchQuery.trim()}&rdquo; →
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

@@ -348,7 +348,6 @@ async function main() {
 
         // 2. Prepare and insert Passage documents
         const passageDocs = [];
-        const tippanaByCanonId = new Map();
         const chapterPassagesMap = new Map();
 
         for (let idx = 0; idx < validPages.length; idx++) {
@@ -388,36 +387,13 @@ async function main() {
             };
             passageDocs.push(pObj);
             pList.push(pObj);
-
-            if (v.tippana) {
-              tippanaByCanonId.set(canonId, { passageId: pObj._id, note: v.tippana });
-            }
           }
           chapterPassagesMap.set(idx, pList);
         }
 
         await insertManyChunked(Passage, passageDocs, 1000);
 
-        // 3. Stage Nilakantha Tippana commentaries
-        const commentaryDocs = [];
-        for (const [, { passageId, note }] of tippanaByCanonId.entries()) {
-          commentaryDocs.push({
-            scriptureId: scripture._id,
-            passageId,
-            editionId: draftEdition._id,
-            language: 'sa',
-            author: 'Nīlakaṇṭha Caturdhara (17th c.)',
-            tradition: 'Bhāratabhāvadīpa Traditional Vulgate',
-            workTitle: 'Bhāratabhāvadīpa (Nīlakaṇṭha Ṭippaṇī)',
-            commentaryText: note,
-            publisher: 'Sanskrit Wikisource (Chitrashala Vulgate)',
-            copyrightStatus: 'OPEN_LICENSE',
-            spdxLicenseId: 'CC-BY-SA-4.0',
-            verificationStatus: 'PENDING_REVIEW',
-            status: 'IN_REVIEW',
-          });
-        }
-        const insertedCommentaries = await insertManyChunked(Commentary, commentaryDocs, 1000);
+        const insertedCommentaries = [];
 
         // 4. Build KMG English + Pre-1929/CC0 Hindi Translations
         const translationDocs = [];

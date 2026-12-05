@@ -2,11 +2,11 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useReader } from '@/context/ReaderContext';
-import { getApiBaseUrl } from '@/services/api';
+import { fetchTtsObjectUrl, getTtsEngineForSegment, warmTtsSegment } from '@/utils/ttsAudioCache';
 import { Play, Pause, X, Volume2, SkipForward, Loader2 } from 'lucide-react';
 
 const BROWSER_TTS_LOCALE_MAP = {
-  sa: 'hi-IN',
+  sa: 'mr-IN',
   hi: 'hi-IN',
   te: 'te-IN',
   ta: 'ta-IN',
@@ -28,6 +28,25 @@ const BROWSER_TTS_LOCALE_MAP = {
   sd: 'sd-IN',
   bho: 'bho-IN',
 };
+
+function pickIndianBrowserVoice(voices, langCode, targetLocale) {
+  if (!Array.isArray(voices) || voices.length === 0) return null;
+  const normalizedLocale = (targetLocale || 'en-IN').toLowerCase();
+  const candidates =
+    langCode === 'sa'
+      ? ['mr-in', 'hi-in', 'en-in']
+      : [normalizedLocale, `${normalizedLocale.split('-')[0]}-`, 'hi-in', 'en-in'];
+
+  for (const candidate of candidates) {
+    const match = voices.find((v) =>
+      candidate.endsWith('-')
+        ? v.lang?.toLowerCase().startsWith(candidate)
+        : v.lang?.toLowerCase() === candidate
+    );
+    if (match) return match;
+  }
+  return voices.find((v) => v.lang?.toLowerCase().endsWith('-in')) || null;
+}
 
 export default function AudioBar() {
   const { currentAudio, setCurrentAudio } = useReader();
@@ -74,7 +93,6 @@ export default function AudioBar() {
       audioRef.current.removeAttribute('src');
     }
     if (objectUrlRef.current) {
-      URL.revokeObjectURL(objectUrlRef.current);
       objectUrlRef.current = null;
     }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -91,14 +109,16 @@ export default function AudioBar() {
     try {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(segment.text);
+      const isSanskrit = (segment.lang || 'sa').toLowerCase() === 'sa';
       const targetLocale = BROWSER_TTS_LOCALE_MAP[segment.lang] || 'en-IN';
       utterance.lang = targetLocale;
-      utterance.rate = speed;
+      utterance.rate = isSanskrit ? Math.max(0.65, Number((speed * 0.92).toFixed(2))) : speed;
+      if (isSanskrit) {
+        utterance.pitch = 0.94;
+      }
 
       const voices = window.speechSynthesis.getVoices() || [];
-      const exactVoice =
-        voices.find((v) => v.lang?.toLowerCase() === targetLocale.toLowerCase()) ||
-        voices.find((v) => v.lang?.toLowerCase().startsWith(targetLocale.split('-')[0].toLowerCase()));
+      const exactVoice = pickIndianBrowserVoice(voices, segment.lang, targetLocale);
       if (exactVoice) utterance.voice = exactVoice;
 
       utterance.onstart = () => {
@@ -144,13 +164,23 @@ export default function AudioBar() {
 
       setLoadingAudio(true);
 
-      // 1. If explicit pre-recorded human recitation URL exists, play it directly
+      // Pre-warm the next segment while this segment starts playing for seamless Listen flow
+      if (index + 1 < segments.length && segments[index + 1]?.text) {
+        warmTtsSegment(segments[index + 1]);
+      }
+
+      // 1. If explicit pre-recorded human or Vāgdhenu recitation URL exists, play it directly
       if (segment.audioUrl && audioRef.current) {
         try {
           audioRef.current.src = segment.audioUrl;
           audioRef.current.playbackRate = speedRef.current;
           playbackModeRef.current = 'html5';
-          setEngineBadge('Authentic Chanting');
+          const reciterText = `${segment.reciter || currentAudio.reciter || ''}`.toLowerCase();
+          const isVagdhenuStatic =
+            reciterText.includes('vāgdhenu') ||
+            reciterText.includes('vagdhenu') ||
+            segment.audioUrl.includes('/audio/chants/');
+          setEngineBadge(isVagdhenuStatic ? 'Vāgdhenu Chant' : 'Authentic Chanting');
           setLoadingAudio(false);
           await audioRef.current.play();
           setIsPlaying(true);
@@ -160,35 +190,24 @@ export default function AudioBar() {
         }
       }
 
-      // 2. Try free neural TTS audio stream from FastAPI (/api/v1/ai/tts)
+      // 2. Try Vāgdhenu (Sanskrit) or streamed neural TTS audio (/api/v1/ai/tts)
       if (segment.text && segment.text.trim()) {
         const controller = new AbortController();
         abortRef.current = controller;
         try {
-          const params = new URLSearchParams({
-            text: segment.text.slice(0, 1800),
-            lang: segment.lang || 'sa',
-            rate: '1.0',
-          });
-          const res = await fetch(`${getApiBaseUrl()}/ai/tts?${params.toString()}`, {
-            credentials: 'include',
-            signal: controller.signal,
-          });
-          if (res.ok) {
-            const blob = await res.blob();
-            if (controller.signal.aborted) return;
-            const url = URL.createObjectURL(blob);
+          const url = await fetchTtsObjectUrl(segment, controller.signal);
+          if (controller.signal.aborted) return;
+          if (url && audioRef.current) {
             objectUrlRef.current = url;
-            if (audioRef.current) {
-              audioRef.current.src = url;
-              audioRef.current.playbackRate = speedRef.current;
-              playbackModeRef.current = 'html5';
-              setEngineBadge('Neural Voice');
-              setLoadingAudio(false);
-              await audioRef.current.play();
-              setIsPlaying(true);
-              return;
-            }
+            audioRef.current.src = url;
+            audioRef.current.playbackRate = speedRef.current;
+            playbackModeRef.current = 'html5';
+            const engineUsed = getTtsEngineForSegment(segment);
+            setEngineBadge(engineUsed === 'vagdhenu' ? 'Vāgdhenu Chant' : 'Neural Voice');
+            setLoadingAudio(false);
+            await audioRef.current.play();
+            setIsPlaying(true);
+            return;
           }
         } catch (err) {
           if (err?.name === 'AbortError') return;

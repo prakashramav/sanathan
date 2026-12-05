@@ -9,10 +9,24 @@ import { useOptionalReader } from '@/context/ReaderContext';
 import { loadLocalReadState } from '@/utils/readingProgress';
 import OmLoader from '@/components/common/OmLoader';
 
+const SUMMARY_TARGET_LANGUAGE = 'en';
+
+function detectSummarySourceLang(text) {
+  if (!text || typeof text !== 'string') return 'en';
+  if (/[\u0900-\u097F]/.test(text)) return 'sa';
+  if (/[\u0C00-\u0C7F]/.test(text)) return 'te';
+  return 'en';
+}
+
 export default function ScriptureDetailPage({ params }) {
   const { slug } = params;
   const reader = useOptionalReader();
+  const cacheAiTranslationsBatch = reader?.cacheAiTranslationsBatch;
+
   const hydratedRef = useRef('');
+  const summaryMapRef = useRef({});
+  const inFlightSummaryRef = useRef(new Set());
+  const observerRef = useRef(null);
 
   const [scripture, setScripture] = useState(null);
   const [sections, setSections] = useState([]);
@@ -22,6 +36,13 @@ export default function ScriptureDetailPage({ params }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [fallbackChaptersRead, setFallbackChaptersRead] = useState([]);
+  const [localSummaryMap, setLocalSummaryMap] = useState({});
+  const [visibleBatchIds, setVisibleBatchIds] = useState([]);
+  const [summaryQueueSeq, setSummaryQueueSeq] = useState(0);
+  const [translatingSummaryIds, setTranslatingSummaryIds] = useState(() => new Set());
+
+  const mergedSummaryMap = { ...localSummaryMap, ...(reader?.aiTranslations || {}) };
+  summaryMapRef.current = mergedSummaryMap;
 
   useEffect(() => {
     if (!reader) {
@@ -76,6 +97,162 @@ export default function ScriptureDetailPage({ params }) {
     };
   }, [reader?.authUser, reader?.hydrateServerReadState, slug, chapters]);
 
+  const sectionById = new Map(sections.map((s) => [s._id, s]));
+  const visibleChapters =
+    sections.length > 0 && selectedSectionNum !== 'all'
+      ? chapters.filter((ch) => String(ch.sectionNumber ?? sectionById.get(ch.sectionId)?.sectionNumber) === selectedSectionNum)
+      : chapters;
+
+  // Observe chapter cards entering the viewport so non-English summaries translate to English progressively
+  useEffect(() => {
+    if (loading || !reader?.authUser || visibleChapters.length === 0) {
+      setVisibleBatchIds([]);
+      return undefined;
+    }
+
+    const initialIds = visibleChapters
+      .slice(0, 24)
+      .filter((ch) => ch._id && ch.summary && detectSummarySourceLang(ch.summary) !== SUMMARY_TARGET_LANGUAGE)
+      .map((ch) => ch._id);
+    if (initialIds.length > 0) {
+      setVisibleBatchIds(initialIds);
+    } else {
+      setVisibleBatchIds([]);
+    }
+
+    if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
+      return undefined;
+    }
+
+    const obs = new IntersectionObserver(
+      (entries) => {
+        const newlyVisible = [];
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const chId = entry.target.getAttribute('data-summary-ch-id');
+            if (chId) newlyVisible.push(chId);
+          }
+        }
+        if (newlyVisible.length > 0) {
+          setVisibleBatchIds((prev) => {
+            const set = new Set(prev);
+            let changed = false;
+            for (const id of newlyVisible) {
+              if (!set.has(id)) {
+                set.add(id);
+                changed = true;
+              }
+            }
+            return changed ? Array.from(set) : prev;
+          });
+        }
+      },
+      { rootMargin: '320px 0px' }
+    );
+    observerRef.current = obs;
+
+    const nodes = document.querySelectorAll('[data-summary-ch-id]');
+    nodes.forEach((el) => obs.observe(el));
+
+    return () => {
+      obs.disconnect();
+      observerRef.current = null;
+    };
+  }, [loading, reader?.authUser, slug, selectedSectionNum, chapters.length]);
+
+  // Batch-translate visible non-English chapter summaries strictly to English
+  useEffect(() => {
+    if (loading || !reader?.authUser || visibleBatchIds.length === 0) {
+      return undefined;
+    }
+
+    const visibleSet = new Set(visibleBatchIds);
+    const cache = summaryMapRef.current || {};
+    const pending = visibleChapters.filter((ch) => {
+      if (!ch?._id || !visibleSet.has(ch._id) || !ch.summary || !ch.summary.trim()) return false;
+      if (detectSummarySourceLang(ch.summary) === SUMMARY_TARGET_LANGUAGE) return false;
+      const cacheKey = `chapter-summary:${ch._id}:${SUMMARY_TARGET_LANGUAGE}`;
+      if (cache[cacheKey]?.translatedText) return false;
+      if (inFlightSummaryRef.current.has(`${ch._id}:${SUMMARY_TARGET_LANGUAGE}`)) return false;
+      return true;
+    });
+
+    if (pending.length === 0) return undefined;
+
+    let cancelled = false;
+    const timerId = setTimeout(async () => {
+      if (cancelled) return;
+      const queue = pending.slice(0, 24);
+      const activeKeys = queue.map((ch) => `${ch._id}:${SUMMARY_TARGET_LANGUAGE}`);
+      activeKeys.forEach((k) => inFlightSummaryRef.current.add(k));
+      setTranslatingSummaryIds((prev) => {
+        const next = new Set(prev);
+        queue.forEach((ch) => next.add(ch._id));
+        return next;
+      });
+
+      try {
+        const res = await api.post(
+          '/ai/translate-batch',
+          {
+            targetLanguage: SUMMARY_TARGET_LANGUAGE,
+            forceAi: false,
+            mode: 'summary',
+            items: queue.map((ch) => {
+              const srcLang = detectSummarySourceLang(ch.summary);
+              return {
+                passageId: `chapter-summary:${ch._id}`,
+                displayReference: ch.title || `Chapter ${ch.chapterNumber}`,
+                sanskritText: srcLang === 'sa' ? ch.summary : undefined,
+                sourceText: ch.summary,
+                sourceLanguage: srcLang,
+              };
+            }),
+          },
+          { timeoutMs: 45000 }
+        );
+
+        if (!cancelled && res?.success && Array.isArray(res.data)) {
+          if (cacheAiTranslationsBatch) {
+            cacheAiTranslationsBatch(SUMMARY_TARGET_LANGUAGE, res.data);
+          } else {
+            const updates = {};
+            for (const item of res.data) {
+              const idKey = item?.passageId;
+              if (idKey && item?.translatedText) {
+                updates[`${idKey}:${SUMMARY_TARGET_LANGUAGE}`] = item;
+              }
+            }
+            if (Object.keys(updates).length > 0) {
+              setLocalSummaryMap((prev) => ({ ...prev, ...updates }));
+            }
+          }
+          if (pending.length > queue.length) {
+            setSummaryQueueSeq((n) => n + 1);
+          }
+        }
+      } catch (err) {
+        if (!cancelled) {
+          console.warn('Chapter summary translation notice:', err);
+        }
+      } finally {
+        activeKeys.forEach((k) => inFlightSummaryRef.current.delete(k));
+        if (!cancelled) {
+          setTranslatingSummaryIds((prev) => {
+            const next = new Set(prev);
+            queue.forEach((ch) => next.delete(ch._id));
+            return next;
+          });
+        }
+      }
+    }, 80);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timerId);
+    };
+  }, [loading, reader?.authUser, visibleBatchIds, visibleChapters.length, summaryQueueSeq, cacheAiTranslationsBatch]);
+
   if (loading) {
     return (
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -109,11 +286,6 @@ export default function ScriptureDetailPage({ params }) {
   const topLabels = getEpicUnitLabels(sections[0]?.sectionType, scripture.slug);
   const firstChapterNum = chapters[0]?.chapterNumber || 1;
   const firstLocalNum = chapters[0]?.localChapterNumber || firstChapterNum;
-  const sectionById = new Map(sections.map((s) => [s._id, s]));
-  const visibleChapters =
-    sections.length > 0 && selectedSectionNum !== 'all'
-      ? chapters.filter((ch) => String(ch.sectionNumber ?? sectionById.get(ch.sectionId)?.sectionNumber) === selectedSectionNum)
-      : chapters;
   const completedChapterNums = new Set(
     reader ? reader.readState?.chaptersBySlug?.[slug] || [] : fallbackChaptersRead
   );
@@ -237,9 +409,22 @@ export default function ScriptureDetailPage({ params }) {
             const chapterLabels = getEpicUnitLabels(sec?.sectionType || sections[0]?.sectionType, scripture.slug);
             const badgeNum = ch.localChapterNumber || ch.chapterNumber;
             const isChapterDone = completedChapterNums.has(Number(ch.chapterNumber));
+            const rawSummary = ch.summary || '';
+            const srcLang = detectSummarySourceLang(rawSummary);
+            const localizedSummaryEntry =
+              rawSummary && srcLang !== SUMMARY_TARGET_LANGUAGE
+                ? mergedSummaryMap[`chapter-summary:${ch._id}:${SUMMARY_TARGET_LANGUAGE}`]
+                : null;
+            const isTranslatingSummary = translatingSummaryIds.has(ch._id);
+            const displaySummary = localizedSummaryEntry?.translatedText
+              ? localizedSummaryEntry.translatedText
+              : isTranslatingSummary
+              ? 'Translating summary to English...'
+              : rawSummary;
             return (
             <Link
               key={ch._id}
+              data-summary-ch-id={ch._id}
               href={`/scriptures/${scripture.slug}/chapter/${ch.chapterNumber}`}
               className={`p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#1A1816] border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 shadow-subtle hover:shadow-card group ${
                 isChapterDone
@@ -266,9 +451,11 @@ export default function ScriptureDetailPage({ params }) {
                   <h3 className="font-serif text-base sm:text-lg font-bold text-stone-900 dark:text-stone-100 group-hover:text-amber-600 transition-colors">
                     {ch.title}
                   </h3>
-                  <span className="font-sanskrit text-amber-700 dark:text-amber-400 text-sm hidden sm:inline-block">
-                    {ch.sanskritTitle}
-                  </span>
+                  {ch.sanskritTitle && (
+                    <span className="font-sanskrit text-amber-700 dark:text-amber-400 text-sm hidden sm:inline-block">
+                      {ch.sanskritTitle}
+                    </span>
+                  )}
                   {isChapterDone && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
                       <CheckCircle2 className="w-3.5 h-3.5" />
@@ -276,9 +463,11 @@ export default function ScriptureDetailPage({ params }) {
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-stone-500 dark:text-stone-400 sm:pl-11">
-                  {ch.summary}
-                </p>
+                {displaySummary && (
+                  <p className="text-xs text-stone-500 dark:text-stone-400 sm:pl-11 leading-relaxed">
+                    {displaySummary}
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center gap-3 text-xs font-semibold text-amber-600 shrink-0">

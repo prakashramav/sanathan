@@ -4,6 +4,7 @@ import { ReaderProvider } from '@/context/ReaderContext';
 import TypographyControls from '@/components/reader/TypographyControls';
 import VerseCard from '@/components/reader/VerseCard';
 import AudioBar from '@/components/reader/AudioBar';
+import { clearTtsAudioCache } from '@/utils/ttsAudioCache';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/services/api';
 
@@ -43,6 +44,7 @@ const SAMPLE_PASSAGE = {
 describe('Multilingual Indian Scripts, AI Translation & Speaker Playback UI', () => {
   beforeEach(() => {
     localStorage.clear();
+    clearTtsAudioCache();
     jest.clearAllMocks();
     window.speechSynthesis = {
       cancel: jest.fn(),
@@ -163,5 +165,178 @@ describe('Multilingual Indian Scripts, AI Translation & Speaker Playback UI', ()
     await waitFor(() => {
       expect(screen.getByLabelText('Close Audio Player')).toBeInTheDocument();
     });
+  });
+
+  test('pre-warms & caches neural TTS on hover and chooses Indian voice fallback cleanly', async () => {
+    useAuth.mockReturnValue({
+      user: {
+        _id: 'user-sa-warm',
+        preferences: { preferredLanguage: 'en', scriptPreference: 'devanagari' },
+      },
+    });
+
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalRevokeObjectURL = URL.revokeObjectURL;
+    URL.createObjectURL = jest.fn(() => 'blob:mock-sanskrit-audio');
+    URL.revokeObjectURL = jest.fn();
+
+    const playSpy = jest
+      .spyOn(window.HTMLMediaElement.prototype, 'play')
+      .mockImplementation(() => Promise.resolve());
+
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      blob: jest.fn().mockResolvedValue(new Blob(['MP3'], { type: 'audio/mpeg' })),
+    });
+
+    const { rerender } = render(
+      <ReaderProvider>
+        <VerseCard passage={SAMPLE_PASSAGE} chapterTitle="Sankhya Yoga" scriptureTitle="Bhagavad Gita" />
+        <AudioBar />
+      </ReaderProvider>
+    );
+
+    const speakShlokaBtn = screen.getByText('Speak Shloka');
+    fireEvent.mouseEnter(speakShlokaBtn);
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    });
+
+    // Clicking Speak Shloka reuses cached objectUrl without triggering a second network TTS fetch
+    fireEvent.click(speakShlokaBtn);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Close Audio Player')).toBeInTheDocument();
+      expect(playSpy).toHaveBeenCalled();
+    });
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+
+    // Offline / 503 browser fallback picks an Indian voice (mr-IN/hi-IN/en-IN) with measured Sanskrit cadence
+    clearTtsAudioCache();
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503 });
+    window.speechSynthesis.getVoices.mockReturnValue([
+      { name: 'US English', lang: 'en-US' },
+      { name: 'Indian Hindi', lang: 'hi-IN' },
+    ]);
+    const spokenUtterances = [];
+    window.SpeechSynthesisUtterance = function MockUtterance(text) {
+      this.text = text;
+      spokenUtterances.push(this);
+    };
+
+    fireEvent.click(screen.getByLabelText('Close Audio Player'));
+    rerender(
+      <ReaderProvider>
+        <VerseCard passage={SAMPLE_PASSAGE} chapterTitle="Sankhya Yoga" scriptureTitle="Bhagavad Gita" />
+        <AudioBar />
+      </ReaderProvider>
+    );
+    fireEvent.click(screen.getByText('Speak Shloka'));
+
+    await waitFor(() => {
+      expect(spokenUtterances.length).toBeGreaterThanOrEqual(1);
+    });
+    expect(spokenUtterances[0].lang).toBe('mr-IN');
+    expect(spokenUtterances[0].voice.lang).toBe('hi-IN');
+    expect(spokenUtterances[0].pitch).toBeLessThan(1);
+
+    playSpy.mockRestore();
+    URL.createObjectURL = originalCreateObjectURL;
+    URL.revokeObjectURL = originalRevokeObjectURL;
+  });
+
+  test('displays Vāgdhenu Chant badge for Vāgdhenu Sanskrit recitation and Neural Voice for AI meanings', async () => {
+    useAuth.mockReturnValue({
+      user: {
+        _id: 'user-vagdhenu-1',
+        preferences: { preferredLanguage: 'te', scriptPreference: 'telugu' },
+      },
+    });
+
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalRevokeObjectURL = URL.revokeObjectURL;
+    URL.createObjectURL = jest.fn(() => 'blob:mock-tts-segment');
+    URL.revokeObjectURL = jest.fn();
+
+    const playSpy = jest
+      .spyOn(window.HTMLMediaElement.prototype, 'play')
+      .mockImplementation(() => Promise.resolve());
+
+    // 1. Pre-generated static Vāgdhenu chant URL plays Segment 1 directly without calling /ai/tts, then Segment 2 uses Neural Voice
+    const passageWithChant = {
+      ...SAMPLE_PASSAGE,
+      audio: {
+        audioUrl: '/audio/chants/bhagavad-gita/2/47.wav',
+        reciter: 'Vāgdhenu (IISc Meter-Aware Chant)',
+      },
+      translations: [
+        {
+          language: 'te',
+          translatedText: 'నీకు కర్మ చేయుటయందే అధికారము కలదు.',
+        },
+      ],
+    };
+
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      headers: {
+        get: (name) => (String(name).toLowerCase() === 'x-tts-engine' ? 'edge-tts' : null),
+      },
+      blob: jest.fn().mockResolvedValue(new Blob(['MP3'], { type: 'audio/mpeg' })),
+    });
+
+    const { rerender } = render(
+      <ReaderProvider>
+        <VerseCard passage={passageWithChant} chapterTitle="Sankhya Yoga" scriptureTitle="Bhagavad Gita" />
+        <AudioBar />
+      </ReaderProvider>
+    );
+
+    fireEvent.click(screen.getByText('Listen'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Vāgdhenu Chant')).toBeInTheDocument();
+      // Segment 1 used static Vāgdhenu WAV directly; Segment 2 Meaning was warmed via /ai/tts
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    });
+    expect(global.fetch.mock.calls[0][0]).toContain('lang=te');
+
+    fireEvent.click(screen.getByTitle('Skip to Translation Audio'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Neural Voice')).toBeInTheDocument();
+    });
+
+    // 2. When no static audioUrl exists and /ai/tts serves Vāgdhenu via X-TTS-Engine header, badge reads Vāgdhenu Chant
+    clearTtsAudioCache();
+    fireEvent.click(screen.getByLabelText('Close Audio Player'));
+
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      headers: {
+        get: (name) => (String(name).toLowerCase() === 'x-tts-engine' ? 'vagdhenu' : null),
+      },
+      blob: jest.fn().mockResolvedValue(new Blob(['RIFF'], { type: 'audio/wav' })),
+    });
+
+    rerender(
+      <ReaderProvider>
+        <VerseCard passage={SAMPLE_PASSAGE} chapterTitle="Sankhya Yoga" scriptureTitle="Bhagavad Gita" />
+        <AudioBar />
+      </ReaderProvider>
+    );
+
+    fireEvent.click(screen.getByText('Speak Shloka'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Vāgdhenu Chant')).toBeInTheDocument();
+    });
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(global.fetch.mock.calls[0][0]).toContain('lang=sa');
+
+    playSpy.mockRestore();
+    URL.createObjectURL = originalCreateObjectURL;
+    URL.revokeObjectURL = originalRevokeObjectURL;
   });
 });

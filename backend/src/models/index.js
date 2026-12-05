@@ -22,7 +22,6 @@ const AuditLog = require('./AuditLog');
 // Phase 2 — Ingestion
 const SourceRegistry = require('./SourceRegistry');
 const IngestionBatch = require('./IngestionBatch');
-const BookSuggestion = require('./BookSuggestion');
 
 module.exports = {
   User,
@@ -48,5 +47,4 @@ module.exports = {
   AuditLog,
   SourceRegistry,
   IngestionBatch,
-  BookSuggestion,
 };

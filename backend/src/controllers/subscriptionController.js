@@ -21,7 +21,6 @@ const listPlans = async (req, res, next) => {
             'Devanagari, IAST, Telugu, Hindi & English translations',
             'Basic verse search and suggestions',
             'Personal bookmarks and reading progress',
-            'Daily authenticated Shloka',
           ],
           isPopular: false,
         },

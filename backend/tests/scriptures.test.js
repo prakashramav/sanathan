@@ -115,18 +115,6 @@ describe('Scripture & Content API (/api/v1)', () => {
     expect(res.body.data.scriptures.length).toBe(25);
   });
 
-  test('GET /api/v1/passages/daily/shloka should return authenticated daily shloka', async () => {
-    const res = await request(app)
-      .get('/api/v1/passages/daily/shloka')
-      .set('Authorization', `Bearer ${userToken}`);
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(res.body.data.shloka).toBeDefined();
-    expect(res.body.data.shloka.sanskritText).toContain('कर्मण्येवाधिकारस्ते');
-    expect(res.body.data.shloka.translations.length).toBe(1);
-    expect(res.body.data.shloka.translations[0].language).toBe('en');
-  });
-
   test('GET /api/v1/search should find passage by Sanskrit or transliterated keyword', async () => {
     const res = await request(app)
       .get('/api/v1/search?q=karma')
@@ -135,6 +123,27 @@ describe('Scripture & Content API (/api/v1)', () => {
     expect(res.body.success).toBe(true);
     expect(res.body.data.passages.length).toBeGreaterThan(0);
     expect(res.body.data.passages[0].displayReference).toBe('BG 2.47');
+  });
+
+  test('GET /api/v1/search and /suggestions find scriptures, chapter titles, and verse prefixes cleanly', async () => {
+    const bookRes = await request(app)
+      .get('/api/v1/search?q=Bhagavad')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(bookRes.status).toBe(200);
+    expect(bookRes.body.data.scriptures.length).toBeGreaterThan(0);
+    expect(bookRes.body.data.scriptures[0].slug).toBe('bhagavad-gita');
+
+    const refRes = await request(app)
+      .get('/api/v1/search?q=BG%202.47')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(refRes.status).toBe(200);
+    expect(refRes.body.data.passages[0].displayReference).toBe('BG 2.47');
+
+    const suggestRes = await request(app)
+      .get('/api/v1/search/suggestions?q=Bhagavad')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(suggestRes.status).toBe(200);
+    expect(suggestRes.body.data.suggestions.some((s) => s.slug === 'bhagavad-gita')).toBe(true);
   });
 
   test('auditScriptureDatabase accurately measures completeness, translations, licensing, and missing canonical verses of runSeed()', async () => {

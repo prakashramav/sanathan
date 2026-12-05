@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useReader } from '@/context/ReaderContext';
 import { useAuth } from '@/context/AuthContext';
 import { api, extractApiError } from '@/services/api';
+import { warmTtsSegment } from '@/utils/ttsAudioCache';
 import OmLoader from '@/components/common/OmLoader';
 import {
   convertSanskritToScript,
@@ -176,12 +177,29 @@ export default function VerseCard({
     requestAiTranslation(activeAiLang, true);
   }, [chapterManagedBatch, isNearViewport, activeAiLang, cachedAiTranslation, batchTranslatingLang, passageCacheKey, requestAiTranslation]);
 
-  const speakSingleSegment = (text, lang, label, preferredAudioUrl = null) => {
+  const warmSanskritSpeech = useCallback(() => {
+    if (!user) return;
+    const text = passage.sanskritText || passage.transliteration;
+    if (text && !passage.audio?.audioUrl) {
+      warmTtsSegment({ text, lang: 'sa' });
+    }
+  }, [user, passage.sanskritText, passage.transliteration, passage.audio?.audioUrl]);
+
+  const warmAiTranslationSpeech = useCallback(() => {
+    if (!user || !cachedAiTranslation?.translatedText) return;
+    warmTtsSegment({
+      text: cachedAiTranslation.translatedText,
+      lang: cachedAiTranslation.language || 'en',
+    });
+  }, [user, cachedAiTranslation]);
+
+  const speakSingleSegment = (text, lang, label, preferredAudioUrl = null, preferredReciter = null) => {
     if (!text && !preferredAudioUrl) return;
     setCurrentAudio({
       passageId: passage._id,
       reference: passage.displayReference,
-      segments: [{ text, lang, label, audioUrl: preferredAudioUrl }],
+      reciter: preferredReciter,
+      segments: [{ text, lang, label, audioUrl: preferredAudioUrl, reciter: preferredReciter }],
     });
   };
 
@@ -197,6 +215,7 @@ export default function VerseCard({
         lang: 'sa',
         label: 'Shloka Recitation (Sanskrit)',
         audioUrl: passage.audio?.audioUrl || null,
+        reciter: passage.audio?.reciter || null,
       });
     }
 
@@ -213,6 +232,7 @@ export default function VerseCard({
       } else if (curated?.translatedText) {
         meaningText = curated.translatedText;
       } else {
+        warmSanskritSpeech();
         setSpeakerLoading(true);
         const generated = await requestAiTranslation(activeAiLang, Boolean(curated));
         setSpeakerLoading(false);
@@ -254,6 +274,7 @@ export default function VerseCard({
       setCurrentAudio({
         passageId: passage._id,
         reference: passage.displayReference,
+        reciter: passage.audio?.reciter || null,
         segments,
       });
     }
@@ -335,6 +356,9 @@ export default function VerseCard({
 
           <button
             onClick={handlePlayBoth}
+            onMouseEnter={warmSanskritSpeech}
+            onPointerDown={warmSanskritSpeech}
+            onFocus={warmSanskritSpeech}
             disabled={speakerLoading}
             className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors ${
               isAudioPlaying
@@ -377,9 +401,13 @@ export default function VerseCard({
                   passage.sanskritText || passage.transliteration,
                   'sa',
                   'Shloka Recitation (Sanskrit)',
-                  passage.audio?.audioUrl || null
+                  passage.audio?.audioUrl || null,
+                  passage.audio?.reciter || null
                 )
               }
+              onMouseEnter={warmSanskritSpeech}
+              onPointerDown={warmSanskritSpeech}
+              onFocus={warmSanskritSpeech}
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/80 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-[10px] font-semibold text-stone-700 dark:text-stone-300 hover:text-amber-600 transition-colors"
               title="Speak Sanskrit Shloka aloud"
             >
@@ -458,6 +486,9 @@ export default function VerseCard({
                           segments: segs,
                         });
                       }}
+                      onMouseEnter={warmAiTranslationSpeech}
+                      onPointerDown={warmAiTranslationSpeech}
+                      onFocus={warmAiTranslationSpeech}
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white dark:bg-stone-900 border border-amber-300 dark:border-amber-800 text-[10px] font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 transition-colors"
                       title="Speak this AI meaning and explanation aloud"
                     >
@@ -604,6 +635,14 @@ export default function VerseCard({
                         c.language || 'en',
                         `Commentary (${c.author})`
                       )
+                    }
+                    onMouseEnter={() =>
+                      user &&
+                      warmTtsSegment({ text: c.commentaryText, lang: c.language || 'en' })
+                    }
+                    onPointerDown={() =>
+                      user &&
+                      warmTtsSegment({ text: c.commentaryText, lang: c.language || 'en' })
                     }
                     className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white dark:bg-stone-900 border border-amber-300 dark:border-amber-800 text-[10px] font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 transition-colors"
                     title="Speak this commentary explanation aloud"

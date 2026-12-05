@@ -67,11 +67,6 @@ const userSchema = new mongoose.Schema(
         default: 1.8,
       },
     },
-    readingStreak: {
-      currentStreak: { type: Number, default: 0 },
-      longestStreak: { type: Number, default: 0 },
-      lastActiveDate: { type: Date, default: null },
-    },
     isActive: {
       type: Boolean,
       default: true,

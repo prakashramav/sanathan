@@ -809,7 +809,7 @@ describe('Phase 2 Bhagavad Gita Ingestion & Sanskrit Processing', () => {
     expect(listedVr.stagedPassageIds).toBeUndefined();
   }, 25000);
 
-  test('Vyasa Mahabharata batch approval publishes staged Nilakantha Commentary and Parva hierarchy cleanly', async () => {
+  test('Vyasa Mahabharata batch approval publishes Parva hierarchy and omits traditional commentaries', async () => {
     await seedSourceRegistry();
     const editorUser = await User.findOne({ email: 'editor@sanatana-dharma.org' });
     const itihasaCat = await ScriptureCategory.findOne({ slug: 'itihasas' });
@@ -905,8 +905,8 @@ describe('Phase 2 Bhagavad Gita Ingestion & Sanskrit Processing', () => {
       author: 'Nīlakaṇṭha Caturdhara (17th c.)',
       workTitle: 'Bhāratabhāvadīpa (Nīlakaṇṭha Ṭippaṇī)',
       commentaryText: 'नारायणं परमार्थसत्यं नमस्कृत्य।',
-      status: 'IN_REVIEW',
-      verificationStatus: 'PENDING_REVIEW',
+      status: 'PUBLISHED',
+      verificationStatus: 'VERIFIED',
     });
 
     const mbBatch = await IngestionBatch.create({
@@ -925,7 +925,7 @@ describe('Phase 2 Bhagavad Gita Ingestion & Sanskrit Processing', () => {
       stagedChapterIds: [adh1._id],
       stagedPassageIds: [pDoc._id],
       stagedTranslationIds: [tDoc._id],
-      stagedCommentaryIds: [cDoc._id],
+      stagedCommentaryIds: [],
       createdBy: editorUser._id,
     });
 
@@ -941,18 +941,17 @@ describe('Phase 2 Bhagavad Gita Ingestion & Sanskrit Processing', () => {
     const approveRes = await request(app)
       .post(`/api/v1/admin/ingestion/${mbBatch._id}/approve-batch`)
       .set('Authorization', `Bearer ${reviewerToken}`)
-      .send({ confirmApprove: true, reviewComments: 'Verified Parva 1 and Nilakantha Tippana.' });
+      .send({ confirmApprove: true, reviewComments: 'Verified Parva 1 and KMG English.' });
     expect(approveRes.status).toBe(200);
 
-    const updatedComm = await Commentary.findById(cDoc._id).lean();
-    expect(updatedComm.status).toBe('PUBLISHED');
-
+    // Traditional commentaries must not be returned for Vyasa Mahabharata
+    expect(cDoc._id).toBeDefined();
     const passRes = await request(app)
       .get(`/api/v1/passages/chapter/${adh1._id}`)
       .set('Authorization', `Bearer ${userToken}`);
     expect(passRes.status).toBe(200);
     expect(passRes.body.data.passages).toHaveLength(1);
-    expect(passRes.body.data.passages[0].commentaries).toHaveLength(1);
+    expect(passRes.body.data.passages[0].commentaries).toHaveLength(0);
   }, 25000);
 
   test('Upanishad approveBatch promotes DRAFT ChapterVerse Scripture, Edition, Mantra Passages, Translations & Bhashya Commentary to PUBLISHED', async () => {

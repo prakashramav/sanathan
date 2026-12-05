@@ -2,8 +2,11 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import RegisterPage from '@/app/auth/register/page';
 import { ReaderProvider } from '@/context/ReaderContext';
+import { clearInMemoryReaderCaches } from '@/utils/readerMemoryCache';
+import { clearInMemoryReadStates } from '@/utils/readingProgress';
 import VerseCard from '@/components/reader/VerseCard';
 import ChapterReaderPage from '@/app/scriptures/[slug]/chapter/[chapterNum]/page';
+import ScriptureDetailPage from '@/app/scriptures/[slug]/page';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/services/api';
 
@@ -55,6 +58,8 @@ describe('Language Selection on Registration & Auto-Translation During Study', (
   beforeEach(() => {
     jest.clearAllMocks();
     localStorage.clear();
+    clearInMemoryReaderCaches();
+    clearInMemoryReadStates();
   });
 
   test('RegisterPage lets user choose from all 21 Indian languages & 10 scripts and forwards them on submit', async () => {
@@ -333,7 +338,11 @@ describe('Language Selection on Registration & Auto-Translation During Study', (
     const callsBeforeRevisit = api.post.mock.calls.length;
     unmount();
 
-    // Navigating back to Chapter 2 reuses persistent localStorage/provider cache with 0 API calls
+    // Legacy localStorage keys are scrubbed automatically on mount without reading them back
+    localStorage.setItem('sanatana_ai_trans_cache', '{"stale":true}');
+    localStorage.setItem('sanatana_reader_prefs', '{"scriptMode":"iast"}');
+
+    // Navigating back to Chapter 2 reuses persistent in-memory provider cache with 0 API calls
     render(
       <ReaderProvider>
         <ChapterReaderPage params={{ slug: 'bhagavad-gita', chapterNum: '2' }} />
@@ -344,5 +353,98 @@ describe('Language Selection on Registration & Auto-Translation During Study', (
       expect(screen.getByText(/తెలుగు అర్థం BG 2\.14/)).toBeInTheDocument();
     });
     expect(api.post).toHaveBeenCalledTimes(callsBeforeRevisit);
+    expect(localStorage.getItem('sanatana_ai_trans_cache')).toBeNull();
+    expect(localStorage.getItem('sanatana_reader_prefs')).toBeNull();
+  });
+
+  test('ScriptureDetailPage translates chapter summaries only into English regardless of regional preference', async () => {
+    useAuth.mockReturnValue({
+      user: {
+        _id: 'u-te-summary',
+        name: 'Arjun',
+        email: 'arjun@example.com',
+        role: 'user',
+        preferences: { preferredLanguage: 'te', scriptPreference: 'telugu' },
+      },
+      loading: false,
+    });
+
+    api.get.mockImplementation(async (endpoint) => {
+      if (endpoint === '/scriptures/vyasa-mahabharata') {
+        return {
+          success: true,
+          data: {
+            scripture: {
+              title: 'Vyasa Mahabharata',
+              slug: 'vyasa-mahabharata',
+              sanskritTitle: 'श्रीमन्महाभारतम्',
+              transliteratedTitle: 'Śrīmanmahābhāratam',
+              traditionalAuthor: 'Maharshi Veda Vyasa',
+              description: '18 Parvas.',
+              totalChapters: 1,
+              totalPassages: 300,
+            },
+            sections: [
+              { _id: 'parva-1', sectionType: 'Parva', sectionNumber: 1, title: 'Adi Parva', order: 1 },
+            ],
+            chapters: [
+              {
+                _id: 'mb-ch-1',
+                chapterNumber: 1,
+                sectionNumber: 1,
+                localChapterNumber: 1,
+                title: 'Adi Parva — Adhyaya 1',
+                sanskritTitle: 'आदिपर्व — अध्यायः 1',
+                passageCount: 300,
+                summary: 'आदौ मङ्गलाचरणं।। 1 ।। नैमिशारण्ये सौतेरागमनम्।। 2 ।।',
+              },
+            ],
+            editions: [{ name: 'Vyasa Mahabharata', isDefault: true }],
+          },
+        };
+      }
+      if (endpoint === '/user/progress') {
+        return { success: true, data: { progress: [] } };
+      }
+      return { success: false };
+    });
+
+    api.post.mockResolvedValue({
+      success: true,
+      data: [
+        {
+          passageId: 'chapter-summary:mb-ch-1',
+          language: 'en',
+          translatedText: '1. Opening benediction. 2. Arrival of Sauti at Naimisha forest.',
+          explanation: '',
+          isAiGenerated: true,
+        },
+      ],
+    });
+
+    render(
+      <ReaderProvider>
+        <ScriptureDetailPage params={{ slug: 'vyasa-mahabharata' }} />
+      </ReaderProvider>
+    );
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith(
+        '/ai/translate-batch',
+        expect.objectContaining({
+          targetLanguage: 'en',
+          mode: 'summary',
+          forceAi: false,
+          items: expect.arrayContaining([
+            expect.objectContaining({
+              passageId: 'chapter-summary:mb-ch-1',
+              sourceLanguage: 'sa',
+            }),
+          ]),
+        }),
+        expect.anything()
+      );
+      expect(screen.getByText(/1\. Opening benediction\. 2\. Arrival of Sauti at Naimisha forest\./)).toBeInTheDocument();
+    });
   });
 });

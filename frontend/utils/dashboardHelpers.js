@@ -3,21 +3,6 @@
  * Keeps UI state transformations deterministic and testable without silent demo fallbacks.
  */
 
-export function normalizeStreak(streakData, fallbackStreak = null) {
-  const source = streakData && typeof streakData === 'object'
-    ? streakData
-    : (fallbackStreak && typeof fallbackStreak === 'object' ? fallbackStreak : {});
-
-  const currentStreak = Number(source.currentStreak);
-  const longestStreak = Number(source.longestStreak);
-
-  return {
-    currentStreak: Number.isFinite(currentStreak) && currentStreak >= 0 ? currentStreak : 0,
-    longestStreak: Number.isFinite(longestStreak) && longestStreak >= 0 ? longestStreak : 0,
-    lastActiveDate: source.lastActiveDate || null,
-  };
-}
-
 export function formatBookmarkItem(bookmark) {
   const passage = bookmark?.passageId && typeof bookmark.passageId === 'object' ? bookmark.passageId : null;
   const collection = bookmark?.collectionId && typeof bookmark.collectionId === 'object' ? bookmark.collectionId : null;

@@ -16,6 +16,7 @@ import { useOptionalReader } from '@/context/ReaderContext';
 import { api, extractApiError } from '@/services/api';
 import { getEpicUnitLabels } from '@/utils/scriptureLabels';
 import { tryLoadStaticTranslations } from '@/utils/staticCorpus';
+import { warmTtsSegment } from '@/utils/ttsAudioCache';
 import { applyPassageReadChange, loadLocalReadState, saveLocalReadState } from '@/utils/readingProgress';
 import OmLoader from '@/components/common/OmLoader';
 
@@ -87,6 +88,18 @@ export default function ChapterReaderPage({ params }) {
     loadLiveChapter();
   }, [loadLiveChapter]);
 
+  // Pre-warm top visible verse Sanskrit audio for authenticated readers so Speak starts instantly
+  useEffect(() => {
+    if (loading || !reader?.authUser || !Array.isArray(passages) || passages.length === 0) return undefined;
+    const first = passages[0];
+    const sanskritText = first?.sanskritText || first?.transliteration;
+    if (!sanskritText || first?.audio?.audioUrl) return undefined;
+    const timer = setTimeout(() => {
+      warmTtsSegment({ text: sanskritText, lang: 'sa' });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [loading, reader?.authUser, passages]);
+
   // Hydrate server reading progress when an authenticated reader opens a scripture
   useEffect(() => {
     const authUser = reader?.authUser;
@@ -153,11 +166,11 @@ export default function ChapterReaderPage({ params }) {
 
     const runBatchSlice = async (slice) => {
       const payload = { targetLanguage: activeAiLang, forceAi: true, items: buildPayloadItems(slice) };
-      let res = await api.post('/ai/translate-batch', payload, { timeoutMs: 75000 });
+      let res = await api.post('/ai/translate-batch', payload, { timeoutMs: 45000 });
       if (!cancelled && !res.success && (res.status === 503 || res.status === 429)) {
-        await new Promise((r) => setTimeout(r, 2000));
+        await new Promise((r) => setTimeout(r, 1500));
         if (!cancelled) {
-          res = await api.post('/ai/translate-batch', payload, { timeoutMs: 75000 });
+          res = await api.post('/ai/translate-batch', payload, { timeoutMs: 45000 });
         }
       }
       return res;
@@ -182,17 +195,19 @@ export default function ChapterReaderPage({ params }) {
           return;
         }
 
-        const firstSlice = remaining.slice(0, 12);
+        // Prioritize first 6 above-the-fold verses so meanings render in ~1.5-2.5s
+        const firstSlice = remaining.slice(0, 6);
         const firstRes = await runBatchSlice(firstSlice);
-        if (!cancelled && firstRes.success && Array.isArray(firstRes.data)) {
+        const firstOk = Boolean(firstRes.success && Array.isArray(firstRes.data) && firstRes.data.length > 0);
+        if (!cancelled && firstOk) {
           cacheAiTranslationsBatch(activeAiLang, firstRes.data);
         }
 
-        let allOk = Boolean(firstRes.success);
-        for (let idx = 12; idx < remaining.length && !cancelled; idx += 24) {
-          const chunk = remaining.slice(idx, idx + 24);
+        let allOk = firstOk;
+        for (let idx = 6; idx < remaining.length && !cancelled; idx += 12) {
+          const chunk = remaining.slice(idx, idx + 12);
           const chunkRes = await runBatchSlice(chunk);
-          if (!cancelled && chunkRes.success && Array.isArray(chunkRes.data)) {
+          if (!cancelled && chunkRes.success && Array.isArray(chunkRes.data) && chunkRes.data.length > 0) {
             cacheAiTranslationsBatch(activeAiLang, chunkRes.data);
           } else {
             allOk = false;

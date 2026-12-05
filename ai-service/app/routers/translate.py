@@ -31,6 +31,7 @@ class TranslateBatchRequest(BaseModel):
     targetLanguage: str = Field(..., min_length=2, max_length=32, description="Target Indian language code or name")
     items: List[TranslateBatchItem] = Field(..., min_length=1, max_length=50)
     forceAi: bool = Field(True, description="Generate AI everyday meaning and explanation in bulk")
+    mode: Optional[str] = Field("verse", description="Translation mode: 'verse' or 'summary'")
 
 
 @router.get("/languages")
@@ -70,6 +71,7 @@ def translate_batch_endpoint(req: TranslateBatchRequest) -> Dict[str, Any]:
             items=[item.model_dump() for item in req.items],
             target_language=req.targetLanguage,
             force_ai=req.forceAi,
+            mode=req.mode or "verse",
         )
         return {"success": True, "data": results}
     except ValueError as ve:

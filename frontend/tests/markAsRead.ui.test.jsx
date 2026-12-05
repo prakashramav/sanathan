@@ -1,6 +1,8 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ReaderProvider } from '@/context/ReaderContext';
+import { clearInMemoryReaderCaches } from '@/utils/readerMemoryCache';
+import { clearInMemoryReadStates } from '@/utils/readingProgress';
 import ChapterReaderPage from '@/app/scriptures/[slug]/chapter/[chapterNum]/page';
 import ScriptureDetailPage from '@/app/scriptures/[slug]/page';
 import { useAuth } from '@/context/AuthContext';
@@ -87,6 +89,8 @@ describe('Mark as Read Tracking Across Chapter Reader and Scripture Overview', (
   beforeEach(() => {
     jest.clearAllMocks();
     localStorage.clear();
+    clearInMemoryReaderCaches();
+    clearInMemoryReadStates();
   });
 
   test('hydrates previously read verses and toggles verse and chapter completion via /user/progress', async () => {
@@ -157,6 +161,7 @@ describe('Mark as Read Tracking Across Chapter Reader and Scripture Overview', (
       });
       expect(screen.getByText('0/2 verses read')).toBeInTheDocument();
     });
+    expect(localStorage.getItem('sanatana_read_state:u-read-1')).toBeNull();
   });
 
   test('ScriptureDetailPage renders Completed badge for already-read chapters', async () => {

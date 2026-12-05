@@ -140,6 +140,10 @@ translationSchema.pre('validate', function (next) {
 
 translationSchema.index({ passageId: 1, status: 1, language: 1 });
 translationSchema.index({ status: 1, language: 1 });
+translationSchema.index(
+  { translatedText: 'text' },
+  { default_language: 'none', language_override: 'textSearchLanguage' }
+);
 // Phase 2: canonical verse ID + content checksum indexes
 translationSchema.index({ canonicalVerseId: 1, language: 1 });
 translationSchema.index({ editionId: 1, status: 1, canonicalSpanIds: 1 });

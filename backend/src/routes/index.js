@@ -13,7 +13,6 @@ const subscriptionRoutes = require('./subscriptionRoutes');
 const adminRoutes = require('./adminRoutes');
 const ingestionRoutes = require('./ingestionRoutes');
 const aiRoutes = require('./aiRoutes');
-const suggestionRoutes = require('./suggestionRoutes');
 const { authenticate } = require('../middleware/authMiddleware');
 const { adminLimiter } = require('../middleware/rateLimiter');
 
@@ -25,7 +24,6 @@ router.use('/passages', authenticate, passageRoutes);
 router.use('/translations', authenticate, translationRoutes);
 router.use('/search', authenticate, searchRoutes);
 router.use('/user', userRoutes);
-router.use('/suggestions', suggestionRoutes);
 router.use('/subscriptions', subscriptionRoutes);
 router.use('/admin', adminLimiter, adminRoutes);
 router.use('/admin', adminLimiter, ingestionRoutes);

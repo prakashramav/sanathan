@@ -28,7 +28,7 @@ REPO_ROOT = os.path.abspath(os.path.join(AI_SERVICE_ROOT, ".."))
 if AI_SERVICE_ROOT not in sys.path:
     sys.path.insert(0, AI_SERVICE_ROOT)
 
-from app.db.mongo import CORE_RAG_SLUGS, mongo_repo
+from app.db.mongo import CORE_CORPUS_SLUGS, mongo_repo
 from app.services.translator import (
     INDIAN_LANGUAGES,
     TRANSLATION_CACHE_VERSION,
@@ -116,7 +116,7 @@ def resolve_target_scriptures(
         slug_list = [s.strip().lower() for s in slugs_raw.split(",") if s.strip()]
         query["slug"] = {"$in": slug_list}
     elif preset == "core":
-        query["slug"] = {"$in": CORE_RAG_SLUGS}
+        query["slug"] = {"$in": CORE_CORPUS_SLUGS}
     elif not all_scriptures:
         raise ValueError("Specify --slug <slug[,slug2]>, --preset core, or --all.")
 

@@ -1,4 +1,4 @@
-const { Passage, Translation, Commentary, AudioRecording, ContentVersion, AuditLog } = require('../models');
+const { Scripture, Passage, Translation, Commentary, AudioRecording, ContentVersion, AuditLog } = require('../models');
 const { successResponse, errorResponse } = require('../utils/response');
 
 const getPassagesByChapter = async (req, res, next) => {
@@ -26,11 +26,16 @@ const getPassagesByChapter = async (req, res, next) => {
       translationQuery.language = lang;
     }
 
-    const [translations, commentaries, audioList] = await Promise.all([
+    const [translations, commentaries, audioList, scriptureDoc] = await Promise.all([
       Translation.find(translationQuery),
       Commentary.find({ passageId: { $in: passageIds }, status: 'PUBLISHED' }),
       AudioRecording.find({ passageId: { $in: passageIds } }),
+      passages[0]?.scriptureId
+        ? Scripture.findById(passages[0].scriptureId).select('slug').lean()
+        : Promise.resolve(null),
     ]);
+
+    const omitTraditionalCommentaries = scriptureDoc?.slug === 'vyasa-mahabharata';
 
     const passageByCanonicalId = new Map();
     for (const p of passages) {
@@ -60,10 +65,12 @@ const getPassagesByChapter = async (req, res, next) => {
     });
 
     const commentariesMap = {};
-    commentaries.forEach(c => {
-      if (!commentariesMap[c.passageId]) commentariesMap[c.passageId] = [];
-      commentariesMap[c.passageId].push(c);
-    });
+    if (!omitTraditionalCommentaries) {
+      commentaries.forEach(c => {
+        if (!commentariesMap[c.passageId]) commentariesMap[c.passageId] = [];
+        commentariesMap[c.passageId].push(c);
+      });
+    }
 
     const audioMap = {};
     audioList.forEach(a => {
@@ -96,9 +103,12 @@ const getPassageById = async (req, res, next) => {
       return errorResponse(res, 'Passage not found.', 404, 'PASSAGE_NOT_FOUND');
     }
 
+    const omitTraditionalCommentaries = passage.scriptureId?.slug === 'vyasa-mahabharata';
     const [translations, commentaries, audio] = await Promise.all([
       Translation.find({ passageId: passage._id, status: 'PUBLISHED' }),
-      Commentary.find({ passageId: passage._id, status: 'PUBLISHED' }),
+      omitTraditionalCommentaries
+        ? Promise.resolve([])
+        : Commentary.find({ passageId: passage._id, status: 'PUBLISHED' }),
       AudioRecording.findOne({ passageId: passage._id }),
     ]);
 
@@ -111,57 +121,6 @@ const getPassageById = async (req, res, next) => {
         audio,
       },
       'Passage details retrieved.'
-    );
-  } catch (error) {
-    next(error);
-  }
-};
-
-const getDailyShloka = async (req, res, next) => {
-  try {
-    // Pick an authenticated verse (e.g. BG 2.47 or rotate based on day of year)
-    const dayOfYear = Math.floor((new Date() - new Date(new Date().getFullYear(), 0, 0)) / 1000 / 60 / 60 / 24);
-    const count = await Passage.countDocuments({ status: 'PUBLISHED' });
-    
-    let passage = null;
-    if (count > 0) {
-      const skipIndex = dayOfYear % count;
-      passage = await Passage.findOne({ status: 'PUBLISHED' })
-        .skip(skipIndex)
-        .populate('scriptureId', 'title transliteratedTitle slug')
-        .populate('chapterId', 'chapterNumber title transliteratedTitle')
-        .populate('editionId', 'name publisher publicationYear copyrightStatus spdxLicenseId license');
-    }
-
-    if (!passage) {
-      // Fallback to first available passage
-      passage = await Passage.findOne({ status: 'PUBLISHED' })
-        .populate('scriptureId', 'title transliteratedTitle slug')
-        .populate('chapterId', 'chapterNumber title transliteratedTitle')
-        .populate('editionId', 'name publisher publicationYear copyrightStatus spdxLicenseId license');
-    }
-
-    if (!passage) {
-      return successResponse(res, { shloka: null }, 'No published shlokas available yet.');
-    }
-
-    const [translations, commentaries, audio] = await Promise.all([
-      Translation.find({ passageId: passage._id, status: 'PUBLISHED' }),
-      Commentary.find({ passageId: passage._id, status: 'PUBLISHED' }),
-      AudioRecording.findOne({ passageId: passage._id }),
-    ]);
-
-    return successResponse(
-      res,
-      {
-        shloka: {
-          ...passage.toObject(),
-          translations,
-          commentaries,
-          audio,
-        },
-      },
-      'Daily Shloka retrieved.'
     );
   } catch (error) {
     next(error);
@@ -227,7 +186,6 @@ const updatePassage = async (req, res, next) => {
 module.exports = {
   getPassagesByChapter,
   getPassageById,
-  getDailyShloka,
   createPassage,
   updatePassage,
 };

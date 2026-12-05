@@ -4,8 +4,7 @@ from contextlib import asynccontextmanager
 import logging
 
 from app.config import settings
-from app.routers import chat, search, compare, health, translate, tts
-from app.services.retriever import retriever
+from app.routers import health, translate, tts
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -13,19 +12,14 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("Initializing LlamaIndex + Qdrant Scripture Vector Store...")
-    try:
-        count = retriever.index_scriptures()
-        logger.info(f"Indexed {count} verified scripture passages in Qdrant.")
-    except Exception as e:
-        logger.warning(f"Initial indexing notice: {e}")
+    logger.info("Starting Sanatana Dharma Translation & Neural TTS service.")
     yield
-    logger.info("Shutting down Sanatana Dharma AI service.")
+    logger.info("Shutting down Sanatana Dharma Translation & Neural TTS service.")
 
 
 app = FastAPI(
     title=settings.app_name,
-    description="Authentic Multilingual Scripture AI Service (LlamaIndex + Qdrant RAG) for SANATANA DHARMA",
+    description="Authentic Multilingual Scripture Translation & Neural TTS Service for SANATANA DHARMA",
     version="1.1.0",
     lifespan=lifespan,
 )
@@ -49,11 +43,8 @@ async def verify_internal_service_token(request: Request, call_next):
     return await call_next(request)
 
 
-# Include Routers
+# Include Routers (Translation + Neural TTS + Health)
 app.include_router(health.router)
-app.include_router(chat.router)
-app.include_router(search.router)
-app.include_router(compare.router)
 app.include_router(translate.router)
 app.include_router(tts.router)
 

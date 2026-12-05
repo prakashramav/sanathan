@@ -73,7 +73,6 @@ const sendTokenResponse = (user, statusCode, res, message = 'Success') => {
         email: user.email,
         role: user.role,
         preferences: user.preferences,
-        readingStreak: user.readingStreak,
       },
       token,
     },

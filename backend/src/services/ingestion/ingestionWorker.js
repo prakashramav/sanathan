@@ -479,8 +479,10 @@ async function runIngestionPipeline(batchId, options = {}) {
           processedTranslations += 1;
         }
 
-        // ── Optional Commentaries ───────────────────────────────────────────
-        const commList = Array.isArray(mv.commentaries) ? mv.commentaries : [];
+        // ── Optional Commentaries (excluded for Vyasa Mahabharata) ──────────
+        const commList = batch.scriptureSlug === 'vyasa-mahabharata'
+          ? []
+          : (Array.isArray(mv.commentaries) ? mv.commentaries : []);
         for (const c of commList) {
           if (!c.commentaryText || !c.language || !c.author || !c.workTitle) continue;
           const createdComm = await Commentary.create({

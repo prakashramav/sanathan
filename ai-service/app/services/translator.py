@@ -93,11 +93,11 @@ from deep_translator import GoogleTranslator
 
 from app.config import settings
 from app.db.mongo import mongo_repo
-from app.services.retriever import retriever
 
 logger = logging.getLogger(__name__)
 
 TRANSLATION_CACHE_VERSION = "v3_explained"
+SUMMARY_CACHE_VERSION = "v3_summary"
 
 # Complete registry of Indian languages supported for AI translation & speech metadata
 INDIAN_LANGUAGES: Dict[str, Dict[str, Any]] = {
@@ -120,7 +120,7 @@ INDIAN_LANGUAGES: Dict[str, Dict[str, Any]] = {
     "kok": {"name": "Konkani", "nativeName": "कोंकणी", "mmCode": None, "dtCode": "gom", "voice": "hi-IN-SwaraNeural", "voiceSupported": True},
     "doi": {"name": "Dogri", "nativeName": "डोगरी", "mmCode": None, "dtCode": "doi", "voice": "hi-IN-SwaraNeural", "voiceSupported": True},
     "mni": {"name": "Manipuri", "nativeName": "ꯃꯩꯇꯩꯂꯣꯟ", "mmCode": None, "dtCode": "mni-Mtei", "voice": None, "voiceSupported": False},
-    "sa": {"name": "Sanskrit", "nativeName": "संस्कृतम्", "mmCode": "sa", "dtCode": "sa", "voice": "hi-IN-MadhurNeural", "voiceSupported": True},
+    "sa": {"name": "Sanskrit", "nativeName": "संस्कृतम्", "mmCode": "sa", "dtCode": "sa", "voice": "mr-IN-ManoharNeural", "voiceSupported": True},
     "en": {"name": "English", "nativeName": "English", "mmCode": "en", "dtCode": "en", "voice": "en-IN-NeerjaExpressiveNeural", "voiceSupported": True},
 }
 
@@ -282,6 +282,7 @@ class PassageTranslator:
         self._last_gemini_call_at = 0.0
         self._dt_lock = threading.Lock()
         self._last_dt_call_at = 0.0
+        self._dt_cooldown_until = 0.0
         self._mymemory_cooldown_until = 0.0
         gemini_key = settings.resolved_gemini_key
         if gemini_key:
@@ -364,6 +365,7 @@ class PassageTranslator:
         resolved_sanskrit: str,
         anchor_text: str,
         src_dt: str,
+        include_lexical_baseline: bool = True,
     ) -> str:
         parts = []
         if passage:
@@ -402,8 +404,8 @@ class PassageTranslator:
         elif not parts and anchor_text:
             parts.append(f"Reference: {anchor_text[:450]}")
 
-        # If passage only had Sanskrit and no English/Hindi stored, add sa->en baseline when possible
-        if resolved_sanskrit and src_dt == "sa":
+        # Only fetch lexical MyMemory baseline for single-item non-LLM translation; never block LLM batches
+        if include_lexical_baseline and not self.has_api_key() and resolved_sanskrit and src_dt == "sa":
             sa_anchor = self._translate_via_mymemory(resolved_sanskrit, "sa", "en")
             if sa_anchor:
                 parts.append(f"Lexical English Baseline: {sa_anchor}")
@@ -456,19 +458,36 @@ class PassageTranslator:
                 return response.text or ""
             except Exception as e:
                 err_str = str(e)
-                if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
+                is_rate_limit = "429" in err_str or "RESOURCE_EXHAUSTED" in err_str
+                is_overloaded = "503" in err_str or "UNAVAILABLE" in err_str
+                lite_model = "gemini-2.5-flash-lite"
+
+                if attempt == 0 and is_overloaded:
+                    if kwargs.get("model") != lite_model:
+                        kwargs["model"] = lite_model
+                        time.sleep(0.35)
+                    else:
+                        time.sleep(1.0)
+                    continue
+
+                if is_rate_limit:
                     delay_match = re.search(r"retry in (\d+(?:\.\d+)?)s", err_str, flags=re.IGNORECASE)
                     retry_delay = float(delay_match.group(1)) if delay_match else 12.0
                     if attempt == 0 and retry_delay <= 4.0:
                         time.sleep(retry_delay + 0.4)
                         continue
+                    if attempt == 0 and kwargs.get("model") != lite_model:
+                        kwargs["model"] = lite_model
+                        time.sleep(0.25)
+                        continue
                     with self._gemini_lock:
                         self._gemini_cooldown_until = time.monotonic() + min(max(retry_delay, 5.0), 30.0)
                     logger.warning(f"Gemini quota cooldown ({retry_delay:.1f}s): {e}")
                     return None
-                if ("503" in err_str or "UNAVAILABLE" in err_str) and attempt == 0:
-                    time.sleep(1.0)
-                    continue
+
+                if is_overloaded:
+                    with self._gemini_lock:
+                        self._gemini_cooldown_until = time.monotonic() + 8.0
                 logger.warning(f"Gemini explanation fallback triggered: {e}")
                 return None
         return None
@@ -483,32 +502,49 @@ class PassageTranslator:
         return _extract_json_pair(raw or "") if raw else None
 
     def _explain_batch_with_gemini(
-        self, batch_items: List[Dict[str, Any]], target_meta: Dict[str, Any]
+        self, batch_items: List[Dict[str, Any]], target_meta: Dict[str, Any], mode: str = "verse"
     ) -> Dict[str, Tuple[str, str]]:
-        """Translate and explain up to 12 verses in one low-latency Gemini JSON request."""
+        """Translate and explain up to 12 verses (or chapter summaries) in one low-latency Gemini JSON request."""
         if not self._gemini_client or not batch_items:
             return {}
+        is_summary = mode == "summary"
         verses_payload = [
             {
                 "id": item["batchKey"],
                 "reference": item["resolvedRef"],
-                "sanskrit": item["resolvedSanskrit"] or "N/A",
-                "context": (item["richContext"] or "")[:550],
+                **({"text": item.get("anchorText") or item["resolvedSanskrit"] or ""} if is_summary else {
+                    "sanskrit": item["resolvedSanskrit"] or "N/A",
+                    "context": (item["richContext"] or "")[:550],
+                }),
             }
             for item in batch_items
         ]
-        prompt = (
-            f"You are an authentic Hindu scripture scholar explaining each verse below to a reader "
-            f"in natural, everyday {target_meta['name']} ({target_meta['nativeName']}).\n"
-            f"Rules:\n"
-            f"1. Write BOTH 'meaning' and 'explanation' directly in clear, respectful, grammatical {target_meta['name']} ({target_meta['nativeName']}).\n"
-            f"2. CRITICAL: Every single word and character MUST strictly belong to the {target_meta['name']} ({target_meta['nativeName']}) script ONLY. NEVER mix Devanagari, Bengali, Tamil, Kannada, or foreign script letters inside {target_meta['name']} text.\n"
-            f"3. NEVER copy 19th-century mistranslations verbatim ('Yajna' is sacred fire/spiritual worship, 'Hotar' is invoker of the Divine).\n"
-            f"4. Stay faithful to the Sanskrit words and context.\n"
-            f"5. Return ONLY valid JSON with key \"items\" containing an array with one object per input verse:\n"
-            f'   {{"items": [{{"id": "<exact input id>", "meaning": "1-2 clear sentences", "explanation": "2-3 simple everyday sentences"}}]}}\n\n'
-            f"Input Verses JSON:\n{json.dumps(verses_payload, ensure_ascii=False)}"
-        )
+        if is_summary:
+            prompt = (
+                f"Translate each Sanskrit or English scripture chapter summary below into clear, natural, everyday "
+                f"{target_meta['name']} ({target_meta['nativeName']}).\n"
+                f"Rules:\n"
+                f"1. Write 'meaning' ONLY in clear, grammatical {target_meta['name']} ({target_meta['nativeName']}) script. "
+                f"NEVER mix Devanagari, Bengali, Tamil, Kannada, or foreign script letters inside {target_meta['name']} text.\n"
+                f"2. Keep numbered topic markers (e.g., 1., 2., 3.) intact and concise without inventing extra commentary.\n"
+                f"3. Set 'explanation' to an empty string \"\".\n"
+                f"4. Return ONLY valid JSON with key \"items\" containing one object per input item:\n"
+                f'   {{"items": [{{"id": "<exact input id>", "meaning": "concise translated summary", "explanation": ""}}]}}\n\n'
+                f"Input Summaries JSON:\n{json.dumps(verses_payload, ensure_ascii=False)}"
+            )
+        else:
+            prompt = (
+                f"You are an authentic Hindu scripture scholar explaining each verse below to a reader "
+                f"in natural, everyday {target_meta['name']} ({target_meta['nativeName']}).\n"
+                f"Rules:\n"
+                f"1. Write BOTH 'meaning' and 'explanation' directly in clear, respectful, grammatical {target_meta['name']} ({target_meta['nativeName']}).\n"
+                f"2. CRITICAL: Every single word and character MUST strictly belong to the {target_meta['name']} ({target_meta['nativeName']}) script ONLY. NEVER mix Devanagari, Bengali, Tamil, Kannada, or foreign script letters inside {target_meta['name']} text.\n"
+                f"3. NEVER copy 19th-century mistranslations verbatim ('Yajna' is sacred fire/spiritual worship, 'Hotar' is invoker of the Divine).\n"
+                f"4. Stay faithful to the Sanskrit words and context.\n"
+                f"5. Return ONLY valid JSON with key \"items\" containing an array with one object per input verse:\n"
+                f'   {{"items": [{{"id": "<exact input id>", "meaning": "1-2 clear sentences", "explanation": "2-3 simple everyday sentences"}}]}}\n\n'
+                f"Input Verses JSON:\n{json.dumps(verses_payload, ensure_ascii=False)}"
+            )
         raw = self._invoke_gemini_paced(prompt)
         return _extract_batch_json_pairs(raw or "") if raw else {}
 
@@ -552,7 +588,7 @@ class PassageTranslator:
             f"Sanskrit:\n{sanskrit_text or 'N/A'}\n\nContext:\n{rich_context}"
         )
         try:
-            with httpx.Client(timeout=45.0) as client:
+            with httpx.Client(timeout=15.0) as client:
                 r = client.post(
                     f"{settings.ollama_url.rstrip('/')}/api/chat",
                     json={
@@ -561,7 +597,7 @@ class PassageTranslator:
                         "format": "json",
                         "stream": False,
                         # Keep VRAM free on 4GB GPUs dedicated to voice cloning
-                        "options": {"num_gpu": 0, "temperature": 0.15, "num_predict": 320},
+                        "options": {"num_gpu": 0, "temperature": 0.15, "num_predict": 220},
                     },
                 )
             if r.status_code != 200:
@@ -603,6 +639,8 @@ class PassageTranslator:
     def _translate_with_deep_translator(self, text: str, source_dt: str, target_dt: str) -> str:
         if source_dt == target_dt:
             return text
+        if time.monotonic() < self._dt_cooldown_until:
+            return ""
         chunks = _chunk_text(text, max_chars=4000)
         for attempt in range(2):
             translated_chunks: List[str] = []
@@ -619,9 +657,13 @@ class PassageTranslator:
                         translated_chunks.append(part.strip())
                 return " ".join(translated_chunks).strip()
             except Exception as e:
-                if attempt == 0 and ("many requests" in str(e).lower() or "429" in str(e)):
-                    time.sleep(1.2)
+                err_lower = str(e).lower()
+                is_dt_rate_limit = "many requests" in err_lower or "429" in err_lower
+                if attempt == 0 and is_dt_rate_limit:
+                    time.sleep(1.0)
                     continue
+                if is_dt_rate_limit:
+                    self._dt_cooldown_until = time.monotonic() + 20.0
                 logger.warning(f"GoogleTranslator backup failed: {e}")
                 return ""
         return ""
@@ -650,6 +692,93 @@ class PassageTranslator:
 
         out_dt = self._translate_with_deep_translator(clean_src, src_code, target_meta["dtCode"])
         return out_dt, "neural-translator-free"
+
+    def _translate_batch_zero_cost(
+        self,
+        entries: List[Dict[str, Any]],
+        target_meta: Dict[str, Any],
+        deadline: float,
+    ) -> Dict[str, Tuple[str, str]]:
+        """Fast single-request packed neural translation fallback avoiding per-verse timeouts & 429 storms."""
+        out_map: Dict[str, Tuple[str, str]] = {}
+        if not entries or time.monotonic() >= deadline:
+            return out_map
+
+        target_dt = target_meta["dtCode"]
+        prepared: List[Tuple[Dict[str, Any], str, str]] = []
+        for entry in entries:
+            src_code = entry["srcDt"]
+            raw_text = re.sub(r"\s+", " ", (entry["anchorText"] or "")).strip()
+            if src_code == "en":
+                raw_text = _sanitize_archaic_english(raw_text)
+            if raw_text:
+                prepared.append((entry, raw_text[:650], src_code))
+
+        # Group by source language and pack up to 3,200 chars in one newline-delimited GoogleTranslator call
+        by_src: Dict[str, List[Tuple[Dict[str, Any], str]]] = {}
+        for entry, clean_txt, src_code in prepared:
+            by_src.setdefault(src_code, []).append((entry, clean_txt))
+
+        for src_code, group in by_src.items():
+            if time.monotonic() >= deadline:
+                break
+            if src_code == target_dt:
+                for entry, txt in group:
+                    out_map[entry["batchKey"]] = (txt, "source-text")
+                continue
+
+            idx = 0
+            while idx < len(group) and time.monotonic() < deadline:
+                pack: List[Tuple[Dict[str, Any], str]] = []
+                total_chars = 0
+                while idx < len(group):
+                    candidate = group[idx]
+                    added_len = len(candidate[1]) + 1
+                    if pack and (total_chars + added_len > 3000 or len(pack) >= 8):
+                        break
+                    pack.append(candidate)
+                    total_chars += added_len
+                    idx += 1
+
+                joined_payload = "\n".join(txt for _, txt in pack)
+                translated_joined = self._translate_with_deep_translator(joined_payload, src_code, target_dt)
+                lines = [ln.strip() for ln in translated_joined.splitlines() if ln.strip()] if translated_joined else []
+
+                if len(lines) == len(pack):
+                    for (entry, _), tx_line in zip(pack, lines):
+                        out_map[entry["batchKey"]] = (tx_line, "neural-translator-fast")
+                elif translated_joined:
+                    # Clean line-safe fallback per entry only when GoogleTranslator returned text with a newline mismatch
+                    for entry, single_txt in pack:
+                        if time.monotonic() >= deadline:
+                            break
+                        tx_one, eng_one = self._translate_zero_cost(single_txt, src_code, target_meta)
+                        if tx_one:
+                            out_map[entry["batchKey"]] = (tx_one, eng_one)
+                else:
+                    # GoogleTranslator is rate-limited/empty; try MyMemory directly without re-hitting Google per entry
+                    mm_target = target_meta.get("mmCode")
+                    src_mm = "sa" if src_code == "sa" else INDIAN_LANGUAGES.get(src_code, {}).get("mmCode", "en")
+                    if mm_target and src_mm and time.monotonic() >= self._mymemory_cooldown_until:
+                        for entry, single_txt in pack:
+                            if time.monotonic() >= deadline or time.monotonic() < self._mymemory_cooldown_until:
+                                break
+                            clean_mm = _sanitize_archaic_english(single_txt) if src_code == "en" else single_txt
+                            if src_mm == "sa" and mm_target != "en":
+                                en_pivot = self._translate_via_mymemory(clean_mm, "sa", "en")
+                                tx_one = (
+                                    self._translate_via_mymemory(_sanitize_archaic_english(en_pivot), "en", mm_target)
+                                    if en_pivot
+                                    else None
+                                )
+                            else:
+                                tx_one = self._translate_via_mymemory(clean_mm, src_mm, mm_target)
+                            if tx_one:
+                                out_map[entry["batchKey"]] = (tx_one, "mymemory-free")
+                            else:
+                                break
+
+        return out_map
 
     def _build_curated_result(
         self,
@@ -827,7 +956,7 @@ class PassageTranslator:
         if passage_id or reference:
             passage = mongo_repo.get_passage_by_id_or_ref(passage_id=passage_id, reference=reference)
             if passage is None and reference:
-                passage = retriever.get_by_reference(reference)
+                passage = mongo_repo.get_fallback_passage_by_reference(reference)
 
         resolved_id = str((passage or {}).get("id") or passage_id or reference or display_reference or "")
         resolved_ref = str((passage or {}).get("displayReference") or display_reference or reference or "Passage")
@@ -901,14 +1030,17 @@ class PassageTranslator:
         target_language: str,
         force_ai: bool = True,
         strict_llm: bool = False,
+        mode: str = "verse",
     ) -> List[Dict[str, Any]]:
-        """Translate a batch of chapter passages with bulk DB lookup and chunked Gemini calls."""
+        """Translate a batch of chapter passages (or summaries) with bulk DB lookup and chunked Gemini calls."""
         if not items:
             return []
 
         target_code = normalize_language_code(target_language)
         target_meta = INDIAN_LANGUAGES[target_code]
-        cache_variant = "explained" if force_ai else "default"
+        is_summary = mode == "summary"
+        active_cache_version = SUMMARY_CACHE_VERSION if is_summary else TRANSLATION_CACHE_VERSION
+        cache_variant = "summary" if is_summary else ("explained" if force_ai else "default")
 
         p_ids = [str(it.get("passageId")) for it in items if it.get("passageId")]
         refs = [str(it.get("reference") or it.get("displayReference")) for it in items if (it.get("reference") or it.get("displayReference"))]
@@ -928,7 +1060,7 @@ class PassageTranslator:
             elif ref_in and str(ref_in).strip() in passage_map:
                 passage = passage_map[str(ref_in).strip()]
             elif ref_in:
-                passage = retriever.get_by_reference(str(ref_in))
+                passage = mongo_repo.get_fallback_passage_by_reference(str(ref_in))
 
             resolved_id = str((passage or {}).get("id") or pid_in or ref_in or disp_in or "")
             resolved_ref = str((passage or {}).get("displayReference") or disp_in or ref_in or "Passage")
@@ -959,7 +1091,7 @@ class PassageTranslator:
 
         db_keys = [entry["resolvedId"] for entry in need_db_check if entry["resolvedId"]]
         db_hits = (
-            mongo_repo.get_cached_ai_translations_bulk(db_keys, target_code, TRANSLATION_CACHE_VERSION)
+            mongo_repo.get_cached_ai_translations_bulk(db_keys, target_code, active_cache_version)
             if db_keys
             else {}
         )
@@ -968,7 +1100,7 @@ class PassageTranslator:
         for entry in need_db_check:
             rid = entry["resolvedId"]
             db_doc = db_hits.get(rid)
-            if db_doc and db_doc.get("translatedText") and (not force_ai or db_doc.get("explanation")):
+            if db_doc and db_doc.get("translatedText") and (is_summary or not force_ai or db_doc.get("explanation")):
                 hydrated = self._hydrate_db_cached(db_doc, target_meta)
                 if entry["cacheKey"]:
                     self._put_memory_cache(entry["cacheKey"], hydrated)
@@ -990,25 +1122,36 @@ class PassageTranslator:
             entry["anchorText"] = anchor_text
             entry["srcDt"] = src_dt
             entry["originLabel"] = origin_label
-            entry["richContext"] = self._build_rich_scholar_context(
-                passage=entry["passage"],
-                resolved_ref=entry["resolvedRef"],
-                resolved_sanskrit=entry["resolvedSanskrit"],
-                anchor_text=anchor_text,
-                src_dt=src_dt,
+            entry["richContext"] = (
+                f"{entry['resolvedRef']}: {anchor_text[:700]}"
+                if is_summary
+                else self._build_rich_scholar_context(
+                    passage=entry["passage"],
+                    resolved_ref=entry["resolvedRef"],
+                    resolved_sanskrit=entry["resolvedSanskrit"],
+                    anchor_text=anchor_text,
+                    src_dt=src_dt,
+                    include_lexical_baseline=False,
+                )
             )
             entry["batchKey"] = rid or f"item-{entry['idx']}"
             uncached_entries.append(entry)
 
+        batch_deadline = time.monotonic() + 30.0
         batch_pairs: Dict[str, Tuple[str, str]] = {}
         if self._gemini_client and uncached_entries:
             chunks = [uncached_entries[i : i + 12] for i in range(0, len(uncached_entries), 12)]
-            if len(chunks) == 1:
-                batch_pairs.update(self._explain_batch_with_gemini(chunks[0], target_meta))
-            else:
-                with ThreadPoolExecutor(max_workers=min(2, len(chunks))) as pool:
-                    for chunk_out in pool.map(lambda c: self._explain_batch_with_gemini(c, target_meta), chunks):
-                        batch_pairs.update(chunk_out)
+            for chunk in chunks:
+                if time.monotonic() >= batch_deadline:
+                    break
+                batch_pairs.update(self._explain_batch_with_gemini(chunk, target_meta, mode=mode))
+
+        missing_entries = [e for e in uncached_entries if e["batchKey"] not in batch_pairs]
+        fast_fallback_map: Dict[str, Tuple[str, str]] = {}
+        if missing_entries and not strict_llm:
+            # For multi-item fallback (or when Gemini is on cooldown), use fast packed neural fallback instead of 10s/verse CPU Ollama
+            if len(missing_entries) > 1 or is_summary or time.monotonic() < self._gemini_cooldown_until:
+                fast_fallback_map = self._translate_batch_zero_cost(missing_entries, target_meta, batch_deadline)
 
         db_to_save: List[Dict[str, Any]] = []
         for entry in uncached_entries:
@@ -1016,12 +1159,15 @@ class PassageTranslator:
             if bkey in batch_pairs:
                 translated_text, explanation_text = batch_pairs[bkey]
                 engine_name = settings.gemini_model
-            elif strict_llm:
+            elif bkey in fast_fallback_map:
+                translated_text, engine_name = fast_fallback_map[bkey]
+                explanation_text = ""
+            elif strict_llm or settings.groq_api_key or settings.openai_api_key:
                 # Try cloud OpenAI-compatible backup if configured, otherwise leave uncached for clean retry
                 translated_text = None
                 explanation_text = ""
                 engine_name = ""
-                if settings.groq_api_key:
+                if settings.groq_api_key and time.monotonic() < batch_deadline:
                     pair = self._explain_with_openai_compat(
                         settings.groq_api_key,
                         "https://api.groq.com/openai/v1",
@@ -1034,7 +1180,7 @@ class PassageTranslator:
                     if pair:
                         translated_text, explanation_text = pair
                         engine_name = settings.groq_model
-                if not translated_text and settings.openai_api_key:
+                if not translated_text and settings.openai_api_key and time.monotonic() < batch_deadline:
                     pair = self._explain_with_openai_compat(
                         settings.openai_api_key,
                         settings.openai_base_url,
@@ -1049,6 +1195,8 @@ class PassageTranslator:
                         engine_name = settings.openai_model
                 if not translated_text:
                     continue
+            elif time.monotonic() >= batch_deadline or len(missing_entries) > 1:
+                continue
             else:
                 try:
                     translated_text, explanation_text, engine_name = self._generate_single_pair(
@@ -1070,20 +1218,26 @@ class PassageTranslator:
                 target_code=target_code,
                 target_meta=target_meta,
                 translated_text=translated_text,
-                explanation_text=explanation_text,
+                explanation_text="" if is_summary else explanation_text,
                 engine_name=engine_name,
                 origin_label=entry["originLabel"],
             )
+            item_result["cacheVersion"] = active_cache_version
             results[entry["idx"]] = item_result
-            if entry["cacheKey"] and (not force_ai or explanation_text):
+            if entry["cacheKey"] and (is_summary or not force_ai or explanation_text):
                 self._put_memory_cache(entry["cacheKey"], item_result)
-                if entry["passage"] and entry["passage"].get("id"):
+                if (entry["passage"] and entry["passage"].get("id")) or str(entry["resolvedId"]).startswith("chapter-summary:"):
                     db_to_save.append(item_result)
 
         if db_to_save:
             mongo_repo.save_cached_ai_translations_bulk(db_to_save)
 
-        return [r for r in results if r is not None]
+        final_results = [r for r in results if r is not None]
+        if uncached_entries and not final_results:
+            raise TranslationServiceBusyError(
+                "Translation providers are temporarily busy. Please retry in a few seconds."
+            )
+        return final_results
 
 
 translator = PassageTranslator()
