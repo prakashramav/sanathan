@@ -99,29 +99,29 @@ logger = logging.getLogger(__name__)
 TRANSLATION_CACHE_VERSION = "v3_explained"
 SUMMARY_CACHE_VERSION = "v3_summary"
 
-# Complete registry of Indian languages supported for AI translation & speech metadata
+# Complete registry of Indian languages supported for AI translation (only Sanskrit supports Vāgdhenu chanting)
 INDIAN_LANGUAGES: Dict[str, Dict[str, Any]] = {
-    "hi": {"name": "Hindi", "nativeName": "हिन्दी", "mmCode": "hi", "dtCode": "hi", "voice": "hi-IN-SwaraNeural", "voiceSupported": True},
-    "te": {"name": "Telugu", "nativeName": "తెలుగు", "mmCode": "te", "dtCode": "te", "voice": "te-IN-MohanNeural", "voiceSupported": True},
-    "ta": {"name": "Tamil", "nativeName": "தமிழ்", "mmCode": "ta", "dtCode": "ta", "voice": "ta-IN-ValluvarNeural", "voiceSupported": True},
-    "kn": {"name": "Kannada", "nativeName": "ಕನ್ನಡ", "mmCode": "kn", "dtCode": "kn", "voice": "kn-IN-GaganNeural", "voiceSupported": True},
-    "ml": {"name": "Malayalam", "nativeName": "മലയാളം", "mmCode": "ml", "dtCode": "ml", "voice": "ml-IN-MidhunNeural", "voiceSupported": True},
-    "bn": {"name": "Bengali", "nativeName": "বাংলা", "mmCode": "bn", "dtCode": "bn", "voice": "bn-IN-BashkarNeural", "voiceSupported": True},
-    "mr": {"name": "Marathi", "nativeName": "मराठी", "mmCode": "mr", "dtCode": "mr", "voice": "mr-IN-ManoharNeural", "voiceSupported": True},
-    "gu": {"name": "Gujarati", "nativeName": "ગુજરાતી", "mmCode": "gu", "dtCode": "gu", "voice": "gu-IN-NiranjanNeural", "voiceSupported": True},
+    "hi": {"name": "Hindi", "nativeName": "हिन्दी", "mmCode": "hi", "dtCode": "hi", "voice": None, "voiceSupported": False},
+    "te": {"name": "Telugu", "nativeName": "తెలుగు", "mmCode": "te", "dtCode": "te", "voice": None, "voiceSupported": False},
+    "ta": {"name": "Tamil", "nativeName": "தமிழ்", "mmCode": "ta", "dtCode": "ta", "voice": None, "voiceSupported": False},
+    "kn": {"name": "Kannada", "nativeName": "ಕನ್ನಡ", "mmCode": "kn", "dtCode": "kn", "voice": None, "voiceSupported": False},
+    "ml": {"name": "Malayalam", "nativeName": "മലയാളം", "mmCode": "ml", "dtCode": "ml", "voice": None, "voiceSupported": False},
+    "bn": {"name": "Bengali", "nativeName": "বাংলা", "mmCode": "bn", "dtCode": "bn", "voice": None, "voiceSupported": False},
+    "mr": {"name": "Marathi", "nativeName": "मराठी", "mmCode": "mr", "dtCode": "mr", "voice": None, "voiceSupported": False},
+    "gu": {"name": "Gujarati", "nativeName": "ગુજરાતી", "mmCode": "gu", "dtCode": "gu", "voice": None, "voiceSupported": False},
     "or": {"name": "Odia", "nativeName": "ଓଡ଼ିଆ", "mmCode": "or", "dtCode": "or", "voice": None, "voiceSupported": False},
     "pa": {"name": "Punjabi", "nativeName": "ਪੰਜਾਬੀ", "mmCode": "pa", "dtCode": "pa", "voice": None, "voiceSupported": False},
     "as": {"name": "Assamese", "nativeName": "অসমীয়া", "mmCode": "as", "dtCode": "as", "voice": None, "voiceSupported": False},
-    "ur": {"name": "Urdu", "nativeName": "اردو", "mmCode": "ur", "dtCode": "ur", "voice": "ur-IN-SalmanNeural", "voiceSupported": True},
-    "ne": {"name": "Nepali", "nativeName": "नेपाली", "mmCode": "ne", "dtCode": "ne", "voice": "ne-NP-SagarNeural", "voiceSupported": True},
-    "mai": {"name": "Maithili", "nativeName": "मैथिली", "mmCode": "mai", "dtCode": "mai", "voice": "hi-IN-SwaraNeural", "voiceSupported": True},
-    "bho": {"name": "Bhojpuri", "nativeName": "भोजपुरी", "mmCode": "bho", "dtCode": "bho", "voice": "hi-IN-MadhurNeural", "voiceSupported": True},
-    "sd": {"name": "Sindhi", "nativeName": "سنڌي", "mmCode": "sd", "dtCode": "sd", "voice": "ur-IN-SalmanNeural", "voiceSupported": True},
-    "kok": {"name": "Konkani", "nativeName": "कोंकणी", "mmCode": None, "dtCode": "gom", "voice": "hi-IN-SwaraNeural", "voiceSupported": True},
-    "doi": {"name": "Dogri", "nativeName": "डोगरी", "mmCode": None, "dtCode": "doi", "voice": "hi-IN-SwaraNeural", "voiceSupported": True},
+    "ur": {"name": "Urdu", "nativeName": "اردو", "mmCode": "ur", "dtCode": "ur", "voice": None, "voiceSupported": False},
+    "ne": {"name": "Nepali", "nativeName": "नेपाली", "mmCode": "ne", "dtCode": "ne", "voice": None, "voiceSupported": False},
+    "mai": {"name": "Maithili", "nativeName": "मैथिली", "mmCode": "mai", "dtCode": "mai", "voice": None, "voiceSupported": False},
+    "bho": {"name": "Bhojpuri", "nativeName": "भोजपुरी", "mmCode": "bho", "dtCode": "bho", "voice": None, "voiceSupported": False},
+    "sd": {"name": "Sindhi", "nativeName": "سنڌي", "mmCode": "sd", "dtCode": "sd", "voice": None, "voiceSupported": False},
+    "kok": {"name": "Konkani", "nativeName": "कोंकणी", "mmCode": None, "dtCode": "gom", "voice": None, "voiceSupported": False},
+    "doi": {"name": "Dogri", "nativeName": "डोगरी", "mmCode": None, "dtCode": "doi", "voice": None, "voiceSupported": False},
     "mni": {"name": "Manipuri", "nativeName": "ꯃꯩꯇꯩꯂꯣꯟ", "mmCode": None, "dtCode": "mni-Mtei", "voice": None, "voiceSupported": False},
-    "sa": {"name": "Sanskrit", "nativeName": "संस्कृतम्", "mmCode": "sa", "dtCode": "sa", "voice": "mr-IN-ManoharNeural", "voiceSupported": True},
-    "en": {"name": "English", "nativeName": "English", "mmCode": "en", "dtCode": "en", "voice": "en-IN-NeerjaExpressiveNeural", "voiceSupported": True},
+    "sa": {"name": "Sanskrit", "nativeName": "संस्कृतम्", "mmCode": "sa", "dtCode": "sa", "voice": "Vāgdhenu Chant", "voiceSupported": True},
+    "en": {"name": "English", "nativeName": "English", "mmCode": "en", "dtCode": "en", "voice": None, "voiceSupported": False},
 }
 
 _NAME_TO_CODE = {meta["name"].lower(): code for code, meta in INDIAN_LANGUAGES.items()}
@@ -418,7 +418,7 @@ class PassageTranslator:
             f"to a reader in natural, everyday {target_meta['name']} ({target_meta['nativeName']}).\n"
             f"Rules:\n"
             f"1. Write BOTH 'meaning' and 'explanation' directly in clear, respectful, grammatical {target_meta['name']} ({target_meta['nativeName']}).\n"
-            f"2. CRITICAL: Every single word and character MUST strictly belong to the {target_meta['name']} ({target_meta['nativeName']}) script ONLY. NEVER mix Devanagari, Bengali, Tamil, Kannada, or foreign script letters inside {target_meta['name']} text.\n"
+            f"2. CRITICAL: Every single word and character MUST strictly belong to the {target_meta['name']} ({target_meta['nativeName']}) script ONLY. NEVER mix Devanagari, Bengali, Tamil, Kannada, or foreign script letters inside {target_meta['name']} text, and when target language is not English NEVER mix English words such as 'verse', 'chapter', or 'stanza'.\n"
             f"3. NEVER copy 19th-century mistranslations verbatim (for example, 'minister of sacrifice' must NOT become a political minister or animal slaughter; 'Yajna' is sacred fire/spiritual worship, 'Hotar' is the invoker of the Divine).\n"
             f"4. Stay strictly faithful to the Sanskrit words and dharma context—do not invent unrelated stories.\n"
             f"5. Return ONLY valid JSON with keys:\n"
@@ -538,7 +538,7 @@ class PassageTranslator:
                 f"in natural, everyday {target_meta['name']} ({target_meta['nativeName']}).\n"
                 f"Rules:\n"
                 f"1. Write BOTH 'meaning' and 'explanation' directly in clear, respectful, grammatical {target_meta['name']} ({target_meta['nativeName']}).\n"
-                f"2. CRITICAL: Every single word and character MUST strictly belong to the {target_meta['name']} ({target_meta['nativeName']}) script ONLY. NEVER mix Devanagari, Bengali, Tamil, Kannada, or foreign script letters inside {target_meta['name']} text.\n"
+                f"2. CRITICAL: Every single word and character MUST strictly belong to the {target_meta['name']} ({target_meta['nativeName']}) script ONLY. NEVER mix Devanagari, Bengali, Tamil, Kannada, or foreign script letters inside {target_meta['name']} text, and when target language is not English NEVER mix English words such as 'verse', 'chapter', or 'stanza'.\n"
                 f"3. NEVER copy 19th-century mistranslations verbatim ('Yajna' is sacred fire/spiritual worship, 'Hotar' is invoker of the Divine).\n"
                 f"4. Stay faithful to the Sanskrit words and context.\n"
                 f"5. Return ONLY valid JSON with key \"items\" containing an array with one object per input verse:\n"
@@ -571,41 +571,6 @@ class PassageTranslator:
             return _extract_json_pair(content)
         except Exception as e:
             logger.warning(f"OpenAI-compatible LLM fallback triggered: {e}")
-            return None
-
-    def _explain_english_with_ollama(
-        self, sanskrit_text: str, rich_context: str, display_ref: str
-    ) -> Optional[Tuple[str, str]]:
-        """Local zero-cost Ollama CPU synthesis into plain everyday English before Indic translation."""
-        if not settings.ollama_url:
-            return None
-        prompt = (
-            f"You are a traditional Hindu scripture teacher explaining {display_ref or 'this shloka'} in simple everyday English.\n"
-            f"Rules:\n"
-            f"- Use ONLY the given Sanskrit text and reference notes; never fabricate unrelated facts.\n"
-            f"- Replace confusing 19th-century phrasing: NEVER use the words 'minister of sacrifice', 'sacrifices', 'holocaust', or untranslated jargon like 'Hotar'. Instead use clear terms like 'sacred Yajna worship', 'divine offering', 'guide of the ritual', 'invoker of the Divine'.\n"
-            f'- Return ONLY valid JSON with keys "meaning" (1-2 clear sentences) and "explanation" (2-3 simple everyday sentences).\n\n'
-            f"Sanskrit:\n{sanskrit_text or 'N/A'}\n\nContext:\n{rich_context}"
-        )
-        try:
-            with httpx.Client(timeout=15.0) as client:
-                r = client.post(
-                    f"{settings.ollama_url.rstrip('/')}/api/chat",
-                    json={
-                        "model": settings.ollama_model,
-                        "messages": [{"role": "user", "content": prompt}],
-                        "format": "json",
-                        "stream": False,
-                        # Keep VRAM free on 4GB GPUs dedicated to voice cloning
-                        "options": {"num_gpu": 0, "temperature": 0.15, "num_predict": 220},
-                    },
-                )
-            if r.status_code != 200:
-                return None
-            raw = (r.json().get("message") or {}).get("content", "")
-            return _extract_json_pair(raw)
-        except Exception as e:
-            logger.debug(f"Ollama local synthesizer notice: {e}")
             return None
 
     def _translate_via_mymemory(self, text: str, src_mm: str, tgt_mm: str) -> Optional[str]:
@@ -908,23 +873,6 @@ class PassageTranslator:
                 engine_name = settings.openai_model
 
         if not translated_text:
-            en_pair = self._explain_english_with_ollama(resolved_sanskrit, rich_context, resolved_ref)
-            if en_pair:
-                en_meaning, en_explanation = en_pair
-                if target_code == "en":
-                    translated_text = en_meaning
-                    explanation_text = en_explanation
-                    engine_name = f"ollama-{settings.ollama_model}"
-                else:
-                    tx_meaning, tx_eng = self._translate_zero_cost(en_meaning, "en", target_meta)
-                    if tx_meaning:
-                        translated_text = tx_meaning
-                        if en_explanation:
-                            tx_exp, _ = self._translate_zero_cost(en_explanation, "en", target_meta)
-                            explanation_text = tx_exp or ""
-                        engine_name = f"ollama+{tx_eng}"
-
-        if not translated_text:
             translated_text, engine_name = self._translate_zero_cost(
                 text=anchor_text,
                 src_code=src_dt,
@@ -1149,7 +1097,7 @@ class PassageTranslator:
         missing_entries = [e for e in uncached_entries if e["batchKey"] not in batch_pairs]
         fast_fallback_map: Dict[str, Tuple[str, str]] = {}
         if missing_entries and not strict_llm:
-            # For multi-item fallback (or when Gemini is on cooldown), use fast packed neural fallback instead of 10s/verse CPU Ollama
+            # For multi-item fallback (or when Gemini is on cooldown), use fast packed neural translation fallback
             if len(missing_entries) > 1 or is_summary or time.monotonic() < self._gemini_cooldown_until:
                 fast_fallback_map = self._translate_batch_zero_cost(missing_entries, target_meta, batch_deadline)
 

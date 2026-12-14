@@ -592,7 +592,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--batch-size", type=int, default=12, help="Verses per batch API call (default: 12)")
     parser.add_argument("--rpm", type=float, default=10.0, help="Max API requests/minute pacing (default: 10.0)")
     parser.add_argument("--max-batches", type=int, default=None, help="Optional max API batches to send this run")
-    parser.add_argument("--allow-fallback", action="store_true", help="Allow Ollama/free translator fallback when LLM quota pauses")
+    parser.add_argument("--allow-fallback", action="store_true", help="Allow free translator fallback when LLM quota pauses")
     parser.add_argument("--dry-run", action="store_true", help="Inspect uncached counts & time estimate without API calls or writes")
     parser.add_argument("--export-only", action="store_true", help="Skip translation API calls and export already-cached MongoDB bundles")
     parser.add_argument("--skip-export", action="store_true", help="Pre-translate into MongoDB only without writing static JSON files")

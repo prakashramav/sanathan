@@ -104,7 +104,7 @@ async function proxyBinaryToAi(req, res, path, timeoutMs = 120000) {
       });
       nodeStream.on('error', () => {
         if (!res.headersSent) {
-          errorResponse(res, 'Neural speech synthesis stream interrupted.', 502, 'TTS_STREAM_ERROR');
+          errorResponse(res, 'Vāgdhenu chanting stream interrupted.', 502, 'TTS_STREAM_ERROR');
         } else if (!res.writableEnded) {
           res.end();
         }
@@ -118,7 +118,7 @@ async function proxyBinaryToAi(req, res, path, timeoutMs = 120000) {
     console.warn(`[AI Audio Proxy Notice] Unavailable at ${path}:`, err.message);
     return errorResponse(
       res,
-      'Neural speech synthesis service is temporarily unavailable.',
+      'Vāgdhenu chanting service is temporarily unavailable.',
       503,
       'AI_SERVICE_UNAVAILABLE'
     );
@@ -129,7 +129,7 @@ router.get('/health', (req, res) => {
   return proxyToAi(req, res, '/ai/health', 'GET');
 });
 
-// Require signed-in user for scripture translation and neural TTS endpoints
+// Require signed-in user for scripture translation and Vāgdhenu Sanskrit chanting endpoints
 router.use(authenticate);
 
 router.get('/languages', (req, res) => {
@@ -152,6 +152,25 @@ router.post('/translate-batch', aiReaderLimiter, (req, res) => {
 
 router.get('/tts/voices', (req, res) => {
   return proxyToAi(req, res, '/ai/tts/voices', 'GET');
+});
+
+router.post('/tts/prewarm', (req, res) => {
+  const items = Array.isArray(req.body?.items) ? req.body.items : [];
+  if (items.length === 0) {
+    return res.status(200).json({ success: true, data: { alreadyCached: 0, queued: 0, total: 0 } });
+  }
+  return proxyToAi(
+    req,
+    res,
+    '/ai/tts/prewarm',
+    'POST',
+    {
+      items: items.slice(0, 30),
+      lang: req.body?.lang || 'sa',
+      replace: req.body?.replace !== false,
+    },
+    8000
+  );
 });
 
 router.get('/tts', aiReaderLimiter, (req, res) => {

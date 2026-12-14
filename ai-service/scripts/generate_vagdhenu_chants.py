@@ -65,11 +65,11 @@ async def generate_chants(args: argparse.Namespace) -> None:
     mongo = MongoClient(settings.mongodb_uri)
     db = mongo.get_default_database()
 
-    book = db.books.find_one({"slug": args.book})
+    book = db.scriptures.find_one({"slug": args.book}) or db.books.find_one({"slug": args.book})
     if not book:
-        raise SystemExit(f"Book with slug '{args.book}' not found in MongoDB.")
+        raise SystemExit(f"Scripture with slug '{args.book}' not found in MongoDB.")
 
-    chapter_filter = {"bookId": book["_id"]}
+    chapter_filter = {"$or": [{"scriptureId": book["_id"]}, {"bookId": book["_id"]}]}
     if args.chapter is not None:
         chapter_filter["chapterNumber"] = args.chapter
 
@@ -80,7 +80,7 @@ async def generate_chants(args: argparse.Namespace) -> None:
     chapter_map = {ch["_id"]: ch for ch in chapters}
     passage_cursor = (
         db.passages.find({"chapterId": {"$in": list(chapter_map.keys())}})
-        .sort([("chapterId", 1), ("orderIndex", 1)])
+        .sort([("chapterId", 1), ("passageNumber", 1), ("orderIndex", 1)])
         .limit(args.limit)
     )
     passages = list(passage_cursor)

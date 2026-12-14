@@ -61,9 +61,9 @@ const PLATFORM_FEATURES = [
   },
   {
     icon: Headphones,
-    title: 'Multilingual Verse Voice Narration',
+    title: 'Vāgdhenu Sanskrit Shloka Chanting',
     description:
-      'Listen aloud to the Sanskrit shloka followed seamlessly by its translated meaning and explanation using neural Indian TTS or browser speech.',
+      'Listen to meter-aware Sanskrit recitation for Vedic mantras and classical shlokas powered exclusively by Vāgdhenu chanting.',
   },
   {
     icon: ShieldCheck,
@@ -223,7 +223,7 @@ export default function HomePage() {
               </div>
               <p className="inline-flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400">
                 <Lock className="w-3.5 h-3.5 text-amber-600" />
-                <span>Sign in with a free account to read all 334 books, switch Indian scripts, translate shlokas with AI, and listen in voice narration.</span>
+                <span>Sign in with a free account to read all 334 books, switch Indian scripts, translate shlokas with AI, and listen to Vāgdhenu Sanskrit chanting.</span>
               </p>
             </div>
           )}
@@ -486,7 +486,7 @@ export default function HomePage() {
           Begin Your Journey into Sacred Wisdom
         </h2>
         <p className="text-sm text-stone-600 dark:text-stone-400 max-w-xl mx-auto">
-          Sign in or register for free to explore all 334 books, switch reading scripts, generate AI Indian-language explanations, and listen with voice recitation.
+          Sign in or register for free to explore all 334 books, switch reading scripts, generate AI Indian-language explanations, and listen to Vāgdhenu Sanskrit chanting.
         </p>
         {user ? (
           <div className="pt-2 flex items-center justify-center gap-4">
