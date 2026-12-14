@@ -60,11 +60,11 @@ describe('Guest Access Gating (Landing Page Only Until Sign In)', () => {
     expect(screen.getByRole('link', { name: /Sign In to Explore/i })).toHaveAttribute('href', '/auth/login');
     expect(screen.getAllByRole('link', { name: /Create Free Account/i }).length).toBeGreaterThan(0);
 
-    expect(screen.getByText(/334 Sacred Books Across 15 Categories/i)).toBeInTheDocument();
+    expect(screen.getByText(/352 Sacred Books Across 15 Categories/i)).toBeInTheDocument();
     expect(screen.getByText(/Platform Features & Study Capabilities/i)).toBeInTheDocument();
     expect(screen.getByText(/Humble Disclaimer — Available Scripts Only & Sincere Apologies/i)).toBeInTheDocument();
     expect(screen.getByText(/sincerely apologize/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/1,149,774\+/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/1,170,210\+/i).length).toBeGreaterThan(0);
 
     expect(screen.queryByText(/Browse All Scriptures/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Featured Scriptures/i)).not.toBeInTheDocument();

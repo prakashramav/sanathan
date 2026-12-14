@@ -18,6 +18,14 @@ const SLUG_UNIT_OVERRIDES = {
   'bhavaprakasha': { sectionType: 'Khanda', sectionPlural: 'Khandas', unitSingular: 'Adhyaya', unitPlural: 'Adhyayas', unitShort: 'Adhy.', readAction: 'Read Adhyaya' },
   'panchatantra': { sectionType: 'Tantra', sectionPlural: 'Tantras', unitSingular: 'Katha', unitPlural: 'Kathas', unitShort: 'Katha', readAction: 'Read Katha' },
   'hitopadesha': { sectionType: 'Book', sectionPlural: 'Books', unitSingular: 'Katha', unitPlural: 'Kathas', unitShort: 'Katha', readAction: 'Read Katha' },
+  'narayaniyam': { sectionType: 'Dashakam', sectionPlural: 'Dashakams', unitSingular: 'Dashakam', unitPlural: 'Dashakams', unitShort: 'Dash.', readAction: 'Read Dashakam' },
+  'sri-rudram': { sectionType: 'Prashna', sectionPlural: 'Prashnas', unitSingular: 'Anuvaka', unitPlural: 'Anuvakas', unitShort: 'Anu.', readAction: 'Read Anuvaka' },
+  'shiva-sutras': { sectionType: 'Unmesha', sectionPlural: 'Unmeshas', unitSingular: 'Unmesha', unitPlural: 'Unmeshas', unitShort: 'Unm.', readAction: 'Read Unmesha' },
+  'pratyabhijnahridayam': { sectionType: 'Sutra', sectionPlural: 'Sutras', unitSingular: 'Sutra', unitPlural: 'Sutras', unitShort: 'Sutra', readAction: 'Read Sutra' },
+  'naishadhiyacharita': { sectionType: 'Sarga', sectionPlural: 'Sargas', unitSingular: 'Sarga', unitPlural: 'Sargas', unitShort: 'Sarga', readAction: 'Read Sarga' },
+  'abhijnanashakuntalam': { sectionType: 'Act', sectionPlural: 'Acts', unitSingular: 'Act', unitPlural: 'Acts', unitShort: 'Act', readAction: 'Read Act' },
+  'amarakosha': { sectionType: 'Kanda', sectionPlural: 'Kandas', unitSingular: 'Kanda', unitPlural: 'Kandas', unitShort: 'Kanda', readAction: 'Read Kanda' },
+  'aryabhatiya': { sectionType: 'Pada', sectionPlural: 'Padas', unitSingular: 'Pada', unitPlural: 'Padas', unitShort: 'Pada', readAction: 'Read Pada' },
 };
 
 export function getEpicUnitLabels(sectionType, slug = '') {
