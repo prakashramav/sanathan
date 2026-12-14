@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useReader } from '@/context/ReaderContext';
 import { useAuth } from '@/context/AuthContext';
 import { api, extractApiError } from '@/services/api';
-import { warmTtsSegment } from '@/utils/ttsAudioCache';
+import { splitSanskritChantChunks, warmTtsSegment } from '@/utils/ttsAudioCache';
 import OmLoader from '@/components/common/OmLoader';
 import {
   convertSanskritToScript,
@@ -88,7 +88,6 @@ export default function VerseCard({
   const [showCommentaries, setShowCommentaries] = useState(false);
   const [aiTranslateLoading, setAiTranslateLoading] = useState(false);
   const [aiTranslateError, setAiTranslateError] = useState('');
-  const [speakerLoading, setSpeakerLoading] = useState(false);
   const [isNearViewport, setIsNearViewport] = useState(false);
   const cardRef = useRef(null);
   const lastAutoAttemptKeyRef = useRef('');
@@ -177,107 +176,56 @@ export default function VerseCard({
     requestAiTranslation(activeAiLang, true);
   }, [chapterManagedBatch, isNearViewport, activeAiLang, cachedAiTranslation, batchTranslatingLang, passageCacheKey, requestAiTranslation]);
 
+  const buildSanskritSegments = useCallback(() => {
+    const text = passage.sanskritText || passage.transliteration;
+    if (!text && !passage.audio?.audioUrl) return [];
+    if (passage.audio?.audioUrl) {
+      return [
+        {
+          text,
+          lang: 'sa',
+          label: 'Shloka Recitation (Sanskrit)',
+          audioUrl: passage.audio.audioUrl,
+          reciter: passage.audio.reciter || null,
+        },
+      ];
+    }
+    const chunks = splitSanskritChantChunks(text);
+    return chunks.map((chunk, idx) => ({
+      text: chunk,
+      lang: 'sa',
+      label: chunks.length > 1 ? `Shloka Recitation (Part ${idx + 1}/${chunks.length})` : 'Shloka Recitation (Sanskrit)',
+    }));
+  }, [passage.sanskritText, passage.transliteration, passage.audio?.audioUrl, passage.audio?.reciter]);
+
   const warmSanskritSpeech = useCallback(() => {
     if (!user) return;
     const text = passage.sanskritText || passage.transliteration;
     if (text && !passage.audio?.audioUrl) {
-      warmTtsSegment({ text, lang: 'sa' });
+      const firstChunk = splitSanskritChantChunks(text)[0];
+      if (firstChunk) {
+        warmTtsSegment({ text: firstChunk, lang: 'sa' });
+      }
     }
   }, [user, passage.sanskritText, passage.transliteration, passage.audio?.audioUrl]);
 
-  const warmAiTranslationSpeech = useCallback(() => {
-    if (!user || !cachedAiTranslation?.translatedText) return;
-    warmTtsSegment({
-      text: cachedAiTranslation.translatedText,
-      lang: cachedAiTranslation.language || 'en',
-    });
-  }, [user, cachedAiTranslation]);
-
-  const speakSingleSegment = (text, lang, label, preferredAudioUrl = null, preferredReciter = null) => {
-    if (!text && !preferredAudioUrl) return;
+  const startSanskritChant = () => {
+    const segments = buildSanskritSegments();
+    if (segments.length === 0) return;
     setCurrentAudio({
       passageId: passage._id,
       reference: passage.displayReference,
-      reciter: preferredReciter,
-      segments: [{ text, lang, label, audioUrl: preferredAudioUrl, reciter: preferredReciter }],
+      reciter: passage.audio?.reciter || null,
+      segments,
     });
   };
 
-  const handlePlayBoth = async () => {
+  const handlePlayBoth = () => {
     if (isAudioPlaying) {
       setCurrentAudio(null);
       return;
     }
-    const segments = [];
-    if (passage.sanskritText || passage.audio?.audioUrl) {
-      segments.push({
-        text: passage.sanskritText || passage.transliteration,
-        lang: 'sa',
-        label: 'Shloka Recitation (Sanskrit)',
-        audioUrl: passage.audio?.audioUrl || null,
-        reciter: passage.audio?.reciter || null,
-      });
-    }
-
-    let meaningText = '';
-    let explanationText = '';
-    let meaningLang = activeAiLang || 'en';
-    let meaningLangName = activeAiLangMeta?.name || 'English';
-
-    if (activeAiLang) {
-      const curated = (passage.translations || []).find((t) => t.language === activeAiLang);
-      if (cachedAiTranslation?.translatedText) {
-        meaningText = cachedAiTranslation.translatedText;
-        explanationText = cachedAiTranslation.explanation || '';
-      } else if (curated?.translatedText) {
-        meaningText = curated.translatedText;
-      } else {
-        warmSanskritSpeech();
-        setSpeakerLoading(true);
-        const generated = await requestAiTranslation(activeAiLang, Boolean(curated));
-        setSpeakerLoading(false);
-        if (generated?.translatedText) {
-          meaningText = generated.translatedText;
-          explanationText = generated.explanation || '';
-        }
-      }
-    }
-
-    if (!meaningText) {
-      const fallbackCurated =
-        (passage.translations || []).find((t) => t.language === 'en') ||
-        (passage.translations || [])[0];
-      if (fallbackCurated?.translatedText) {
-        meaningText = fallbackCurated.translatedText;
-        meaningLang = fallbackCurated.language;
-        meaningLangName =
-          INDIAN_LANGUAGE_OPTIONS.find((l) => l.code === fallbackCurated.language)?.name || fallbackCurated.language.toUpperCase();
-      }
-    }
-
-    if (meaningText) {
-      segments.push({
-        text: meaningText,
-        lang: meaningLang,
-        label: `Meaning (${meaningLangName})`,
-      });
-    }
-    if (explanationText) {
-      segments.push({
-        text: explanationText,
-        lang: meaningLang,
-        label: `Simple Explanation (${meaningLangName})`,
-      });
-    }
-
-    if (segments.length > 0) {
-      setCurrentAudio({
-        passageId: passage._id,
-        reference: passage.displayReference,
-        reciter: passage.audio?.reciter || null,
-        segments,
-      });
-    }
+    startSanskritChant();
   };
 
   const scriptMeta = getScriptMeta(scriptMode);
@@ -357,21 +305,15 @@ export default function VerseCard({
           <button
             onClick={handlePlayBoth}
             onMouseEnter={warmSanskritSpeech}
-            onPointerDown={warmSanskritSpeech}
             onFocus={warmSanskritSpeech}
-            disabled={speakerLoading}
             className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors ${
               isAudioPlaying
                 ? 'bg-amber-600 text-white'
                 : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-600 hover:text-white'
             }`}
-            title="Speak both Sanskrit Shloka and Translated Meaning aloud"
+            title="Chant Sanskrit Shloka via Vāgdhenu"
           >
-            {speakerLoading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Volume2 className="w-3.5 h-3.5" />
-            )}
+            <Volume2 className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">{isAudioPlaying ? 'Playing' : 'Listen'}</span>
           </button>
 
@@ -390,26 +332,21 @@ export default function VerseCard({
       </div>
 
       <div className={viewMode === 'side-by-side' ? 'grid grid-cols-1 md:grid-cols-2 gap-5 lg:gap-8' : 'space-y-5 sm:space-y-6'}>
-        <div className="bg-[#FAF6F0] dark:bg-[#141211] p-4 sm:p-6 rounded-xl border border-stone-200/70 dark:border-stone-800/70">
+        <div
+          onMouseEnter={warmSanskritSpeech}
+          onTouchStart={warmSanskritSpeech}
+          className="bg-[#FAF6F0] dark:bg-[#141211] p-4 sm:p-6 rounded-xl border border-stone-200/70 dark:border-stone-800/70"
+        >
           <div className="flex items-center justify-between gap-2 mb-3">
             <span className="text-[10px] font-mono uppercase tracking-wider text-amber-800 dark:text-amber-400">
               {scriptMeta.label} • {scriptMeta.nativeName}
             </span>
             <button
-              onClick={() =>
-                speakSingleSegment(
-                  passage.sanskritText || passage.transliteration,
-                  'sa',
-                  'Shloka Recitation (Sanskrit)',
-                  passage.audio?.audioUrl || null,
-                  passage.audio?.reciter || null
-                )
-              }
+              onClick={startSanskritChant}
               onMouseEnter={warmSanskritSpeech}
-              onPointerDown={warmSanskritSpeech}
               onFocus={warmSanskritSpeech}
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/80 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-[10px] font-semibold text-stone-700 dark:text-stone-300 hover:text-amber-600 transition-colors"
-              title="Speak Sanskrit Shloka aloud"
+              title="Chant Sanskrit Shloka via Vāgdhenu"
             >
               <Volume2 className="w-3 h-3 text-amber-600" />
               <span>Speak Shloka</span>
@@ -438,7 +375,9 @@ export default function VerseCard({
         <div className="space-y-4">
           {/* Unified All-Indian Language AI Translation & Explanation Card */}
           {(activeAiLang || cachedAiTranslation) ? (
-            <div className="p-4 rounded-xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-300/70 dark:border-amber-800/60 space-y-2.5">
+            <div
+              className="p-4 rounded-xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-300/70 dark:border-amber-800/60 space-y-2.5"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Languages className="w-4 h-4 text-amber-700 dark:text-amber-400" />
@@ -460,40 +399,6 @@ export default function VerseCard({
                     >
                       {isAiTranslating && <Loader2 className="w-3 h-3 animate-spin" />}
                       <span>{isAiTranslating ? 'Translating...' : aiTranslateError ? 'Retry' : 'Translate Now'}</span>
-                    </button>
-                  )}
-
-                  {cachedAiTranslation?.translatedText && (
-                    <button
-                      onClick={() => {
-                        const segs = [
-                          {
-                            text: cachedAiTranslation.translatedText,
-                            lang: cachedAiTranslation.language,
-                            label: `Meaning (${cachedAiTranslation.languageName})`,
-                          },
-                        ];
-                        if (cachedAiTranslation.explanation) {
-                          segs.push({
-                            text: cachedAiTranslation.explanation,
-                            lang: cachedAiTranslation.language,
-                            label: `Simple Explanation (${cachedAiTranslation.languageName})`,
-                          });
-                        }
-                        setCurrentAudio({
-                          passageId: passage._id,
-                          reference: passage.displayReference,
-                          segments: segs,
-                        });
-                      }}
-                      onMouseEnter={warmAiTranslationSpeech}
-                      onPointerDown={warmAiTranslationSpeech}
-                      onFocus={warmAiTranslationSpeech}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white dark:bg-stone-900 border border-amber-300 dark:border-amber-800 text-[10px] font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 transition-colors"
-                      title="Speak this AI meaning and explanation aloud"
-                    >
-                      <Volume2 className="w-3 h-3 text-amber-600" />
-                      <span>Speak</span>
                     </button>
                   )}
                 </div>
@@ -628,28 +533,6 @@ export default function VerseCard({
                   {c.author} — <span className="italic font-normal">{c.workTitle}</span>
                 </span>
                 <div className="flex items-center gap-2">
-                  <button
-                    onClick={() =>
-                      speakSingleSegment(
-                        c.commentaryText,
-                        c.language || 'en',
-                        `Commentary (${c.author})`
-                      )
-                    }
-                    onMouseEnter={() =>
-                      user &&
-                      warmTtsSegment({ text: c.commentaryText, lang: c.language || 'en' })
-                    }
-                    onPointerDown={() =>
-                      user &&
-                      warmTtsSegment({ text: c.commentaryText, lang: c.language || 'en' })
-                    }
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white dark:bg-stone-900 border border-amber-300 dark:border-amber-800 text-[10px] font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 transition-colors"
-                    title="Speak this commentary explanation aloud"
-                  >
-                    <Volume2 className="w-3 h-3 text-amber-600" />
-                    <span>Speak</span>
-                  </button>
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white dark:bg-stone-900 text-stone-500 border border-stone-200 dark:border-stone-700">
                     {c.tradition}
                   </span>

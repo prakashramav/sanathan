@@ -27,10 +27,6 @@ class Settings(BaseSettings):
     groq_api_key: Optional[str] = None
     groq_model: str = "llama-3.3-70b-versatile"
 
-    # Local zero-cost Ollama fallback for clear everyday explanation synthesis
-    ollama_url: str = "http://127.0.0.1:11434"
-    ollama_model: str = "llama3.2:latest"
-
     # Optional Vāgdhenu (IISc meter-aware Sanskrit chanting) endpoint & local cache directory
     vagdhenu_url: Optional[str] = None
     vagdhenu_hf_token: Optional[str] = None

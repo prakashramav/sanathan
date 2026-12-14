@@ -13,5 +13,5 @@ class HealthResponse(BaseModel):
 async def health_check():
     return HealthResponse(
         status="healthy",
-        service="Sanatana Dharma Translation & Neural TTS Service",
+        service="Sanatana Dharma Translation & Vāgdhenu Chanting Service",
     )

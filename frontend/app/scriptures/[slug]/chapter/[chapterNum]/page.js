@@ -16,7 +16,7 @@ import { useOptionalReader } from '@/context/ReaderContext';
 import { api, extractApiError } from '@/services/api';
 import { getEpicUnitLabels } from '@/utils/scriptureLabels';
 import { tryLoadStaticTranslations } from '@/utils/staticCorpus';
-import { warmTtsSegment } from '@/utils/ttsAudioCache';
+import { prewarmChapterChants, splitSanskritChantChunks, warmTtsSegment } from '@/utils/ttsAudioCache';
 import { applyPassageReadChange, loadLocalReadState, saveLocalReadState } from '@/utils/readingProgress';
 import OmLoader from '@/components/common/OmLoader';
 
@@ -88,17 +88,20 @@ export default function ChapterReaderPage({ params }) {
     loadLiveChapter();
   }, [loadLiveChapter]);
 
-  // Pre-warm top visible verse Sanskrit audio for authenticated readers so Speak starts instantly
+  // Pre-warm chapter Sanskrit opening chunks in idle GPU worker + preload top chunk into browser RAM
   useEffect(() => {
     if (loading || !reader?.authUser || !Array.isArray(passages) || passages.length === 0) return undefined;
+    prewarmChapterChants(passages, `${slug}:${currentChapterNum}`);
     const first = passages[0];
-    const sanskritText = first?.sanskritText || first?.transliteration;
-    if (!sanskritText || first?.audio?.audioUrl) return undefined;
-    const timer = setTimeout(() => {
-      warmTtsSegment({ text: sanskritText, lang: 'sa' });
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [loading, reader?.authUser, passages]);
+    const firstText = first?.sanskritText || first?.transliteration;
+    if (firstText && !first?.audio?.audioUrl) {
+      const openingChunk = splitSanskritChantChunks(firstText)[0];
+      if (openingChunk) {
+        warmTtsSegment({ text: openingChunk, lang: 'sa' });
+      }
+    }
+    return undefined;
+  }, [loading, reader?.authUser, passages, slug, currentChapterNum]);
 
   // Hydrate server reading progress when an authenticated reader opens a scripture
   useEffect(() => {

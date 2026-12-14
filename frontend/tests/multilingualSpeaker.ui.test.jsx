@@ -4,7 +4,7 @@ import { ReaderProvider } from '@/context/ReaderContext';
 import TypographyControls from '@/components/reader/TypographyControls';
 import VerseCard from '@/components/reader/VerseCard';
 import AudioBar from '@/components/reader/AudioBar';
-import { clearTtsAudioCache } from '@/utils/ttsAudioCache';
+import { buildTtsUrl, clearTtsAudioCache, prewarmChapterChants, splitSanskritChantChunks } from '@/utils/ttsAudioCache';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/services/api';
 
@@ -38,28 +38,26 @@ const SAMPLE_PASSAGE = {
     },
   ],
   wordByWordMeaning: [],
-  commentaries: [],
+  commentaries: [
+    {
+      author: 'Adi Shankaracharya',
+      workTitle: 'Gita Bhashya',
+      tradition: 'Advaita Vedanta',
+      language: 'en',
+      commentaryText: 'Perform duty without attachment to outcomes.',
+    },
+  ],
 };
 
-describe('Multilingual Indian Scripts, AI Translation & Speaker Playback UI', () => {
+describe('Multilingual Indian Scripts, AI Translation & Vāgdhenu Shloka Chanting UI', () => {
   beforeEach(() => {
     localStorage.clear();
     clearTtsAudioCache();
     jest.clearAllMocks();
-    window.speechSynthesis = {
-      cancel: jest.fn(),
-      speak: jest.fn(),
-      pause: jest.fn(),
-      resume: jest.fn(),
-      getVoices: jest.fn(() => []),
-    };
-    window.SpeechSynthesisUtterance = function MockUtterance(text) {
-      this.text = text;
-    };
     global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503 });
   });
 
-  test('switches Indian scripts dynamically, fetches AI translation, and opens speaker player', async () => {
+  test('switches Indian scripts dynamically, renders AI translation without Speak buttons, and opens Vāgdhenu chant player', async () => {
     api.post.mockResolvedValueOnce({
       success: true,
       data: {
@@ -159,15 +157,24 @@ describe('Multilingual Indian Scripts, AI Translation & Speaker Playback UI', ()
       expect(screen.getByText(/பலனை எதிர்பார்க்காதே/)).toBeInTheDocument();
     });
 
+    // Neither AI Translation card nor Commentary section has a Speak button
+    expect(screen.queryByRole('button', { name: /^Speak$/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText(/Commentaries/i));
+    await waitFor(() => {
+      expect(screen.getByText(/Adi Shankaracharya/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('button', { name: /^Speak$/i })).not.toBeInTheDocument();
+
     const speakShlokaBtn = screen.getByText('Speak Shloka');
     fireEvent.click(speakShlokaBtn);
 
     await waitFor(() => {
       expect(screen.getByLabelText('Close Audio Player')).toBeInTheDocument();
     });
+    expect(buildTtsUrl({ text: 'கடமையைச் செய்ய மட்டுமே', lang: 'ta' })).toBe('');
   });
 
-  test('pre-warms & caches neural TTS on hover and chooses Indian voice fallback cleanly', async () => {
+  test('pre-warms & caches Vāgdhenu chant on hover and shows Chant Unavailable without browser fallback on 503', async () => {
     useAuth.mockReturnValue({
       user: {
         _id: 'user-sa-warm',
@@ -186,7 +193,10 @@ describe('Multilingual Indian Scripts, AI Translation & Speaker Playback UI', ()
 
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
-      blob: jest.fn().mockResolvedValue(new Blob(['MP3'], { type: 'audio/mpeg' })),
+      headers: {
+        get: (name) => (String(name).toLowerCase() === 'x-tts-engine' ? 'vagdhenu' : null),
+      },
+      blob: jest.fn().mockResolvedValue(new Blob(['RIFF'], { type: 'audio/wav' })),
     });
 
     const { rerender } = render(
@@ -208,21 +218,21 @@ describe('Multilingual Indian Scripts, AI Translation & Speaker Playback UI', ()
 
     await waitFor(() => {
       expect(screen.getByLabelText('Close Audio Player')).toBeInTheDocument();
+      expect(screen.getByText('Vāgdhenu Chant')).toBeInTheDocument();
       expect(playSpy).toHaveBeenCalled();
     });
     expect(global.fetch).toHaveBeenCalledTimes(1);
 
-    // Offline / 503 browser fallback picks an Indian voice (mr-IN/hi-IN/en-IN) with measured Sanskrit cadence
+    // Offline / 503 Vāgdhenu error reports Chant Unavailable cleanly and NEVER invokes SpeechSynthesis
     clearTtsAudioCache();
     global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503 });
-    window.speechSynthesis.getVoices.mockReturnValue([
-      { name: 'US English', lang: 'en-US' },
-      { name: 'Indian Hindi', lang: 'hi-IN' },
-    ]);
-    const spokenUtterances = [];
-    window.SpeechSynthesisUtterance = function MockUtterance(text) {
-      this.text = text;
-      spokenUtterances.push(this);
+    const mockSpeak = jest.fn();
+    window.speechSynthesis = {
+      cancel: jest.fn(),
+      speak: mockSpeak,
+      pause: jest.fn(),
+      resume: jest.fn(),
+      getVoices: jest.fn(() => [{ name: 'Indian Hindi', lang: 'hi-IN' }]),
     };
 
     fireEvent.click(screen.getByLabelText('Close Audio Player'));
@@ -235,18 +245,17 @@ describe('Multilingual Indian Scripts, AI Translation & Speaker Playback UI', ()
     fireEvent.click(screen.getByText('Speak Shloka'));
 
     await waitFor(() => {
-      expect(spokenUtterances.length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText('Chant Unavailable')).toBeInTheDocument();
+      expect(screen.getByText(/Vāgdhenu Sanskrit chanting is currently unavailable/i)).toBeInTheDocument();
     });
-    expect(spokenUtterances[0].lang).toBe('mr-IN');
-    expect(spokenUtterances[0].voice.lang).toBe('hi-IN');
-    expect(spokenUtterances[0].pitch).toBeLessThan(1);
+    expect(mockSpeak).not.toHaveBeenCalled();
 
     playSpy.mockRestore();
     URL.createObjectURL = originalCreateObjectURL;
     URL.revokeObjectURL = originalRevokeObjectURL;
   });
 
-  test('displays Vāgdhenu Chant badge for Vāgdhenu Sanskrit recitation and Neural Voice for AI meanings', async () => {
+  test('displays Vāgdhenu Chant badge for Listen & Speak Shloka and never queues AI meaning audio', async () => {
     useAuth.mockReturnValue({
       user: {
         _id: 'user-vagdhenu-1',
@@ -263,7 +272,7 @@ describe('Multilingual Indian Scripts, AI Translation & Speaker Playback UI', ()
       .spyOn(window.HTMLMediaElement.prototype, 'play')
       .mockImplementation(() => Promise.resolve());
 
-    // 1. Pre-generated static Vāgdhenu chant URL plays Segment 1 directly without calling /ai/tts, then Segment 2 uses Neural Voice
+    // 1. Pre-generated static Vāgdhenu chant URL plays Sanskrit directly via Listen without queuing Telugu meaning TTS
     const passageWithChant = {
       ...SAMPLE_PASSAGE,
       audio: {
@@ -278,13 +287,7 @@ describe('Multilingual Indian Scripts, AI Translation & Speaker Playback UI', ()
       ],
     };
 
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: true,
-      headers: {
-        get: (name) => (String(name).toLowerCase() === 'x-tts-engine' ? 'edge-tts' : null),
-      },
-      blob: jest.fn().mockResolvedValue(new Blob(['MP3'], { type: 'audio/mpeg' })),
-    });
+    global.fetch = jest.fn();
 
     const { rerender } = render(
       <ReaderProvider>
@@ -297,18 +300,12 @@ describe('Multilingual Indian Scripts, AI Translation & Speaker Playback UI', ()
 
     await waitFor(() => {
       expect(screen.getByText('Vāgdhenu Chant')).toBeInTheDocument();
-      // Segment 1 used static Vāgdhenu WAV directly; Segment 2 Meaning was warmed via /ai/tts
-      expect(global.fetch).toHaveBeenCalledTimes(1);
     });
-    expect(global.fetch.mock.calls[0][0]).toContain('lang=te');
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(screen.queryByTitle('Skip to Translation Audio')).not.toBeInTheDocument();
+    expect(screen.queryByText('Neural Voice')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByTitle('Skip to Translation Audio'));
-
-    await waitFor(() => {
-      expect(screen.getByText('Neural Voice')).toBeInTheDocument();
-    });
-
-    // 2. When no static audioUrl exists and /ai/tts serves Vāgdhenu via X-TTS-Engine header, badge reads Vāgdhenu Chant
+    // 2. When no static audioUrl exists, Speak Shloka fetches Sanskrit Vāgdhenu WAV strictly
     clearTtsAudioCache();
     fireEvent.click(screen.getByLabelText('Close Audio Player'));
 
@@ -338,5 +335,51 @@ describe('Multilingual Indian Scripts, AI Translation & Speaker Playback UI', ()
     playSpy.mockRestore();
     URL.createObjectURL = originalCreateObjectURL;
     URL.revokeObjectURL = originalRevokeObjectURL;
+  });
+
+  test('prewarmChapterChants queues uncached chapter verses once cleanly without re-posting', () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: jest.fn().mockResolvedValue({ success: true, data: { alreadyCached: 0, queued: 1, total: 1 } }),
+    });
+
+    const passages = [
+      SAMPLE_PASSAGE,
+      {
+        _id: 'prewarm-skip-static',
+        sanskritText: 'ईशा वास्यमिदं सर्वम्',
+        audio: { audioUrl: '/audio/chants/isha/1/1.wav' },
+      },
+    ];
+
+    prewarmChapterChants(passages, 'bhagavad-gita:2');
+    prewarmChapterChants(passages, 'bhagavad-gita:2'); // deduplicated cleanly
+
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(global.fetch.mock.calls[0][0]).toContain('/ai/tts/prewarm');
+    expect(global.fetch.mock.calls[0][1]).toEqual(
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'include',
+        body: JSON.stringify({ lang: 'sa', items: [{ text: SAMPLE_PASSAGE.sanskritText }], replace: true }),
+      })
+    );
+  });
+
+  test('splits long Vedic prose passages into fast opening and sequential follow-up chunks', () => {
+    // Normal short shloka stays a single unbroken chant
+    expect(splitSanskritChantChunks(SAMPLE_PASSAGE.sanskritText)).toEqual([SAMPLE_PASSAGE.sanskritText]);
+
+    // Long Taittiriya Samhita prose passage splits by danda with a short opening chunk for rapid start
+    const longVedicProse =
+      '१ ॥ अन्नाद्यस्यावरुद्ध्यै । अथो प्रैव तेन जायन्ते । एकविंशो भवति प्रतिष्ठित्यै । ' +
+      'अथो रुचम् एवात्मन् दधते त्रिणवो भवति विजित्यायै त्रयस्त्रिंशो भवति प्रतिष्ठित्यै । ' +
+      'सदोहविर्धानानि एतेन षड्रात्रेण यजेरन् । आश्वत्थी हविर्धानं चाग्नीध्रं च भवतः । ' +
+      'चक्रावती भवतः सुवर्गस्य लोकस्य समष्ट्यै । एकविंशः सप्तदशः पञ्चदशस्त्रिवृदिति ।';
+    const chunks = splitSanskritChantChunks(longVedicProse);
+    expect(chunks.length).toBeGreaterThanOrEqual(2);
+    expect(chunks[0].length).toBeLessThanOrEqual(150);
+    expect(chunks[0]).not.toMatch(/^१/);
+    expect(chunks[0]).toContain('अन्नाद्यस्यावरुद्ध्यै ।');
   });
 });

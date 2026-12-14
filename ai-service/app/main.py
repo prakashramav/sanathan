@@ -5,6 +5,7 @@ import logging
 
 from app.config import settings
 from app.routers import health, translate, tts
+from app.services.vagdhenu_client import vagdhenu_client
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -12,14 +13,15 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("Starting Sanatana Dharma Translation & Neural TTS service.")
+    logger.info("Starting Sanatana Dharma Translation & Vāgdhenu Chanting service.")
     yield
-    logger.info("Shutting down Sanatana Dharma Translation & Neural TTS service.")
+    await vagdhenu_client.stop_prewarm_worker()
+    logger.info("Shutting down Sanatana Dharma Translation & Vāgdhenu Chanting service.")
 
 
 app = FastAPI(
     title=settings.app_name,
-    description="Authentic Multilingual Scripture Translation & Neural TTS Service for SANATANA DHARMA",
+    description="Authentic Multilingual Scripture Translation & Vāgdhenu Sanskrit Chanting Service for SANATANA DHARMA",
     version="1.1.0",
     lifespan=lifespan,
 )
@@ -43,7 +45,7 @@ async def verify_internal_service_token(request: Request, call_next):
     return await call_next(request)
 
 
-# Include Routers (Translation + Neural TTS + Health)
+# Include Routers (Translation + Vāgdhenu Chanting + Health)
 app.include_router(health.router)
 app.include_router(translate.router)
 app.include_router(tts.router)

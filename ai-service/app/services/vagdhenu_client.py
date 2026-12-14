@@ -7,7 +7,7 @@ import re
 import time
 import unicodedata
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 from urllib.parse import urljoin
 
 import httpx
@@ -66,6 +66,10 @@ def sniff_audio_media_type(data: bytes, filename_hint: Optional[str] = None) -> 
     return "audio/mpeg", ".mp3"
 
 
+class _PreemptedRemoteError(RuntimeError):
+    pass
+
+
 class VagdhenuClient:
     """Client + local cache for IISc Vāgdhenu meter-aware Sanskrit verse recitation."""
 
@@ -83,7 +87,14 @@ class VagdhenuClient:
             timeout_seconds if timeout_seconds is not None else settings.vagdhenu_timeout_seconds
         )
         self._cooldown_until: float = 0.0
-        self._inflight: Dict[str, asyncio.Future] = {}
+        self._inflight: Dict[str, Tuple[asyncio.Future, bool]] = {}
+        self._interactive_count: int = 0
+        self._prewarm_queue: Optional[asyncio.Queue] = None
+        self._prewarm_worker_task: Optional[asyncio.Task] = None
+        self._prewarm_loop: Optional[asyncio.AbstractEventLoop] = None
+        self._prewarm_pending: Set[str] = set()
+        self._http_client: Optional[httpx.AsyncClient] = None
+        self._http_client_loop: Optional[asyncio.AbstractEventLoop] = None
 
     @property
     def audio_dir(self) -> Path:
@@ -163,17 +174,46 @@ class VagdhenuClient:
             raise RuntimeError("Vagdhenu downloaded audio file was empty.")
         return data, url
 
+    async def _get_http_client(self) -> httpx.AsyncClient:
+        loop = asyncio.get_running_loop()
+        if (
+            self._http_client is not None
+            and not self._http_client.is_closed
+            and self._http_client_loop is loop
+        ):
+            return self._http_client
+        if self._http_client is not None and not self._http_client.is_closed:
+            try:
+                await self._http_client.aclose()
+            except Exception:
+                pass
+        self._http_client = httpx.AsyncClient(
+            timeout=self.timeout_seconds,
+            follow_redirects=True,
+            limits=httpx.Limits(max_connections=10, max_keepalive_connections=5),
+        )
+        self._http_client_loop = loop
+        return self._http_client
+
     async def _call_remote_synthesize(
-        self, prepared_text: str, meter_choice: str, seed: int
+        self, prepared_text: str, meter_choice: str, seed: int, priority: str = "high"
     ) -> Tuple[bytes, str, str]:
         headers = self._auth_headers()
-        async with httpx.AsyncClient(timeout=self.timeout_seconds, follow_redirects=True) as client:
+        client = await self._get_http_client()
+        if True:
             if self.base_url.endswith("/synthesize") and "/gradio_api/" not in self.base_url:
                 resp = await client.post(
                     self.base_url,
-                    json={"text": prepared_text, "meter_choice": meter_choice, "seed": seed},
+                    json={
+                        "text": prepared_text,
+                        "meter_choice": meter_choice,
+                        "seed": seed,
+                        "priority": priority,
+                    },
                     headers=headers,
                 )
+                if resp.status_code in (409, 499):
+                    raise _PreemptedRemoteError("Vagdhenu low-priority prewarm preempted.")
                 resp.raise_for_status()
                 ctype = (resp.headers.get("content-type") or "").lower()
                 if ctype.startswith("audio/") or resp.content[:4] in (b"RIFF", b"OggS", b"fLaC"):
@@ -235,6 +275,7 @@ class VagdhenuClient:
         text: str,
         meter_choice: str = "__auto__",
         seed: int = 60,
+        priority: bool = True,
     ) -> Optional[Tuple[bytes, str, str]]:
         """Return Vāgdhenu Sanskrit chant bytes from local disk cache or configured GPU server."""
         cached = self.get_cached_audio(text)
@@ -253,17 +294,24 @@ class VagdhenuClient:
         if not prepared or not key:
             return None
 
-        inflight = self._inflight.get(key)
-        if inflight is not None:
-            return await asyncio.shield(inflight)
+        inflight_entry = self._inflight.get(key)
+        if inflight_entry is not None:
+            inflight_future, inflight_is_high = inflight_entry
+            if inflight_is_high or not priority:
+                return await asyncio.shield(inflight_future)
 
         loop = asyncio.get_running_loop()
         future: asyncio.Future = loop.create_future()
-        self._inflight[key] = future
+        self._inflight[key] = (future, bool(priority))
+        if priority:
+            self._interactive_count += 1
 
         try:
             audio_bytes, media_type, voice_label = await self._call_remote_synthesize(
-                prepared_text=prepared, meter_choice=meter_choice, seed=seed
+                prepared_text=prepared,
+                meter_choice=meter_choice,
+                seed=seed,
+                priority="high" if priority else "low",
             )
             _, ext = sniff_audio_media_type(audio_bytes)
             self.save_cached_audio(text, audio_bytes, filename_hint=f"{key}{ext}")
@@ -271,14 +319,119 @@ class VagdhenuClient:
             if not future.done():
                 future.set_result(result)
             return result
+        except _PreemptedRemoteError:
+            if not future.done():
+                future.set_result(None)
+            raise
+        except asyncio.CancelledError:
+            if not future.done():
+                future.set_result(None)
+            raise
         except Exception as exc:
             self._cooldown_until = time.monotonic() + _DEFAULT_COOLDOWN_SECONDS
-            logger.warning("Vagdhenu unavailable; falling back to Indian Neural TTS: %s", exc)
+            logger.warning("Vagdhenu unavailable for Sanskrit chant synthesis: %s", exc)
             if not future.done():
                 future.set_result(None)
             return None
         finally:
-            self._inflight.pop(key, None)
+            if priority:
+                self._interactive_count = max(0, self._interactive_count - 1)
+            current_entry = self._inflight.get(key)
+            if current_entry is not None and current_entry[0] is future:
+                self._inflight.pop(key, None)
+
+    async def stop_prewarm_worker(self) -> None:
+        task = self._prewarm_worker_task
+        self._prewarm_worker_task = None
+        if task is not None and not task.done():
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+        self._prewarm_pending.clear()
+        self._prewarm_queue = None
+        self._prewarm_loop = None
+        if self._http_client is not None and not self._http_client.is_closed:
+            try:
+                await self._http_client.aclose()
+            except Exception:
+                pass
+        self._http_client = None
+        self._http_client_loop = None
+
+    async def _prewarm_worker_loop(self) -> None:
+        assert self._prewarm_queue is not None
+        while True:
+            key, text = await self._prewarm_queue.get()
+            requeue = False
+            try:
+                while self._interactive_count > 0 or time.monotonic() < self._cooldown_until:
+                    await asyncio.sleep(0.12)
+                if self.get_cached_audio(text) is None and self.is_remote_configured():
+                    try:
+                        await self.synthesize_sanskrit(text, priority=False)
+                    except _PreemptedRemoteError:
+                        requeue = self.get_cached_audio(text) is None
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                logger.debug("Vagdhenu prewarm skipped item cleanly: %s", exc)
+            finally:
+                if requeue and self._prewarm_queue is not None and len(self._prewarm_pending) <= 48:
+                    await self._prewarm_queue.put((key, text))
+                else:
+                    self._prewarm_pending.discard(key)
+                if self._prewarm_queue is not None:
+                    self._prewarm_queue.task_done()
+
+    async def enqueue_prewarm(self, texts: List[str], replace: bool = True) -> Dict[str, int]:
+        """Queue uncached Sanskrit verses for idle GPU background chanting."""
+        if replace and self._prewarm_queue is not None:
+            while not self._prewarm_queue.empty():
+                try:
+                    dropped_key, _ = self._prewarm_queue.get_nowait()
+                    self._prewarm_pending.discard(dropped_key)
+                    self._prewarm_queue.task_done()
+                except asyncio.QueueEmpty:
+                    break
+
+        already_cached = 0
+        queued = 0
+        seen: Set[str] = set()
+        candidates: List[Tuple[str, str]] = []
+
+        for raw in texts[:30]:
+            clean = (raw or "").strip()
+            key = canonical_chant_key(clean)
+            if not clean or not key or key in seen:
+                continue
+            seen.add(key)
+            if self.get_cached_audio(clean) is not None:
+                already_cached += 1
+            elif key not in self._prewarm_pending and len(self._prewarm_pending) + len(candidates) < 48:
+                candidates.append((key, clean))
+
+        if not candidates or not self.is_remote_configured():
+            return {"alreadyCached": already_cached, "queued": 0, "total": len(seen)}
+
+        loop = asyncio.get_running_loop()
+        if (
+            self._prewarm_queue is None
+            or self._prewarm_loop is not loop
+            or self._prewarm_worker_task is None
+            or self._prewarm_worker_task.done()
+        ):
+            self._prewarm_loop = loop
+            self._prewarm_queue = asyncio.Queue()
+            self._prewarm_worker_task = loop.create_task(self._prewarm_worker_loop())
+
+        for key, clean in candidates:
+            self._prewarm_pending.add(key)
+            await self._prewarm_queue.put((key, clean))
+            queued += 1
+
+        return {"alreadyCached": already_cached, "queued": queued, "total": len(seen)}
 
 
 vagdhenu_client = VagdhenuClient()
