@@ -22,27 +22,27 @@ import { api, extractApiError } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
 
 const CORPUS_STATS = [
-  { value: '334', label: 'Sacred Books', detail: 'Across 15 Traditions' },
-  { value: '1,149,774+', label: 'Shlokas & Passages', detail: '18,915 Chapters & Sections' },
+  { value: '352', label: 'Sacred Books', detail: 'Across 15 Traditions' },
+  { value: '1,170,210+', label: 'Shlokas & Passages', detail: '19,181 Chapters & Sections' },
   { value: '21 / 10', label: 'Languages & Scripts', detail: 'AI Meanings & Live Lipi' },
-  { value: '311,402+', label: 'Stored Translations', detail: 'Plus 12,668 Commentaries' },
+  { value: '312,726+', label: 'Stored Translations', detail: 'Plus 12,668 Commentaries' },
 ];
 
 const BOOK_COLLECTIONS_OVERVIEW = [
   { name: 'Upanishads', books: 108, sample: 'Isha, Kena, Katha Upanishad' },
   { name: 'Agamas', books: 47, sample: 'Amsumat-Kasyapagama, Suprabhedagama' },
-  { name: 'Vedangas', books: 36, sample: 'Paniniya Siksha, Yajnavalkya Siksha' },
-  { name: 'Upavedas', books: 21, sample: 'Sushruta Samhita, Ashtanga Hridaya' },
+  { name: 'Vedangas', books: 37, sample: 'Paniniya Siksha, Amarakosha' },
+  { name: 'Upavedas', books: 22, sample: 'Sushruta Samhita, Aryabhatiya' },
   { name: 'Smritis', books: 21, sample: 'Manusmriti, Yajnavalkya, Parashara' },
   { name: 'Puranas', books: 19, sample: 'Brahma, Padma, Vishnu, Bhagavata' },
   { name: 'Vedic Literature', books: 15, sample: 'Rigveda, Yajurveda, Samaveda Samhita' },
   { name: 'Vedanta & Yoga Prakaranas', books: 14, sample: 'Vivekachudamani, Atmabodha, Tattvabodha' },
-  { name: 'Darshanas', books: 11, sample: 'Nyaya, Vaisheshika, Sankhya, Yoga Sutras' },
+  { name: 'Stotras & Sahasranamas', books: 14, sample: 'Devi Mahatmyam, Narayaniyam, Sri Rudram' },
+  { name: 'Bhakti, Niti & Subhashita', books: 13, sample: 'Dnyaneshwari, Vairagyashataka, Manache Shlok' },
+  { name: 'Darshanas', books: 12, sample: 'Shiva Sutras, Pratyabhijnahridayam, Yoga Sutras' },
   { name: 'Upapuranas', books: 11, sample: 'Devi Bhagavata, Harivamsha, Yoga Vasishtha' },
-  { name: 'Bhakti, Niti & Subhashita', books: 10, sample: 'Narada Bhakti Sutras, Gita Govinda' },
-  { name: 'Stotras & Sahasranamas', books: 7, sample: 'Vishnu & Lalita Sahasranama, Saundarya Lahari' },
-  { name: 'Classical Gitas', books: 6, sample: 'Ashtavakra, Avadhuta, Guru Gita' },
-  { name: 'Sanskrit Mahakavyas', books: 5, sample: 'Raghuvamsha, Kumarasambhava, Meghaduta' },
+  { name: 'Classical Gitas', books: 9, sample: 'Ashtavakra, Anugita, Ishvara, Ribhu Gita' },
+  { name: 'Sanskrit Mahakavyas', books: 7, sample: 'Raghuvamsha, Naishadhiyacharita, Shakuntala' },
   { name: 'Itihasas', books: 3, sample: 'Bhagavad Gita, Valmiki Ramayana, Mahabharata' },
 ];
 
@@ -140,7 +140,7 @@ export default function HomePage() {
         <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6 sm:space-y-8">
           <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 rounded-full bg-amber-100 dark:bg-amber-950/70 border border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 text-[11px] sm:text-sm font-medium shadow-xs">
             <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0" />
-            <span>334 Sacred Scriptures • 21 Indian Languages • Multilingual Voice Narration</span>
+            <span>352 Sacred Scriptures • 21 Indian Languages • Multilingual Voice Narration</span>
           </div>
 
           <div className="space-y-4">
@@ -151,7 +151,7 @@ export default function HomePage() {
               </span>
             </h1>
             <p className="max-w-3xl mx-auto text-sm sm:text-lg md:text-xl text-stone-600 dark:text-stone-300 leading-relaxed font-normal">
-              A sacred digital scripture sanctuary bringing together <span className="font-semibold text-amber-700 dark:text-amber-400">334 books</span> across <span className="font-semibold text-amber-700 dark:text-amber-400">15 classical traditions</span> — with live reading across <span className="font-medium text-amber-700 dark:text-amber-400">10 Indian scripts</span>, clear everyday AI explanations in <span className="font-medium text-amber-700 dark:text-amber-400">21 languages</span>, and spoken verse narration.
+              A sacred digital scripture sanctuary bringing together <span className="font-semibold text-amber-700 dark:text-amber-400">352 books</span> across <span className="font-semibold text-amber-700 dark:text-amber-400">15 classical traditions</span> — with live reading across <span className="font-medium text-amber-700 dark:text-amber-400">10 Indian scripts</span>, clear everyday AI explanations in <span className="font-medium text-amber-700 dark:text-amber-400">21 languages</span>, and spoken verse narration.
             </p>
           </div>
 
@@ -223,7 +223,7 @@ export default function HomePage() {
               </div>
               <p className="inline-flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400">
                 <Lock className="w-3.5 h-3.5 text-amber-600" />
-                <span>Sign in with a free account to read all 334 books, switch Indian scripts, translate shlokas with AI, and listen to Vāgdhenu Sanskrit chanting.</span>
+                <span>Sign in with a free account to read all 352 books, switch Indian scripts, translate shlokas with AI, and listen to Vāgdhenu Sanskrit chanting.</span>
               </p>
             </div>
           )}
@@ -383,10 +383,10 @@ export default function HomePage() {
               <span>Library Coverage Overview</span>
             </div>
             <h2 className="font-serif text-3xl font-bold text-stone-900 dark:text-stone-100">
-              334 Sacred Books Across 15 Categories
+              352 Sacred Books Across 15 Categories
             </h2>
             <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-400">
-              Spanning 18,915 chapters and 1,149,774+ verses from Vedic Samhitas and Upanishads to Itihasas, Puranas, and Agamas.
+              Spanning 19,181 chapters and 1,170,210+ verses from Vedic Samhitas and Upanishads to Itihasas, Puranas, and Agamas.
             </p>
           </div>
           {!user && (
@@ -486,7 +486,7 @@ export default function HomePage() {
           Begin Your Journey into Sacred Wisdom
         </h2>
         <p className="text-sm text-stone-600 dark:text-stone-400 max-w-xl mx-auto">
-          Sign in or register for free to explore all 334 books, switch reading scripts, generate AI Indian-language explanations, and listen to Vāgdhenu Sanskrit chanting.
+          Sign in or register for free to explore all 352 books, switch reading scripts, generate AI Indian-language explanations, and listen to Vāgdhenu Sanskrit chanting.
         </p>
         {user ? (
           <div className="pt-2 flex items-center justify-center gap-4">

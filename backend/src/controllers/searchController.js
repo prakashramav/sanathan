@@ -85,7 +85,7 @@ const search = async (req, res, next) => {
     const isSmallPassageCorpus = approxPassages <= SMALL_CORPUS_THRESHOLD;
     const isSmallTranslationCorpus = approxTranslations <= SMALL_CORPUS_THRESHOLD;
 
-    // 1. Search Scriptures (small catalog ~334 books, executes in a few milliseconds)
+    // 1. Search Scriptures (small catalog ~352 books, executes in a few milliseconds)
     const scripturePromise = scriptureId
       ? Promise.resolve([])
       : Scripture.find({

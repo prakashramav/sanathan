@@ -663,6 +663,7 @@ function buildTranslationsForBook(entry, parsedBook) {
 }
 
 module.exports = {
+  cleanArchiveEnglishText,
   alignUnitsToPassages,
   buildTranslationsForBook,
 };
