@@ -16,6 +16,7 @@ const ReadingPlan = require('./ReadingPlan');
 const Plan = require('./Plan');
 const Subscription = require('./Subscription');
 const Payment = require('./Payment');
+const UserAiTranslation = require('./UserAiTranslation');
 const ContentReview = require('./ContentReview');
 const ContentVersion = require('./ContentVersion');
 const AuditLog = require('./AuditLog');
@@ -42,6 +43,7 @@ module.exports = {
   Plan,
   Subscription,
   Payment,
+  UserAiTranslation,
   ContentReview,
   ContentVersion,
   AuditLog,

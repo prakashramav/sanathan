@@ -17,9 +17,11 @@ import {
   Lock,
   Library,
   FileCheck2,
+  Clock,
 } from 'lucide-react';
 import { api, extractApiError } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
+import { formatProgressItem } from '@/utils/dashboardHelpers';
 
 const CORPUS_STATS = [
   { value: '352', label: 'Sacred Books', detail: 'Across 15 Traditions' },
@@ -89,15 +91,17 @@ export default function HomePage() {
   const { user, loading: authLoading } = useAuth();
   const [categories, setCategories] = useState([]);
   const [featuredScriptures, setFeaturedScriptures] = useState([]);
+  const [recentProgress, setRecentProgress] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const loadHomeData = useCallback(async () => {
     setLoading(true);
     setError('');
-    const [catRes, scripRes] = await Promise.all([
+    const [catRes, scripRes, progRes] = await Promise.all([
       api.get('/categories'),
       api.get('/scriptures/featured'),
+      api.get('/user/progress'),
     ]);
 
     if (!catRes.success || !scripRes.success) {
@@ -110,6 +114,12 @@ export default function HomePage() {
     if (scripRes.success && Array.isArray(scripRes.data?.scriptures)) {
       setFeaturedScriptures(scripRes.data.scriptures);
     }
+    if (progRes?.success && Array.isArray(progRes.data?.progress) && progRes.data.progress.length > 0) {
+      const formatted = formatProgressItem(progRes.data.progress[0]);
+      setRecentProgress(formatted.scriptureSlug ? formatted : null);
+    } else {
+      setRecentProgress(null);
+    }
     setLoading(false);
   }, []);
 
@@ -118,6 +128,7 @@ export default function HomePage() {
     if (!user) {
       setCategories([]);
       setFeaturedScriptures([]);
+      setRecentProgress(null);
       setError('');
       setLoading(false);
       return;
@@ -266,6 +277,37 @@ export default function HomePage() {
 
       {user && (
         <>
+          {recentProgress && (
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="p-6 rounded-2xl bg-amber-50/80 dark:bg-[#1A1816] border border-amber-200 dark:border-amber-800/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-subtle">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
+                    <Clock className="w-4 h-4" />
+                    <span>Continue Reading</span>
+                  </div>
+                  <h2 className="font-serif text-xl font-bold text-stone-900 dark:text-stone-100">
+                    {recentProgress.scriptureTitle} — Chapter {recentProgress.localChapterNumber || recentProgress.chapterNumber}
+                    {recentProgress.hasExactVerse ? `, Verse ${recentProgress.passageNumber}` : ''}
+                  </h2>
+                  <p className="text-xs text-stone-600 dark:text-stone-400">
+                    {recentProgress.passageReference
+                      ? `Last verse: ${recentProgress.passageReference}`
+                      : recentProgress.chapterTitle || 'Resume right where you left off'}
+                    {recentProgress.percentCompleted > 0 ? ` • ${recentProgress.percentCompleted}% completed` : ''}
+                  </p>
+                </div>
+                <Link
+                  href={recentProgress.resumeUrl}
+                  className="px-6 py-3 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold flex items-center justify-center gap-2 shrink-0 shadow-xs transition-colors"
+                >
+                  <BookOpen className="w-4 h-4" />
+                  <span>Resume Reading</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </section>
+          )}
+
           {/* SCRIPTURE CATEGORIES EXPLORATION */}
           <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
             <div className="text-center space-y-3 max-w-2xl mx-auto">

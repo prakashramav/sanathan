@@ -16,6 +16,7 @@ class TranslatePassageRequest(BaseModel):
     sourceText: Optional[str] = None
     sourceLanguage: Optional[str] = None
     forceAi: bool = Field(False, description="Generate AI everyday meaning and explanation even if a curated translation exists")
+    tier: Optional[str] = Field("free", description="Caller subscription tier: 'free' or 'pro'")
 
 
 class TranslateBatchItem(BaseModel):
@@ -32,6 +33,7 @@ class TranslateBatchRequest(BaseModel):
     items: List[TranslateBatchItem] = Field(..., min_length=1, max_length=50)
     forceAi: bool = Field(True, description="Generate AI everyday meaning and explanation in bulk")
     mode: Optional[str] = Field("verse", description="Translation mode: 'verse' or 'summary'")
+    tier: Optional[str] = Field("free", description="Caller subscription tier: 'free' or 'pro'")
 
 
 @router.get("/languages")
@@ -54,6 +56,7 @@ def translate_passage_endpoint(req: TranslatePassageRequest) -> Dict[str, Any]:
             source_language=req.sourceLanguage,
             display_reference=req.displayReference,
             force_ai=req.forceAi,
+            tier=req.tier or "free",
         )
         return {"success": True, "data": result}
     except ValueError as ve:
@@ -72,6 +75,7 @@ def translate_batch_endpoint(req: TranslateBatchRequest) -> Dict[str, Any]:
             target_language=req.targetLanguage,
             force_ai=req.forceAi,
             mode=req.mode or "verse",
+            tier=req.tier or "free",
         )
         return {"success": True, "data": results}
     except ValueError as ve:

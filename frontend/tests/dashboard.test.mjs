@@ -89,6 +89,16 @@ test('formatProgressItem and flattenScripturePassages preserve real coordinates 
   assert.equal(formatted.percentCompleted, 100);
   assert.equal(formatted.completedCount, 2);
   assert.equal(formatted.passageReference, 'Isha Up. 9');
+  assert.equal(formatted.hasExactVerse, true);
+  assert.equal(formatted.resumeUrl, '/scriptures/isha-upanishad/chapter/1#verse-9');
+
+  const withoutPassage = formatProgressItem({
+    _id: 'prog-2',
+    scriptureId: { _id: 's1', title: 'Isha Upanishad', slug: 'isha-upanishad' },
+    lastChapterId: { chapterNumber: 1, title: 'Mantra 1-18' },
+  });
+  assert.equal(withoutPassage.hasExactVerse, false);
+  assert.equal(withoutPassage.resumeUrl, '/scriptures/isha-upanishad/chapter/1');
 
   const verses = flattenScripturePassages({
     chapters: [

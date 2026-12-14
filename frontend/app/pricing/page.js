@@ -2,15 +2,15 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Check, ShieldCheck, Sparkles, Award } from 'lucide-react';
+import { Check, X as CloseIcon, ShieldCheck, Award } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { api } from '@/services/api';
+import { api, extractApiError } from '@/services/api';
 
 export default function PricingPage() {
-  const { user, isPremium } = useAuth();
-  const [billingCycle, setBillingCycle] = useState('monthly');
+  const { user, isPremium, refreshUser } = useAuth();
   const [loadingPlan, setLoadingPlan] = useState(null);
   const [successMsg, setSuccessMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
   const handleCheckout = async (planId) => {
     if (!user) {
@@ -20,24 +20,37 @@ export default function PricingPage() {
     }
 
     setLoadingPlan(planId);
+    setSuccessMsg('');
+    setErrorMsg('');
     try {
       const res = await api.post('/subscriptions/checkout', {
         planId,
         gateway: 'razorpay',
       });
 
-      if (res.success) {
-        // Simulate successful checkout activation
-        await api.post('/subscriptions/verify/razorpay', {
-          razorpay_order_id: res.data.orderId,
-          razorpay_payment_id: `pay_demo_${Date.now()}`,
-          razorpay_signature: 'signature_valid',
-          planId,
-        });
-        setSuccessMsg('Thank you! Your Premium subscription has been successfully activated.');
+      if (!res.success || !res.data?.orderId) {
+        setErrorMsg(extractApiError(res, 'Could not start subscription checkout.'));
+        return;
       }
+
+      const verifyRes = await api.post('/subscriptions/verify/razorpay', {
+        razorpay_order_id: res.data.orderId,
+        razorpay_payment_id: `pay_demo_${Date.now()}`,
+        razorpay_signature: 'signature_valid',
+        planId,
+      });
+
+      if (!verifyRes.success) {
+        setErrorMsg(extractApiError(verifyRes, 'Subscription verification failed.'));
+        return;
+      }
+
+      await refreshUser?.();
+      setSuccessMsg(
+        'Your Pro subscription is active! All 352 sacred books, Vāgdhenu Sanskrit shloka chanting, and unlimited high-accuracy AI translations are now unlocked.'
+      );
     } catch (e) {
-      alert('Payment initialization failed: ' + e.message);
+      setErrorMsg('Payment initialization failed: ' + e.message);
     } finally {
       setLoadingPlan(null);
     }
@@ -56,12 +69,17 @@ export default function PricingPage() {
           Transparent, Value-Focused Plans
         </h1>
         <p className="text-sm text-stone-600 dark:text-stone-400 leading-relaxed">
-          Access all public-domain authentic Sanskrit scriptures and core translations completely free. Upgrade to unlock traditional audio recitations, personal note collections, and patronize digital manuscript preservation.
+          Start free with access to all 352 public-domain scriptures and 3 AI shloka translations per day. Upgrade to Pro for unlimited accurate AI translations, Vāgdhenu Sanskrit shloka chanting, and complete study access.
         </p>
 
         {successMsg && (
           <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 text-xs font-semibold">
             {successMsg}
+          </div>
+        )}
+        {errorMsg && (
+          <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950 border border-red-300 dark:border-red-700 text-red-800 dark:text-red-200 text-xs font-semibold">
+            {errorMsg}
           </div>
         )}
       </div>
@@ -76,34 +94,38 @@ export default function PricingPage() {
               Sadhaka (Free)
             </h3>
             <p className="text-xs text-stone-500">
-              For everyday spiritual seekers and readers exploring authentic scriptures.
+              For everyday readers exploring authentic Sanskrit scriptures with daily AI highlights.
             </p>
             <div className="pt-2">
               <span className="font-serif text-4xl font-bold">₹0</span>
-              <span className="text-xs text-stone-400"> / forever</span>
+              <span className="text-xs text-stone-400"> / forever ($0 USD)</span>
             </div>
             <ul className="space-y-3 pt-4 border-t border-stone-100 dark:border-stone-800 text-xs text-stone-600 dark:text-stone-300">
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Full access to all published public-domain scriptures</span>
+                <span>Access to all 352 published sacred scriptures</span>
               </li>
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Devanagari, IAST, Telugu, Hindi & English translations</span>
+                <span>3 AI shloka translations per day (Clear Meaning &amp; Explanation)</span>
               </li>
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Basic search and suggestions</span>
+                <span>10-script Lipi viewer, bookmarks &amp; reading checkpoints</span>
+              </li>
+              <li className="flex items-center gap-2 text-stone-400">
+                <CloseIcon className="w-4 h-4 text-stone-400 shrink-0" />
+                <span>No Vāgdhenu shloka chanting (Pro required)</span>
               </li>
             </ul>
           </div>
 
           <div className="pt-6">
             <Link
-              href="/auth/register"
+              href={user ? '/scriptures' : '/auth/register'}
               className="w-full py-3 rounded-full border border-stone-300 dark:border-stone-700 text-stone-800 dark:text-stone-200 text-xs font-semibold hover:bg-stone-100 dark:hover:bg-stone-800 flex items-center justify-center transition-colors"
             >
-              Start Free
+              {user ? (isPremium ? 'Included in Pro' : 'Current Free Plan') : 'Start Free'}
             </Link>
           </div>
         </div>
@@ -119,7 +141,7 @@ export default function PricingPage() {
               Jigyasu (Monthly Pro)
             </h3>
             <p className="text-xs text-stone-500">
-              For dedicated spiritual practitioners, researchers, and Sanskrit learners.
+              Full books access, unlimited Vāgdhenu shloka chanting, and unlimited high-accuracy AI translations.
             </p>
             <div className="pt-2">
               <span className="font-serif text-4xl font-bold text-amber-600">₹299</span>
@@ -128,23 +150,23 @@ export default function PricingPage() {
             <ul className="space-y-3 pt-4 border-t border-amber-200/60 dark:border-stone-800 text-xs text-stone-700 dark:text-stone-300">
               <li className="flex items-center gap-2 font-medium">
                 <Check className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>All Free tier features included</span>
+                <span>All 352 sacred books with full study access</span>
+              </li>
+              <li className="flex items-center gap-2 font-medium">
+                <Check className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>Unlimited Vāgdhenu Sanskrit shloka chanting</span>
+              </li>
+              <li className="flex items-center gap-2 font-medium">
+                <Check className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>Unlimited high-accuracy AI translations in 21 languages</span>
               </li>
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>High-fidelity traditional audio recitations</span>
+                <span>Auto-translate entire chapters with priority reliability</span>
               </li>
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>Full structured reading plans & study schedules</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>Unlimited personal reflective notes with tagged collections</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>Advanced morpho-syntactic search</span>
+                <span>Structured reading plans, tagged notes &amp; collections</span>
               </li>
             </ul>
           </div>
@@ -167,28 +189,28 @@ export default function PricingPage() {
               Acharya (Annual Pro)
             </h3>
             <p className="text-xs text-stone-500">
-              Complete scripture access, preservation patron badge, and early access.
+              Full-year access to all books, shloka chanting, and unlimited accurate AI translations at 30% savings.
             </p>
             <div className="pt-2">
               <span className="font-serif text-4xl font-bold">₹2,499</span>
-              <span className="text-xs text-stone-400"> / year (Save 30%)</span>
+              <span className="text-xs text-stone-400"> / year ($39.99 USD • Save 30%)</span>
             </div>
             <ul className="space-y-3 pt-4 border-t border-stone-100 dark:border-stone-800 text-xs text-stone-600 dark:text-stone-300">
               <li className="flex items-center gap-2 font-medium">
                 <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>All Monthly Pro features</span>
+                <span>All Monthly Pro features included for 12 months</span>
               </li>
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>2 Months Free with Annual Billing</span>
+                <span>2+ Months Free vs Monthly Pro (₹1,089 saved)</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>All books, Vāgdhenu chanting &amp; unlimited AI translations</span>
               </li>
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-600 shrink-0" />
                 <span>Patron of Digital Scripture Preservation recognition</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Priority support for academic research inquiries</span>
               </li>
             </ul>
           </div>

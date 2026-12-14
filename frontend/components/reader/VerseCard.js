@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import Link from 'next/link';
 import { useReader } from '@/context/ReaderContext';
 import { useAuth } from '@/context/AuthContext';
+import { deriveAuthFlags } from '@/utils/authHelpers';
 import { api, extractApiError } from '@/services/api';
 import { splitSanskritChantChunks, warmTtsSegment } from '@/utils/ttsAudioCache';
 import OmLoader from '@/components/common/OmLoader';
@@ -21,6 +23,7 @@ import {
   Languages,
   Loader2,
   CheckCircle2,
+  Lock,
 } from 'lucide-react';
 
 // Shared chapter-level queue so scrolling translates visible shlokas automatically without bursting API limits
@@ -64,7 +67,10 @@ export default function VerseCard({
   chapterManagedBatch = false,
   isRead: controlledIsRead,
   onToggleRead = null,
+  onEngageVerse = null,
+  isResumedVerse = false,
 }) {
+  const reader = useReader();
   const {
     scriptMode,
     aiTargetLanguage,
@@ -79,8 +85,12 @@ export default function VerseCard({
     setCurrentAudio,
     isPassageRead,
     setPassagesReadState,
-  } = useReader();
-  const { user } = useAuth();
+  } = reader;
+  const auth = useAuth() || {};
+  const user = auth?.user || reader?.authUser || null;
+  const updateAiQuota = auth?.updateAiQuota || reader?.updateAiQuota;
+  const isProUser = Boolean(auth?.isPremium ?? (reader?.isPremium || deriveAuthFlags(user).isPremium));
+  const remainingDailyAi = !isProUser ? (user?.entitlement?.dailyAiRemaining ?? 3) : null;
 
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [localFallbackRead, setLocalFallbackRead] = useState(false);
@@ -88,6 +98,8 @@ export default function VerseCard({
   const [showCommentaries, setShowCommentaries] = useState(false);
   const [aiTranslateLoading, setAiTranslateLoading] = useState(false);
   const [aiTranslateError, setAiTranslateError] = useState('');
+  const [aiLimitReached, setAiLimitReached] = useState(false);
+  const [chantUpgradeNotice, setChantUpgradeNotice] = useState(false);
   const [isNearViewport, setIsNearViewport] = useState(false);
   const cardRef = useRef(null);
   const lastAutoAttemptKeyRef = useRef('');
@@ -98,6 +110,7 @@ export default function VerseCard({
       return;
     }
     setIsBookmarked(!isBookmarked);
+    onEngageVerse?.(passage);
     await api.post('/user/bookmarks', { passageId: passage._id, label: passage.displayReference });
   };
 
@@ -105,6 +118,7 @@ export default function VerseCard({
   const activeAiLang = aiTargetLanguage || '';
   const activeAiLangMeta = INDIAN_LANGUAGE_OPTIONS.find((l) => l.code === activeAiLang) || null;
   const cachedAiTranslation = activeAiLang ? aiTranslations[`${passageCacheKey}:${activeAiLang}`] : null;
+  const isQuotaExhausted = !isProUser && !cachedAiTranslation && (aiLimitReached || remainingDailyAi <= 0);
   const isAiTranslating =
     aiTranslateLoading || (Boolean(activeAiLang) && batchTranslatingLang === activeAiLang && !cachedAiTranslation);
 
@@ -124,6 +138,7 @@ export default function VerseCard({
             '/ai/translate-passage',
             {
               passageId: passage._id,
+              chapterId: passage.chapterId || '',
               reference: passage.displayReference,
               displayReference: passage.displayReference,
               targetLanguage: langCode,
@@ -137,8 +152,20 @@ export default function VerseCard({
         });
 
         if (res.success && res.data?.translatedText) {
+          if (res.data.quota) {
+            updateAiQuota?.(res.data.quota);
+          }
+          setAiLimitReached(false);
           cacheAiTranslation(passageCacheKey, langCode, res.data);
           return res.data;
+        }
+        if (res.status === 403 || res.error?.code === 'AI_DAILY_LIMIT_REACHED') {
+          if (res.error?.details?.quota) {
+            updateAiQuota?.(res.error.details.quota);
+          } else if (!isProUser) {
+            updateAiQuota?.({ isPro: false, limit: 3, used: 3, remaining: 0 });
+          }
+          setAiLimitReached(true);
         }
         setAiTranslateError(extractApiError(res, 'AI translation service is currently unavailable.'));
         return null;
@@ -146,10 +173,10 @@ export default function VerseCard({
         setAiTranslateLoading(false);
       }
     },
-    [aiTranslations, cacheAiTranslation, passage._id, passage.displayReference, passage.sanskritText, passage.translations, passageCacheKey]
+    [aiTranslations, cacheAiTranslation, isProUser, passage._id, passage.displayReference, passage.sanskritText, passage.translations, passageCacheKey, updateAiQuota]
   );
 
-  // Detect when shloka enters/nears viewport so preferred language auto-translates smoothly during study
+  // Detect when shloka enters/nears viewport so preferred language auto-translates smoothly for Pro readers
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.IntersectionObserver === 'undefined') {
       return undefined;
@@ -169,7 +196,7 @@ export default function VerseCard({
   }, []);
 
   useEffect(() => {
-    if (chapterManagedBatch || !isNearViewport || !activeAiLang || cachedAiTranslation || batchTranslatingLang === activeAiLang) return;
+    if (!isProUser || chapterManagedBatch || !isNearViewport || !activeAiLang || cachedAiTranslation || batchTranslatingLang === activeAiLang) return;
     const attemptKey = `${passageCacheKey}:${activeAiLang}`;
     if (lastAutoAttemptKeyRef.current === attemptKey) return;
     lastAutoAttemptKeyRef.current = attemptKey;
@@ -199,7 +226,7 @@ export default function VerseCard({
   }, [passage.sanskritText, passage.transliteration, passage.audio?.audioUrl, passage.audio?.reciter]);
 
   const warmSanskritSpeech = useCallback(() => {
-    if (!user) return;
+    if (!user || !isProUser) return;
     const text = passage.sanskritText || passage.transliteration;
     if (text && !passage.audio?.audioUrl) {
       const firstChunk = splitSanskritChantChunks(text)[0];
@@ -207,11 +234,17 @@ export default function VerseCard({
         warmTtsSegment({ text: firstChunk, lang: 'sa' });
       }
     }
-  }, [user, passage.sanskritText, passage.transliteration, passage.audio?.audioUrl]);
+  }, [user, isProUser, passage.sanskritText, passage.transliteration, passage.audio?.audioUrl]);
 
   const startSanskritChant = () => {
+    if (!isProUser) {
+      setChantUpgradeNotice(true);
+      return;
+    }
+    setChantUpgradeNotice(false);
     const segments = buildSanskritSegments();
     if (segments.length === 0) return;
+    onEngageVerse?.(passage);
     setCurrentAudio({
       passageId: passage._id,
       reference: passage.displayReference,
@@ -262,8 +295,12 @@ export default function VerseCard({
     <article
       ref={cardRef}
       id={`verse-${passage.passageNumber}`}
+      data-passage-id={passage._id}
+      data-passage-number={passage.passageNumber}
       className={`bg-white dark:bg-[#1A1816] border rounded-2xl p-4 sm:p-6 md:p-8 shadow-card mb-6 sm:mb-8 transition-all ${
-        effectiveIsRead
+        isResumedVerse
+          ? 'ring-2 ring-amber-400/80 border-amber-400 bg-amber-50/30 dark:bg-amber-950/20'
+          : effectiveIsRead
           ? 'border-emerald-300/80 dark:border-emerald-800/70'
           : 'border-stone-200 dark:border-stone-800 hover:border-amber-300 dark:hover:border-amber-900/50'
       }`}
@@ -307,14 +344,16 @@ export default function VerseCard({
             onMouseEnter={warmSanskritSpeech}
             onFocus={warmSanskritSpeech}
             className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors ${
-              isAudioPlaying
+              !isProUser
+                ? 'bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 hover:bg-amber-50 hover:text-amber-700'
+                : isAudioPlaying
                 ? 'bg-amber-600 text-white'
                 : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-600 hover:text-white'
             }`}
-            title="Chant Sanskrit Shloka via Vāgdhenu"
+            title={isProUser ? 'Chant Sanskrit Shloka via Vāgdhenu' : 'Pro Feature: Upgrade to unlock Vāgdhenu shloka chanting'}
           >
-            <Volume2 className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{isAudioPlaying ? 'Playing' : 'Listen'}</span>
+            {isProUser ? <Volume2 className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{isProUser ? (isAudioPlaying ? 'Playing' : 'Listen') : 'Listen (Pro)'}</span>
           </button>
 
           <button
@@ -345,13 +384,29 @@ export default function VerseCard({
               onClick={startSanskritChant}
               onMouseEnter={warmSanskritSpeech}
               onFocus={warmSanskritSpeech}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/80 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-[10px] font-semibold text-stone-700 dark:text-stone-300 hover:text-amber-600 transition-colors"
-              title="Chant Sanskrit Shloka via Vāgdhenu"
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px] font-semibold transition-colors ${
+                isProUser
+                  ? 'bg-white/80 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:text-amber-600'
+                  : 'bg-stone-100 dark:bg-stone-800 border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400 hover:border-amber-400 hover:text-amber-700'
+              }`}
+              title={isProUser ? 'Chant Sanskrit Shloka via Vāgdhenu' : 'Pro Feature: Upgrade to unlock Vāgdhenu shloka chanting'}
             >
-              <Volume2 className="w-3 h-3 text-amber-600" />
-              <span>Speak Shloka</span>
+              {isProUser ? <Volume2 className="w-3 h-3 text-amber-600" /> : <Lock className="w-3 h-3 text-amber-600" />}
+              <span>{isProUser ? 'Speak Shloka' : 'Speak Shloka (Pro)'}</span>
             </button>
           </div>
+
+          {chantUpgradeNotice && !isProUser && (
+            <div className="mb-3 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-900 dark:text-amber-200">
+              <span>Sanskrit shloka chanting is available exclusively for Pro members (₹299/mo or ₹2,499/yr).</span>
+              <Link
+                href="/pricing"
+                className="px-2.5 py-1 rounded bg-amber-600 text-white font-semibold hover:bg-amber-700 transition-colors shrink-0"
+              >
+                Upgrade to Pro
+              </Link>
+            </div>
+          )}
 
           <div
             className={`${
@@ -392,14 +447,28 @@ export default function VerseCard({
 
                 <div className="flex items-center gap-1.5">
                   {activeAiLang && !cachedAiTranslation && (
-                    <button
-                      onClick={() => requestAiTranslation(activeAiLang, true)}
-                      disabled={isAiTranslating}
-                      className="px-2.5 py-1 rounded bg-amber-600 text-white text-[11px] font-semibold hover:bg-amber-700 disabled:opacity-60 flex items-center gap-1"
-                    >
-                      {isAiTranslating && <Loader2 className="w-3 h-3 animate-spin" />}
-                      <span>{isAiTranslating ? 'Translating...' : aiTranslateError ? 'Retry' : 'Translate Now'}</span>
-                    </button>
+                    isQuotaExhausted ? (
+                      <span className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-300 text-[10px] font-semibold">
+                        3/3 used
+                      </span>
+                    ) : (
+                      <button
+                        onClick={() => requestAiTranslation(activeAiLang, true)}
+                        disabled={isAiTranslating}
+                        className="px-2.5 py-1 rounded bg-amber-600 text-white text-[11px] font-semibold hover:bg-amber-700 disabled:opacity-60 flex items-center gap-1"
+                      >
+                        {isAiTranslating && <Loader2 className="w-3 h-3 animate-spin" />}
+                        <span>
+                          {isAiTranslating
+                            ? 'Translating...'
+                            : aiTranslateError
+                            ? 'Retry'
+                            : isProUser
+                            ? 'Translate Now'
+                            : `Translate Now (${remainingDailyAi}/3 left)`}
+                        </span>
+                      </button>
+                    )
                   )}
                 </div>
               </div>
@@ -411,8 +480,20 @@ export default function VerseCard({
                 />
               )}
 
-              {aiTranslateError && (
-                <p className="text-xs text-red-700 dark:text-red-300">{aiTranslateError}</p>
+              {isQuotaExhausted ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <p className="text-xs font-medium text-amber-900 dark:text-amber-200">
+                    {aiTranslateError || 'Daily limit reached (3/3 used).'}
+                  </p>
+                  <Link
+                    href="/pricing"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 text-white text-[11px] font-semibold hover:bg-amber-700 transition-colors shrink-0"
+                  >
+                    <span>Upgrade to Pro</span>
+                  </Link>
+                </div>
+              ) : (
+                aiTranslateError && <p className="text-xs text-red-700 dark:text-red-300">{aiTranslateError}</p>
               )}
 
               {cachedAiTranslation?.translatedText && (() => {
@@ -448,11 +529,6 @@ export default function VerseCard({
                       </p>
                     </div>
                   )}
-                  {cachedAiTranslation.disclaimer && (
-                    <p className="text-[10px] text-stone-500 dark:text-stone-400 italic">
-                      {cachedAiTranslation.disclaimer}
-                    </p>
-                  )}
                 </div>
                 );
               })()}
@@ -461,18 +537,31 @@ export default function VerseCard({
             <div className="p-4 rounded-xl bg-stone-50/80 dark:bg-stone-800/30 border border-stone-200/70 dark:border-stone-800 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-xs text-stone-600 dark:text-stone-400">
                 <Languages className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>Set your reading language in Dashboard Profile or click Translate Now for AI Clear Meaning &amp; Simple Explanation.</span>
+                <span>
+                  {isQuotaExhausted
+                    ? 'Daily limit reached (3/3 used).'
+                    : 'Set your reading language in Dashboard Profile or click Translate Now for AI Clear Meaning & Simple Explanation.'}
+                </span>
               </div>
-              <button
-                onClick={() => {
-                  const langToUse = aiTargetLanguage || 'hi';
-                  if (!aiTargetLanguage) setAiTargetLanguage(langToUse);
-                  requestAiTranslation(langToUse, true);
-                }}
-                className="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 transition-colors"
-              >
-                Translate Now
-              </button>
+              {isQuotaExhausted ? (
+                <Link
+                  href="/pricing"
+                  className="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 transition-colors"
+                >
+                  Upgrade to Pro
+                </Link>
+              ) : (
+                <button
+                  onClick={() => {
+                    const langToUse = aiTargetLanguage || 'hi';
+                    if (!aiTargetLanguage) setAiTargetLanguage(langToUse);
+                    requestAiTranslation(langToUse, true);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 transition-colors"
+                >
+                  Translate Now
+                </button>
+              )}
             </div>
           )}
         </div>

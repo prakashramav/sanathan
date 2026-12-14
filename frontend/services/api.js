@@ -48,7 +48,7 @@ function buildErrorResponse(status, code, message, details = null, data = null) 
 }
 
 async function request(method, endpoint, data = undefined, options = {}) {
-  const { headers: customHeaders = {}, timeoutMs = DEFAULT_TIMEOUT_MS, signal: externalSignal } = options;
+  const { headers: customHeaders = {}, timeoutMs = DEFAULT_TIMEOUT_MS, signal: externalSignal, keepalive = false } = options;
 
   const isFormData = typeof FormData !== 'undefined' && data instanceof FormData;
   const headers = isFormData
@@ -76,6 +76,7 @@ async function request(method, endpoint, data = undefined, options = {}) {
     headers,
     credentials: 'include',
     signal: controller.signal,
+    ...(keepalive ? { keepalive: true } : {}),
   };
 
   if (data !== undefined && method !== 'GET' && method !== 'HEAD') {

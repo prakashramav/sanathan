@@ -1,3 +1,5 @@
+import { buildResumeUrl } from './readingProgress.js';
+
 /**
  * Pure formatting, filtering, and normalization helpers for the User Study Dashboard.
  * Keeps UI state transformations deterministic and testable without silent demo fallbacks.
@@ -50,16 +52,24 @@ export function formatProgressItem(progress) {
   const chapter = progress?.lastChapterId && typeof progress.lastChapterId === 'object' ? progress.lastChapterId : null;
   const passage = progress?.lastPassageId && typeof progress.lastPassageId === 'object' ? progress.lastPassageId : null;
   const rawPercent = Number(progress?.percentCompleted);
+  const scriptureSlug = scripture?.slug || '';
+  const chapterNumber = chapter?.chapterNumber || 1;
+  const rawPassageNumber = Number(passage?.passageNumber);
+  const hasExactVerse = Number.isFinite(rawPassageNumber) && rawPassageNumber > 0;
 
   return {
     _id: progress?._id || '',
     scriptureId: scripture?._id || (typeof progress?.scriptureId === 'string' ? progress.scriptureId : ''),
     scriptureTitle: scripture?.title || scripture?.transliteratedTitle || 'Scripture Study',
-    scriptureSlug: scripture?.slug || '',
-    chapterNumber: chapter?.chapterNumber || 1,
+    scriptureSlug,
+    chapterNumber,
+    localChapterNumber: chapter?.localChapterNumber || null,
+    sectionNumber: chapter?.sectionNumber ?? null,
     chapterTitle: chapter?.title || '',
     passageReference: passage?.displayReference || '',
-    passageNumber: passage?.passageNumber || 1,
+    passageNumber: hasExactVerse ? rawPassageNumber : 1,
+    hasExactVerse,
+    resumeUrl: buildResumeUrl(scriptureSlug, chapterNumber, hasExactVerse ? rawPassageNumber : 0),
     percentCompleted: Number.isFinite(rawPercent) ? Math.min(100, Math.max(0, rawPercent)) : 0,
     completedCount: Array.isArray(progress?.completedPassages) ? progress.completedPassages.length : 0,
     lastReadAt: progress?.lastReadAt || progress?.updatedAt || null,

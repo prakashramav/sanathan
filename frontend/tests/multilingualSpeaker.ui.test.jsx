@@ -76,8 +76,10 @@ describe('Multilingual Indian Scripts, AI Translation & Vāgdhenu Shloka Chantin
     useAuth.mockReturnValue({
       user: {
         _id: 'user-ta-1',
+        role: 'premium_user',
         preferences: { preferredLanguage: 'ta', scriptPreference: 'tamil' },
       },
+      isPremium: true,
     });
 
     const { rerender } = render(
@@ -112,8 +114,10 @@ describe('Multilingual Indian Scripts, AI Translation & Vāgdhenu Shloka Chantin
     useAuth.mockReturnValue({
       user: {
         _id: 'user-ta-1',
+        role: 'premium_user',
         preferences: { preferredLanguage: 'ta', scriptPreference: 'kannada' },
       },
+      isPremium: true,
     });
     rerender(
       <ReaderProvider>
@@ -128,8 +132,10 @@ describe('Multilingual Indian Scripts, AI Translation & Vāgdhenu Shloka Chantin
     useAuth.mockReturnValue({
       user: {
         _id: 'user-ta-1',
+        role: 'premium_user',
         preferences: { preferredLanguage: 'ta', scriptPreference: 'iast' },
       },
+      isPremium: true,
     });
     rerender(
       <ReaderProvider>
@@ -157,8 +163,9 @@ describe('Multilingual Indian Scripts, AI Translation & Vāgdhenu Shloka Chantin
       expect(screen.getByText(/பலனை எதிர்பார்க்காதே/)).toBeInTheDocument();
     });
 
-    // Neither AI Translation card nor Commentary section has a Speak button
+    // Neither AI Translation card nor Commentary section has a Speak button or disclaimer footer
     expect(screen.queryByRole('button', { name: /^Speak$/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/AI-generated meaning/i)).not.toBeInTheDocument();
     fireEvent.click(screen.getByText(/Commentaries/i));
     await waitFor(() => {
       expect(screen.getByText(/Adi Shankaracharya/i)).toBeInTheDocument();
@@ -178,8 +185,10 @@ describe('Multilingual Indian Scripts, AI Translation & Vāgdhenu Shloka Chantin
     useAuth.mockReturnValue({
       user: {
         _id: 'user-sa-warm',
+        role: 'premium_user',
         preferences: { preferredLanguage: 'en', scriptPreference: 'devanagari' },
       },
+      isPremium: true,
     });
 
     const originalCreateObjectURL = URL.createObjectURL;
@@ -259,8 +268,10 @@ describe('Multilingual Indian Scripts, AI Translation & Vāgdhenu Shloka Chantin
     useAuth.mockReturnValue({
       user: {
         _id: 'user-vagdhenu-1',
+        role: 'premium_user',
         preferences: { preferredLanguage: 'te', scriptPreference: 'telugu' },
       },
+      isPremium: true,
     });
 
     const originalCreateObjectURL = URL.createObjectURL;
@@ -381,5 +392,39 @@ describe('Multilingual Indian Scripts, AI Translation & Vāgdhenu Shloka Chantin
     expect(chunks[0].length).toBeLessThanOrEqual(150);
     expect(chunks[0]).not.toMatch(/^१/);
     expect(chunks[0]).toContain('अन्नाद्यस्यावरुद्ध्यै ।');
+  });
+
+  test('blocks Vāgdhenu shloka chanting for Free users and prompts Upgrade to Pro without fetching TTS', async () => {
+    useAuth.mockReturnValue({
+      user: {
+        _id: 'user-free-nochants',
+        role: 'user',
+        preferences: { preferredLanguage: 'en', scriptPreference: 'devanagari' },
+        entitlement: { isPro: false, chantAllowed: false, dailyAiRemaining: 3 },
+      },
+      isPremium: false,
+    });
+
+    global.fetch = jest.fn();
+
+    render(
+      <ReaderProvider>
+        <VerseCard passage={SAMPLE_PASSAGE} chapterTitle="Sankhya Yoga" scriptureTitle="Bhagavad Gita" />
+        <AudioBar />
+      </ReaderProvider>
+    );
+
+    const lockedSpeak = screen.getByRole('button', { name: /Speak Shloka \(Pro\)/i });
+    const lockedListen = screen.getByRole('button', { name: /Listen \(Pro\)/i });
+    fireEvent.mouseEnter(lockedSpeak);
+    fireEvent.click(lockedSpeak);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Sanskrit shloka chanting is available exclusively for Pro members/i)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /Upgrade to Pro/i })).toHaveAttribute('href', '/pricing');
+    });
+    expect(lockedListen).toBeInTheDocument();
+    expect(screen.queryByLabelText('Close Audio Player')).not.toBeInTheDocument();
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 });

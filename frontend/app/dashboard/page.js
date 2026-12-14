@@ -526,12 +526,20 @@ export default function UserDashboardPage() {
             </h1>
             {isPremium ? (
               <span className="px-2.5 py-0.5 rounded-full bg-amber-600 text-white font-bold text-[10px] tracking-wider uppercase">
-                PRO Member
+                PRO Member • Chanting &amp; Unlimited AI
               </span>
             ) : (
-              <span className="px-2.5 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-semibold text-[10px]">
-                Free Tier
-              </span>
+              <div className="inline-flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-semibold text-[10px]">
+                  Free Tier • {user?.entitlement?.dailyAiRemaining ?? 3}/3 AI Shlokas Left Today
+                </span>
+                <Link
+                  href="/pricing"
+                  className="px-2.5 py-0.5 rounded-full bg-amber-600 text-white font-bold text-[10px] hover:bg-amber-700 transition-colors"
+                >
+                  Upgrade to Pro
+                </Link>
+              </div>
             )}
           </div>
           <p className="text-xs text-stone-500">
@@ -689,9 +697,10 @@ export default function UserDashboardPage() {
                   <div className="pt-2">
                     <Link
                       href={
-                        primaryProgress.scriptureSlug
+                        primaryProgress.resumeUrl ||
+                        (primaryProgress.scriptureSlug
                           ? `/scriptures/${primaryProgress.scriptureSlug}/chapter/${primaryProgress.chapterNumber}`
-                          : '/scriptures'
+                          : '/scriptures')
                       }
                       className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 transition-colors"
                     >
@@ -709,7 +718,7 @@ export default function UserDashboardPage() {
                     No reading checkpoints recorded yet
                   </h3>
                   <p className="text-xs text-stone-500">
-                    Open a scripture chapter and mark verses read to track your completion progress.
+                    Open any scripture chapter — your exact chapter and verse position saves automatically as you read.
                   </p>
                   <div className="pt-1">
                     <Link
@@ -744,9 +753,10 @@ export default function UserDashboardPage() {
                         </div>
                         <Link
                           href={
-                            item.scriptureSlug
+                            item.resumeUrl ||
+                            (item.scriptureSlug
                               ? `/scriptures/${item.scriptureSlug}/chapter/${item.chapterNumber}`
-                              : '/scriptures'
+                              : '/scriptures')
                           }
                           className="p-2 rounded-lg bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:text-amber-600 shrink-0"
                         >

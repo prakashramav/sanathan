@@ -29,6 +29,16 @@ test('deriveAuthFlags accurately maps premium, editorial reviewer, and admin per
   assert.deepEqual(deriveAuthFlags({ role: 'reviewer' }), { isPremium: false, isAdmin: false, isReviewer: true });
   assert.deepEqual(deriveAuthFlags({ role: 'premium_user' }), { isPremium: true, isAdmin: false, isReviewer: false });
   assert.deepEqual(deriveAuthFlags({ role: 'admin' }), { isPremium: true, isAdmin: true, isReviewer: true });
+  assert.deepEqual(deriveAuthFlags({ role: 'premium_user', entitlement: { isPro: false } }), {
+    isPremium: false,
+    isAdmin: false,
+    isReviewer: false,
+  });
+  assert.deepEqual(deriveAuthFlags({ role: 'user', entitlement: { isPro: true } }), {
+    isPremium: true,
+    isAdmin: false,
+    isReviewer: false,
+  });
 });
 
 test('isSessionInvalidationEvent distinguishes expired/revoked tokens from anonymous 401 probes', () => {

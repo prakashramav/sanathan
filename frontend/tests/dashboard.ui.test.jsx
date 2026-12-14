@@ -136,6 +136,10 @@ describe('UserDashboardPage UI Integration', () => {
       expect(screen.queryByText(/Daily Streak/i)).not.toBeInTheDocument();
       expect(screen.getByText(/42% Completed/i)).toBeInTheDocument();
       expect(screen.getByText(/Last verse read: Isha Up\. 8/i)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /Resume Reading/i })).toHaveAttribute(
+        'href',
+        '/scriptures/isha-upanishad/chapter/1#verse-8'
+      );
       expect(screen.getByText('Isha Daily Contemplation')).toBeInTheDocument();
     });
 

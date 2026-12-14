@@ -43,7 +43,7 @@ def test_curated_translation_returned_without_ai_override():
 
 def test_ai_translation_and_memory_cache():
     translator._memory_cache.clear()
-    with patch.object(
+    with patch.object(translator, "_gemini_client", None), patch.object(
         translator,
         "_translate_via_mymemory",
         return_value="உன் கடமையில் மட்டுமே உனக்கு உரிமை உண்டு.",
@@ -64,6 +64,7 @@ def test_ai_translation_and_memory_cache():
         assert d1["language"] == "ta"
         assert d1["languageName"] == "Tamil"
         assert "உரிமை" in d1["translatedText"]
+        assert "disclaimer" not in d1
         assert mock_tx.call_count == 1
 
         # Second call for same key should hit cache cleanly without invoking translator again
@@ -582,4 +583,76 @@ def test_vagdhenu_disk_cache_remote_and_unavailable_status(tmp_path):
         vagdhenu_client.audio_dir_setting = prev_dir
         vagdhenu_client.base_url = prev_url
         vagdhenu_client._cooldown_until = prev_cooldown
+
+
+def test_pro_tier_context_ordering_json_recovery_and_subbatch_retry():
+    import json
+    from unittest.mock import patch, MagicMock
+    from app.db.mongo import mongo_repo
+    from app.services.translator import _extract_json_pair, _extract_batch_json_pairs
+
+    # 1. Context places primary meaning & stored scholar translation ahead of long secondary metadata
+    ctx = translator._build_rich_scholar_context(
+        passage={
+            "scripture": "Bhagavad Gita",
+            "chapterTitle": "Sankhya Yoga",
+            "transliteration": "a" * 300,
+            "wordByWordMeaning": [{"word": "karmaṇi", "englishMeaning": "in prescribed duty"}],
+            "translations": [{"language": "en", "translator": "Swami", "translatedText": "Perform duty without attachment."}],
+        },
+        resolved_ref="BG 2.47",
+        resolved_sanskrit="कर्मण्येवाधिकारस्ते",
+        anchor_text="Your right is to action alone.",
+        src_dt="en",
+    )
+    assert ctx.startswith("Primary Meaning Reference:")
+    assert ctx.index("Word Meanings:") < ctx.index("IAST:")
+
+    # 2. Tolerant JSON recovery extracts structured meanings cleanly
+    pair = _extract_json_pair('Here is the JSON:\n{"meaning": "Clear meaning.", "explanation": "Simple explanation."}\nThanks!')
+    assert pair == ("Clear meaning.", "Simple explanation.")
+    partial = _extract_batch_json_pairs('[{"id": "p1", "meaning": "Meaning 1", "explanation": "Exp 1"}, {"id": "p2", ')
+    assert partial["p1"] == ("Meaning 1", "Exp 1")
+
+    # 3. Pro tier retries any dropped batch items cleanly in sub-batches without leaving partial holes
+    translator._memory_cache.clear()
+    translator._gemini_cooldown_until = 0.0
+    fake_gemini = MagicMock()
+    calls = []
+
+    def partial_then_recover(**kwargs):
+        calls.append(kwargs)
+        resp = MagicMock()
+        if len(calls) == 1:
+            resp.text = json.dumps({"items": [{"id": "pro-1", "meaning": "Meaning One", "explanation": "Expl One"}]})
+        else:
+            resp.text = json.dumps({"meaning": "Meaning Two", "explanation": "Expl Two"})
+        return resp
+
+    fake_gemini.models.generate_content.side_effect = partial_then_recover
+
+    with patch.object(translator, "_gemini_client", fake_gemini), patch.object(
+        mongo_repo, "get_passages_by_ids_bulk", return_value={}
+    ), patch.object(
+        mongo_repo, "get_cached_ai_translations_bulk", return_value={}
+    ), patch.object(
+        mongo_repo, "save_cached_ai_translations_bulk"
+    ):
+        res = client.post(
+            "/ai/translate-batch",
+            json={
+                "targetLanguage": "te",
+                "forceAi": True,
+                "tier": "pro",
+                "items": [
+                    {"passageId": "pro-1", "sanskritText": "कर्मण्येवाधिकारस्ते"},
+                    {"passageId": "pro-2", "sanskritText": "योगस्थः कुरु कर्माणि"},
+                ],
+            },
+        )
+        assert res.status_code == 200
+        data = res.json()["data"]
+        assert len(data) == 2
+        assert {item["passageId"] for item in data} == {"pro-1", "pro-2"}
+        assert len(calls) == 2
 

@@ -12,12 +12,12 @@ export default function FAQPage() {
       a: 'We currently support four primary languages: Sanskrit (Devanagari, IAST, Telugu script, and classical commentaries), Telugu (classical and pre-1929 public-domain translations), Hindi (pre-1929 public-domain and classical commentaries), and English (public-domain translations). Additional Indian languages are in progress.',
     },
     {
-      q: 'Can I listen to audio recitations?',
-      a: 'Yes! Authenticated audio recordings of verses and chapters by traditional pandits honoring Vedic svara accents and classical Sanskrit meters (Anushtup, Trishtubh, Gayatri) are integrated directly inside the reader.',
+      q: 'Can I listen to Sanskrit shloka chanting?',
+      a: 'Yes! Monthly Pro (₹299/month or $4.99 USD) and Annual Pro (₹2,499/year or $39.99 USD) members unlock unlimited Vāgdhenu meter-aware Sanskrit shloka chanting across scriptures. Free accounts focus on reading and do not include chanting.',
     },
     {
       q: 'Is SANATANA DHARMA free to use?',
-      a: 'Yes, the core scripture library is 100% free and open for personal, educational, and spiritual study. We offer an optional Pro membership for users who wish to unlock advanced audio libraries, curated study plans, and support digital manuscript preservation.',
+      a: 'Yes! The Free plan (₹0) lets you read all 352 published scriptures across 10 Indian scripts with 3 AI shloka translations per day. Monthly Pro (₹299/month) and Annual Pro (₹2,499/year) unlock all books with unlimited high-accuracy AI translations across 21 languages plus Vāgdhenu Sanskrit shloka chanting.',
     },
     {
       q: 'How do I bookmark verses or save study notes?',

@@ -104,8 +104,10 @@ describe('Language Selection on Registration & Auto-Translation During Study', (
       user: {
         _id: 'user-te-1',
         name: 'Arjun',
+        role: 'premium_user',
         preferences: { preferredLanguage: 'te', scriptPreference: 'telugu' },
       },
+      isPremium: true,
     });
 
     api.post.mockResolvedValueOnce({
@@ -150,8 +152,10 @@ describe('Language Selection on Registration & Auto-Translation During Study', (
       user: {
         _id: 'user-te-batch',
         name: 'Arjun',
+        role: 'premium_user',
         preferences: { preferredLanguage: 'te', scriptPreference: 'telugu' },
       },
+      isPremium: true,
     });
 
     api.get.mockImplementation((url) => {
@@ -254,8 +258,10 @@ describe('Language Selection on Registration & Auto-Translation During Study', (
       user: {
         _id: 'user-te-multi',
         name: 'Arjun',
+        role: 'premium_user',
         preferences: { preferredLanguage: 'te', scriptPreference: 'telugu' },
       },
+      isPremium: true,
     });
 
     const fourteenPassages = Array.from({ length: 14 }, (_, idx) => ({
@@ -446,5 +452,279 @@ describe('Language Selection on Registration & Auto-Translation During Study', (
       );
       expect(screen.getByText(/1\. Opening benediction\. 2\. Arrival of Sauti at Naimisha forest\./)).toBeInTheDocument();
     });
+  });
+
+  test('Free users do not auto-burn daily AI translation quota on chapter open and see Pro upgrade prompt at limit', async () => {
+    const updateAiQuota = jest.fn();
+    useAuth.mockReturnValue({
+      user: {
+        _id: 'user-free-limit',
+        name: 'Arjun',
+        role: 'user',
+        preferences: { preferredLanguage: 'te', scriptPreference: 'telugu' },
+        entitlement: { isPro: false, dailyAiLimit: 3, dailyAiUsed: 2, dailyAiRemaining: 1 },
+      },
+      isPremium: false,
+      updateAiQuota,
+    });
+
+    api.get.mockImplementation(async (endpoint) => {
+      if (endpoint === '/scriptures/bhagavad-gita') {
+        return {
+          success: true,
+          data: {
+            scripture: {
+              _id: 'sc-bg',
+              slug: 'bhagavad-gita',
+              title: 'Bhagavad Gita',
+              traditionalAuthor: 'Maharshi Veda Vyasa',
+            },
+            sections: [],
+            editions: [{ spdxLicenseId: 'CC-PD-Mark' }],
+            chapters: [
+              {
+                _id: 'ch-1',
+                chapterNumber: 1,
+                title: 'Arjuna Vishada Yoga',
+                passages: [
+                  {
+                    _id: 'p-free-1',
+                    displayReference: 'BG 1.1',
+                    passageNumber: 1,
+                    sanskritText: 'धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः',
+                    translations: [],
+                  },
+                  {
+                    _id: 'p-free-2',
+                    displayReference: 'BG 1.2',
+                    passageNumber: 2,
+                    sanskritText: 'दृष्ट्वा तु पाण्डवानीकं व्यूढं दुर्योधनस्तदा',
+                    translations: [],
+                  },
+                ],
+              },
+            ],
+          },
+        };
+      }
+      return { success: false };
+    });
+
+    api.post.mockImplementation(async (url, payload) => {
+      if (url === '/ai/translate-passage' && payload.passageId === 'p-free-1') {
+        return {
+          success: true,
+          data: {
+            passageId: 'p-free-1',
+            language: 'te',
+            languageName: 'Telugu',
+            nativeName: 'తెలుగు',
+            translatedText: 'ధర్మక్షేత్రంలో జరిగిన సంభాషణ.',
+            explanation: 'సరళమైన వివరణ.',
+            isAiGenerated: true,
+            quota: { isPro: false, limit: 3, used: 3, remaining: 0 },
+          },
+        };
+      }
+      if (url === '/ai/translate-passage' && payload.passageId === 'p-free-2') {
+        return {
+          success: false,
+          status: 403,
+          error: {
+            code: 'AI_DAILY_LIMIT_REACHED',
+            message: 'Daily limit reached (3/3 used).',
+            details: { quota: { isPro: false, limit: 3, used: 3, remaining: 0 } },
+          },
+        };
+      }
+      return { success: false };
+    });
+
+    render(
+      <ReaderProvider>
+        <ChapterReaderPage params={{ slug: 'bhagavad-gita', chapterNum: '1' }} />
+      </ReaderProvider>
+    );
+
+    expect(await screen.findByText(/1\/3 AI translations left today/i)).toBeInTheDocument();
+    // Free tier must never auto-dispatch bulk /ai/translate-batch calls on open
+    expect(api.post).not.toHaveBeenCalled();
+
+    const translateButtons = screen.getAllByRole('button', { name: /Translate Now \(1\/3 left\)/i });
+    expect(translateButtons.length).toBe(2);
+
+    // 3rd shloka succeeds and updates quota cleanly
+    fireEvent.click(translateButtons[0]);
+    await waitFor(() => {
+      expect(screen.getByText(/ధర్మక్షేత్రంలో జరిగిన సంభాషణ/)).toBeInTheDocument();
+      expect(updateAiQuota).toHaveBeenCalledWith({ isPro: false, limit: 3, used: 3, remaining: 0 });
+    });
+
+    // 4th shloka triggers compact limit notice and Upgrade to Pro CTA
+    fireEvent.click(translateButtons[1]);
+    await waitFor(() => {
+      expect(screen.getByText(/Daily limit reached \(3\/3 used\)\./i)).toBeInTheDocument();
+      expect(screen.getAllByRole('link', { name: /Upgrade to Pro/i }).some((el) => el.getAttribute('href') === '/pricing')).toBe(true);
+    });
+  });
+
+  test('Free users with 0 remaining translations immediately see concise Upgrade to Pro option cleanly', async () => {
+    useAuth.mockReturnValue({
+      user: {
+        _id: 'user-free-zero',
+        name: 'Arjun',
+        role: 'user',
+        preferences: { preferredLanguage: 'te', scriptPreference: 'telugu' },
+        entitlement: { isPro: false, dailyAiLimit: 3, dailyAiUsed: 3, dailyAiRemaining: 0 },
+      },
+      isPremium: false,
+      updateAiQuota: jest.fn(),
+    });
+
+    api.get.mockImplementation(async (endpoint) => {
+      if (endpoint === '/scriptures/bhagavad-gita') {
+        return {
+          success: true,
+          data: {
+            scripture: {
+              _id: 'sc-bg',
+              slug: 'bhagavad-gita',
+              title: 'Bhagavad Gita',
+              traditionalAuthor: 'Maharshi Veda Vyasa',
+            },
+            sections: [],
+            editions: [{ spdxLicenseId: 'CC-PD-Mark' }],
+            chapters: [
+              {
+                _id: 'ch-1',
+                chapterNumber: 1,
+                title: 'Arjuna Vishada Yoga',
+                passages: [
+                  {
+                    _id: 'p-free-zero-1',
+                    displayReference: 'BG 1.1',
+                    passageNumber: 1,
+                    sanskritText: 'धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः',
+                    translations: [],
+                  },
+                ],
+              },
+            ],
+          },
+        };
+      }
+      return { success: false };
+    });
+
+    render(
+      <ReaderProvider>
+        <ChapterReaderPage params={{ slug: 'bhagavad-gita', chapterNum: '1' }} />
+      </ReaderProvider>
+    );
+
+    expect(await screen.findByText(/3\/3 AI translations used today/i)).toBeInTheDocument();
+    expect(screen.getByText(/Daily limit reached \(3\/3 used\)\./i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Translate Now/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /Upgrade to Pro/i }).some((el) => el.getAttribute('href') === '/pricing')).toBe(true);
+  });
+
+  test('Free users automatically restore previously generated translations on chapter open without loop or quota spend', async () => {
+    let authUserObj = {
+      _id: 'user-free-restored',
+      name: 'Arjun',
+      role: 'user',
+      preferences: { preferredLanguage: 'te', scriptPreference: 'telugu' },
+      entitlement: { isPro: false, dailyAiLimit: 3, dailyAiUsed: 3, dailyAiRemaining: 0 },
+    };
+    const updateAiQuota = jest.fn(() => {
+      authUserObj = { ...authUserObj, entitlement: { ...authUserObj.entitlement } };
+    });
+    useAuth.mockImplementation(() => ({
+      user: authUserObj,
+      isPremium: false,
+      updateAiQuota,
+    }));
+
+    let storedCalls = 0;
+
+    api.get.mockImplementation(async (endpoint) => {
+      if (endpoint === '/scriptures/bhagavad-gita') {
+        return {
+          success: true,
+          data: {
+            scripture: {
+              _id: 'sc-bg',
+              slug: 'bhagavad-gita',
+              title: 'Bhagavad Gita',
+              traditionalAuthor: 'Maharshi Veda Vyasa',
+            },
+            sections: [],
+            editions: [{ spdxLicenseId: 'CC-PD-Mark' }],
+            chapters: [
+              {
+                _id: 'ch-1',
+                chapterNumber: 1,
+                title: 'Arjuna Vishada Yoga',
+                passages: [
+                  {
+                    _id: 'p-stored-1',
+                    chapterId: 'ch-1',
+                    displayReference: 'BG 1.1',
+                    passageNumber: 1,
+                    sanskritText: 'धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः',
+                    translations: [],
+                  },
+                  {
+                    _id: 'p-untranslated-2',
+                    chapterId: 'ch-1',
+                    displayReference: 'BG 1.2',
+                    passageNumber: 2,
+                    sanskritText: 'दृष्ट्वा तु पाण्डवानीकं व्यूढं दुर्योधनस्तदा',
+                    translations: [],
+                  },
+                ],
+              },
+            ],
+          },
+        };
+      }
+      if (endpoint === '/ai/stored-translations?chapterId=ch-1&targetLanguage=te') {
+        storedCalls += 1;
+        return {
+          success: true,
+          meta: { quota: { isPro: false, limit: 3, used: 3, remaining: 0 } },
+          data: [
+            {
+              passageId: 'p-stored-1',
+              displayReference: 'BG 1.1',
+              language: 'te',
+              languageName: 'Telugu',
+              nativeName: 'తెలుగు',
+              translatedText: 'మునుపు భద్రపరచిన శ్లోక అర్థం.',
+              explanation: 'సరళమైన వివరణ.',
+              isAiGenerated: true,
+              cached: true,
+            },
+          ],
+        };
+      }
+      return { success: false };
+    });
+
+    const { rerender } = render(
+      <ReaderProvider>
+        <ChapterReaderPage params={{ slug: 'bhagavad-gita', chapterNum: '1' }} />
+      </ReaderProvider>
+    );
+
+    expect(await screen.findByText(/మునుపు భద్రపరచిన శ్లోక అర్థం/i)).toBeInTheDocument();
+    rerender(
+      <ReaderProvider>
+        <ChapterReaderPage params={{ slug: 'bhagavad-gita', chapterNum: '1' }} />
+      </ReaderProvider>
+    );
+    expect(screen.getByText(/Daily limit reached \(3\/3 used\)\./i)).toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalled();
+    expect(storedCalls).toBe(1);
   });
 });

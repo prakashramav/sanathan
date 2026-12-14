@@ -132,11 +132,6 @@ _NAME_TO_CODE.update({
     "mni-mtei": "mni",
 })
 
-AI_TRANSLATION_DISCLAIMER = (
-    "AI-generated meaning and everyday explanation for study clarity. "
-    "Compare with the original Sanskrit shloka and traditional commentaries."
-)
-
 
 def normalize_language_code(language: str) -> str:
     raw = (language or "hi").strip().lower()
@@ -199,22 +194,29 @@ def _extract_json_pair(raw: str) -> Optional[Tuple[str, str]]:
     if not raw:
         return None
     cleaned = raw.strip()
-    fence_match = re.search(r"```(?:json)?\s*(\{[\s\S]*?\})\s*```", cleaned)
+    fence_match = re.search(r"```(?:json)?\s*(\{[\s\S]*\})\s*```", cleaned)
     if fence_match:
         cleaned = fence_match.group(1)
-    try:
-        obj = json.loads(cleaned)
-        meaning = str(obj.get("meaning") or obj.get("translatedText") or "").strip()
-        explanation = str(obj.get("explanation") or "").strip()
-        if meaning:
-            return meaning, explanation
-    except Exception:
-        pass
+    candidates = [cleaned]
+    first_brace = cleaned.find("{")
+    last_brace = cleaned.rfind("}")
+    if first_brace != -1 and last_brace > first_brace:
+        candidates.append(cleaned[first_brace : last_brace + 1])
+
+    for cand in candidates:
+        try:
+            obj = json.loads(cand)
+            meaning = str(obj.get("meaning") or obj.get("translatedText") or "").strip()
+            explanation = str(obj.get("explanation") or "").strip()
+            if meaning:
+                return meaning, explanation
+        except Exception:
+            continue
     return None
 
 
 def _extract_batch_json_pairs(raw: str) -> Dict[str, Tuple[str, str]]:
-    """Parse structured batch JSON translations keyed by verse/passage identifier."""
+    """Parse structured batch JSON translations keyed by verse/passage identifier, tolerating truncated arrays."""
     results: Dict[str, Tuple[str, str]] = {}
     if not raw:
         return results
@@ -222,10 +224,21 @@ def _extract_batch_json_pairs(raw: str) -> Dict[str, Tuple[str, str]]:
     fence_match = re.search(r"```(?:json)?\s*([\[{][\s\S]*[\]}])\s*```", cleaned)
     if fence_match:
         cleaned = fence_match.group(1)
-    try:
-        parsed = json.loads(cleaned)
-    except Exception:
-        return results
+
+    parsed = None
+    candidates = [cleaned]
+    for open_ch, close_ch in (("{", "}"), ("[", "]")):
+        start = cleaned.find(open_ch)
+        end = cleaned.rfind(close_ch)
+        if start != -1 and end > start:
+            candidates.append(cleaned[start : end + 1])
+
+    for cand in candidates:
+        try:
+            parsed = json.loads(cand)
+            break
+        except Exception:
+            continue
 
     entries = []
     if isinstance(parsed, dict):
@@ -233,12 +246,33 @@ def _extract_batch_json_pairs(raw: str) -> Dict[str, Tuple[str, str]]:
             entries = parsed["items"]
         elif isinstance(parsed.get("translations"), list):
             entries = parsed["translations"]
+        elif parsed.get("id") or parsed.get("passageId") or parsed.get("key"):
+            entries = [parsed]
         else:
             for k, val in parsed.items():
                 if isinstance(val, dict):
                     entries.append({"id": k, **val})
     elif isinstance(parsed, list):
         entries = parsed
+
+    if not isinstance(parsed, list) and not (isinstance(parsed, dict) and entries):
+        # Scan valid JSON objects sequentially with raw_decode when batch JSON array/envelope truncated
+        decoder = json.JSONDecoder()
+        scan_pos = 0
+        salvaged = []
+        while scan_pos < len(cleaned):
+            brace_idx = cleaned.find("{", scan_pos)
+            if brace_idx == -1:
+                break
+            try:
+                obj, next_pos = decoder.raw_decode(cleaned, brace_idx)
+                if isinstance(obj, dict) and (obj.get("id") or obj.get("passageId") or obj.get("key")):
+                    salvaged.append(obj)
+                scan_pos = next_pos
+            except Exception:
+                scan_pos = brace_idx + 1
+        if len(salvaged) > len(entries):
+            entries = salvaged
 
     for entry in entries:
         if not isinstance(entry, dict):
@@ -367,8 +401,30 @@ class PassageTranslator:
         src_dt: str,
         include_lexical_baseline: bool = True,
     ) -> str:
+        # Place primary meaning & stored scholar translations FIRST so batch prompt budgets never truncate the meaning anchor
         parts = []
+        primary_snippet = (anchor_text or "")[:120].strip()
+        if anchor_text and src_dt != "sa":
+            parts.append(f"Primary Meaning Reference: {anchor_text[:520]}")
+
         if passage:
+            for tr in (passage.get("translations") or [])[:2]:
+                lang_l = (tr.get("language") or "").upper()
+                tr_txt = (tr.get("translatedText") or "").strip()
+                if tr_txt and tr_txt[:120].strip() != primary_snippet:
+                    parts.append(f"Stored {lang_l} reference ({tr.get('translator', '')}): {tr_txt[:420]}")
+            words = passage.get("wordByWordMeaning", []) or []
+            if words:
+                padavibhaga = ", ".join(
+                    f"{w.get('word', '')}={w.get('englishMeaning', '') or w.get('hindiMeaning', '')}"
+                    for w in words[:10]
+                    if w.get("word")
+                )
+                if padavibhaga:
+                    parts.append(f"Word Meanings: {padavibhaga}")
+            comms = passage.get("commentaries") or []
+            if comms and comms[0].get("commentaryText"):
+                parts.append(f"Commentary ({comms[0].get('author', 'Traditional')}): {comms[0]['commentaryText'][:320]}")
             if passage.get("scripture"):
                 parts.append(f"Scripture: {passage['scripture']} ({resolved_ref})")
             if passage.get("chapterTitle"):
@@ -379,28 +435,6 @@ class PassageTranslator:
                 )
             if passage.get("transliteration"):
                 parts.append(f"IAST: {passage['transliteration']}")
-            words = passage.get("wordByWordMeaning", []) or []
-            if words:
-                padavibhaga = ", ".join(
-                    f"{w.get('word', '')}={w.get('englishMeaning', '') or w.get('hindiMeaning', '')}"
-                    for w in words[:10]
-                    if w.get("word")
-                )
-                if padavibhaga:
-                    parts.append(f"Word Meanings: {padavibhaga}")
-            for tr in (passage.get("translations") or [])[:2]:
-                lang_l = (tr.get("language") or "").upper()
-                tr_txt = (tr.get("translatedText") or "").strip()
-                if tr_txt:
-                    parts.append(f"Stored {lang_l} reference ({tr.get('translator', '')}): {tr_txt[:420]}")
-            comms = passage.get("commentaries") or []
-            if comms and comms[0].get("commentaryText"):
-                parts.append(f"Commentary ({comms[0].get('author', 'Traditional')}): {comms[0]['commentaryText'][:320]}")
-
-        joined_parts = "\n".join(parts)
-        anchor_snippet = (anchor_text or "")[:100].strip()
-        if anchor_text and src_dt != "sa" and anchor_snippet not in joined_parts:
-            parts.append(f"Primary Meaning Reference: {anchor_text[:450]}")
         elif not parts and anchor_text:
             parts.append(f"Reference: {anchor_text[:450]}")
 
@@ -418,9 +452,9 @@ class PassageTranslator:
             f"to a reader in natural, everyday {target_meta['name']} ({target_meta['nativeName']}).\n"
             f"Rules:\n"
             f"1. Write BOTH 'meaning' and 'explanation' directly in clear, respectful, grammatical {target_meta['name']} ({target_meta['nativeName']}).\n"
-            f"2. CRITICAL: Every single word and character MUST strictly belong to the {target_meta['name']} ({target_meta['nativeName']}) script ONLY. NEVER mix Devanagari, Bengali, Tamil, Kannada, or foreign script letters inside {target_meta['name']} text, and when target language is not English NEVER mix English words such as 'verse', 'chapter', or 'stanza'.\n"
+            f"2. CRITICAL: Every single word and character MUST strictly belong to the {target_meta['name']} ({target_meta['nativeName']}) script ONLY. NEVER mix Devanagari, Bengali, Tamil, Kannada, or foreign script letters inside {target_meta['name']} text, and when target language is not English NEVER insert English words such as 'verse', 'shloka', 'chapter', 'stanza', 'line', or 'explanation' in Latin letters.\n"
             f"3. NEVER copy 19th-century mistranslations verbatim (for example, 'minister of sacrifice' must NOT become a political minister or animal slaughter; 'Yajna' is sacred fire/spiritual worship, 'Hotar' is the invoker of the Divine).\n"
-            f"4. Stay strictly faithful to the Sanskrit words and dharma context—do not invent unrelated stories.\n"
+            f"4. Stay strictly faithful to the Sanskrit words, Word Meanings (Padavibhaga), and stored scholar reference—do not omit key clauses or invent unrelated stories.\n"
             f"5. Return ONLY valid JSON with keys:\n"
             f'   "meaning": 1-2 clear complete sentences conveying the true shloka meaning in {target_meta["name"]}.\n'
             f'   "explanation": 2-4 simple, easy-to-understand sentences explaining the core spiritual teaching and key terms in {target_meta["name"]}.\n\n'
@@ -514,7 +548,7 @@ class PassageTranslator:
                 "reference": item["resolvedRef"],
                 **({"text": item.get("anchorText") or item["resolvedSanskrit"] or ""} if is_summary else {
                     "sanskrit": item["resolvedSanskrit"] or "N/A",
-                    "context": (item["richContext"] or "")[:550],
+                    "context": (item["richContext"] or "")[:1100],
                 }),
             }
             for item in batch_items
@@ -538,9 +572,9 @@ class PassageTranslator:
                 f"in natural, everyday {target_meta['name']} ({target_meta['nativeName']}).\n"
                 f"Rules:\n"
                 f"1. Write BOTH 'meaning' and 'explanation' directly in clear, respectful, grammatical {target_meta['name']} ({target_meta['nativeName']}).\n"
-                f"2. CRITICAL: Every single word and character MUST strictly belong to the {target_meta['name']} ({target_meta['nativeName']}) script ONLY. NEVER mix Devanagari, Bengali, Tamil, Kannada, or foreign script letters inside {target_meta['name']} text, and when target language is not English NEVER mix English words such as 'verse', 'chapter', or 'stanza'.\n"
+                f"2. CRITICAL: Every single word and character MUST strictly belong to the {target_meta['name']} ({target_meta['nativeName']}) script ONLY. NEVER mix Devanagari, Bengali, Tamil, Kannada, or foreign script letters inside {target_meta['name']} text, and when target language is not English NEVER insert English words such as 'verse', 'shloka', 'chapter', 'stanza', 'line', or 'explanation' in Latin letters.\n"
                 f"3. NEVER copy 19th-century mistranslations verbatim ('Yajna' is sacred fire/spiritual worship, 'Hotar' is invoker of the Divine).\n"
-                f"4. Stay faithful to the Sanskrit words and context.\n"
+                f"4. Stay faithful to the Sanskrit words, Word Meanings, and stored scholar references.\n"
                 f"5. Return ONLY valid JSON with key \"items\" containing an array with one object per input verse:\n"
                 f'   {{"items": [{{"id": "<exact input id>", "meaning": "1-2 clear sentences", "explanation": "2-3 simple everyday sentences"}}]}}\n\n'
                 f"Input Verses JSON:\n{json.dumps(verses_payload, ensure_ascii=False)}"
@@ -781,6 +815,7 @@ class PassageTranslator:
 
     def _hydrate_db_cached(self, db_cached: Dict[str, Any], target_meta: Dict[str, Any]) -> Dict[str, Any]:
         entry = dict(db_cached)
+        entry.pop("disclaimer", None)
         lang_code = str(entry.get("language") or "")
         entry["translatedText"] = normalize_indic_script_text(str(entry.get("translatedText") or ""), lang_code)
         entry["explanation"] = normalize_indic_script_text(str(entry.get("explanation") or ""), lang_code)
@@ -818,7 +853,6 @@ class PassageTranslator:
             "cacheVersion": TRANSLATION_CACHE_VERSION,
             "sourceAnchor": origin_label,
             "translator": "Sanatana AI Scholar & Translator",
-            "disclaimer": AI_TRANSLATION_DISCLAIMER,
             "cached": False,
             "voiceSupported": target_meta["voiceSupported"],
             "recommendedVoice": target_meta["voice"],
@@ -896,6 +930,7 @@ class PassageTranslator:
         source_language: Optional[str] = None,
         display_reference: Optional[str] = None,
         force_ai: bool = False,
+        tier: str = "free",
     ) -> Dict[str, Any]:
         target_code = normalize_language_code(target_language)
         target_meta = INDIAN_LANGUAGES[target_code]
@@ -924,7 +959,7 @@ class PassageTranslator:
 
         if resolved_id:
             db_cached = mongo_repo.get_cached_ai_translation(resolved_id, target_code, TRANSLATION_CACHE_VERSION)
-            if db_cached and db_cached.get("translatedText") and (not force_ai or db_cached.get("explanation")):
+            if db_cached and db_cached.get("translatedText") and (not force_ai or db_cached.get("explanation") or not self.has_api_key()):
                 hydrated = self._hydrate_db_cached(db_cached, target_meta)
                 self._put_memory_cache(cache_key, hydrated)
                 return hydrated
@@ -965,7 +1000,7 @@ class PassageTranslator:
             origin_label=origin_label,
         )
 
-        if cache_key and (not force_ai or explanation_text):
+        if cache_key and (not force_ai or explanation_text or not self.has_api_key()):
             self._put_memory_cache(cache_key, result)
             if passage and passage.get("id"):
                 mongo_repo.save_cached_ai_translation(result)
@@ -979,6 +1014,7 @@ class PassageTranslator:
         force_ai: bool = True,
         strict_llm: bool = False,
         mode: str = "verse",
+        tier: str = "free",
     ) -> List[Dict[str, Any]]:
         """Translate a batch of chapter passages (or summaries) with bulk DB lookup and chunked Gemini calls."""
         if not items:
@@ -1048,7 +1084,7 @@ class PassageTranslator:
         for entry in need_db_check:
             rid = entry["resolvedId"]
             db_doc = db_hits.get(rid)
-            if db_doc and db_doc.get("translatedText") and (is_summary or not force_ai or db_doc.get("explanation")):
+            if db_doc and db_doc.get("translatedText") and (is_summary or not force_ai or db_doc.get("explanation") or not self.has_api_key()):
                 hydrated = self._hydrate_db_cached(db_doc, target_meta)
                 if entry["cacheKey"]:
                     self._put_memory_cache(entry["cacheKey"], hydrated)
@@ -1085,14 +1121,37 @@ class PassageTranslator:
             entry["batchKey"] = rid or f"item-{entry['idx']}"
             uncached_entries.append(entry)
 
-        batch_deadline = time.monotonic() + 30.0
+        is_pro = str(tier or "free").strip().lower() == "pro"
+        batch_deadline = time.monotonic() + (50.0 if is_pro else 35.0)
         batch_pairs: Dict[str, Tuple[str, str]] = {}
+        chunk_size = 8 if not is_summary else 12
         if self._gemini_client and uncached_entries:
-            chunks = [uncached_entries[i : i + 12] for i in range(0, len(uncached_entries), 12)]
+            chunks = [uncached_entries[i : i + chunk_size] for i in range(0, len(uncached_entries), chunk_size)]
             for chunk in chunks:
                 if time.monotonic() >= batch_deadline:
                     break
                 batch_pairs.update(self._explain_batch_with_gemini(chunk, target_meta, mode=mode))
+
+            # Retry any dropped batch entries on Pro in compact sub-batches so 0 verses are left blank
+            if is_pro and time.monotonic() < batch_deadline and time.monotonic() >= self._gemini_cooldown_until:
+                retry_entries = [e for e in uncached_entries if e["batchKey"] not in batch_pairs]
+                if retry_entries:
+                    sub_size = 3
+                    for s_idx in range(0, len(retry_entries), sub_size):
+                        if time.monotonic() >= batch_deadline or time.monotonic() < self._gemini_cooldown_until:
+                            break
+                        sub_chunk = retry_entries[s_idx : s_idx + sub_size]
+                        if len(sub_chunk) == 1 and not is_summary:
+                            pair = self._explain_with_gemini(
+                                sub_chunk[0]["resolvedSanskrit"],
+                                sub_chunk[0]["richContext"],
+                                sub_chunk[0]["resolvedRef"],
+                                target_meta,
+                            )
+                            if pair:
+                                batch_pairs[sub_chunk[0]["batchKey"]] = pair
+                        else:
+                            batch_pairs.update(self._explain_batch_with_gemini(sub_chunk, target_meta, mode=mode))
 
         missing_entries = [e for e in uncached_entries if e["batchKey"] not in batch_pairs]
         fast_fallback_map: Dict[str, Tuple[str, str]] = {}
@@ -1172,7 +1231,7 @@ class PassageTranslator:
             )
             item_result["cacheVersion"] = active_cache_version
             results[entry["idx"]] = item_result
-            if entry["cacheKey"] and (is_summary or not force_ai or explanation_text):
+            if entry["cacheKey"] and (is_summary or not force_ai or explanation_text or not self.has_api_key()):
                 self._put_memory_cache(entry["cacheKey"], item_result)
                 if (entry["passage"] and entry["passage"].get("id")) or str(entry["resolvedId"]).startswith("chapter-summary:"):
                     db_to_save.append(item_result)

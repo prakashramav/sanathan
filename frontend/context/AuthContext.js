@@ -127,6 +127,39 @@ export function AuthProvider({ children }) {
     setSessionExpired(false);
   }, []);
 
+  const updateAiQuota = useCallback((quota) => {
+    if (!quota || typeof quota !== 'object') return;
+    setUser((prev) => {
+      if (!prev) return prev;
+      const prevEnt = prev.entitlement || {};
+      const nextIsPro = quota.isPro !== undefined ? Boolean(quota.isPro) : prevEnt.isPro;
+      const nextLimit = quota.limit !== undefined ? quota.limit : prevEnt.dailyAiLimit;
+      const nextUsed = quota.used !== undefined ? quota.used : prevEnt.dailyAiUsed;
+      const nextRemaining = quota.remaining !== undefined ? quota.remaining : prevEnt.dailyAiRemaining;
+      const nextDateKey = quota.quotaDateKey || prevEnt.quotaDateKey;
+      if (
+        prevEnt.isPro === nextIsPro &&
+        prevEnt.dailyAiLimit === nextLimit &&
+        prevEnt.dailyAiUsed === nextUsed &&
+        prevEnt.dailyAiRemaining === nextRemaining &&
+        prevEnt.quotaDateKey === nextDateKey
+      ) {
+        return prev;
+      }
+      return {
+        ...prev,
+        entitlement: {
+          ...prevEnt,
+          isPro: nextIsPro,
+          dailyAiLimit: nextLimit,
+          dailyAiUsed: nextUsed,
+          dailyAiRemaining: nextRemaining,
+          quotaDateKey: nextDateKey,
+        },
+      };
+    });
+  }, []);
+
   const { isPremium, isAdmin, isReviewer } = deriveAuthFlags(user);
 
   return (
@@ -137,6 +170,8 @@ export function AuthProvider({ children }) {
         sessionExpired,
         clearSessionExpired,
         refreshUser,
+        updateAiQuota,
+        entitlement: user?.entitlement || null,
         login,
         register,
         updateProfile,

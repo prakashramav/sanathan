@@ -241,12 +241,16 @@ const deleteNote = async (req, res, next) => {
 };
 
 // Reading Progress
+const PROGRESS_POPULATE_FIELDS = [
+  { path: 'scriptureId', select: 'title transliteratedTitle slug coverImageUrl totalChapters totalPassages' },
+  { path: 'lastChapterId', select: 'chapterNumber localChapterNumber sectionNumber title' },
+  { path: 'lastPassageId', select: 'passageNumber displayReference' },
+];
+
 const getReadingProgress = async (req, res, next) => {
   try {
     const progressList = await ReadingProgress.find({ userId: req.user._id })
-      .populate('scriptureId', 'title transliteratedTitle slug coverImageUrl totalChapters')
-      .populate('lastChapterId', 'chapterNumber title')
-      .populate('lastPassageId', 'passageNumber displayReference')
+      .populate(PROGRESS_POPULATE_FIELDS)
       .sort({ lastReadAt: -1 });
 
     return successResponse(res, { progress: progressList }, 'Reading progress retrieved.');
@@ -264,6 +268,7 @@ const updateReadingProgress = async (req, res, next) => {
       passageIds,
       completed = true,
       markChapterComplete,
+      checkpointOnly = false,
       percentCompleted,
     } = req.body;
 
@@ -273,7 +278,22 @@ const updateReadingProgress = async (req, res, next) => {
     const lastPassage = passageId || targetPassageIds[targetPassageIds.length - 1] || null;
 
     let progress;
-    if (completed !== false) {
+    if (checkpointOnly === true) {
+      const setFields = {
+        lastChapterId: chapterId,
+        lastPassageId: lastPassage || null,
+        lastReadAt: new Date(),
+      };
+      if (percentCompleted !== undefined) {
+        setFields.percentCompleted = percentCompleted;
+      }
+
+      progress = await ReadingProgress.findOneAndUpdate(
+        { userId: req.user._id, scriptureId },
+        { $set: setFields },
+        { new: true, upsert: true, setDefaultsOnInsert: true }
+      );
+    } else if (completed !== false) {
       const setFields = {
         lastChapterId: chapterId,
         lastReadAt: new Date(),
@@ -327,7 +347,7 @@ const updateReadingProgress = async (req, res, next) => {
       );
     }
 
-    if (progress && percentCompleted === undefined) {
+    if (progress && !checkpointOnly && percentCompleted === undefined) {
       const scripture = await Scripture.findById(scriptureId).select('totalPassages totalChapters');
       let computedPercent = progress.percentCompleted || 0;
       if (scripture?.totalPassages > 0) {
@@ -342,11 +362,7 @@ const updateReadingProgress = async (req, res, next) => {
     }
 
     if (progress) {
-      await progress.populate([
-        { path: 'scriptureId', select: 'title transliteratedTitle slug coverImageUrl totalChapters' },
-        { path: 'lastChapterId', select: 'chapterNumber title' },
-        { path: 'lastPassageId', select: 'passageNumber displayReference' },
-      ]);
+      await progress.populate(PROGRESS_POPULATE_FIELDS);
     }
 
     return successResponse(res, { progress }, 'Reading checkpoint updated.');

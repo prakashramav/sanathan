@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import {
+  applyCheckpointChange,
   applyPassageReadChange,
   clearInMemoryReadStates,
   loadLocalReadState,
@@ -25,7 +26,8 @@ function persistAiTranslationsCache(cacheObj) {
 }
 
 export function ReaderProvider({ children }) {
-  const { user } = useAuth();
+  const auth = useAuth() || {};
+  const { user, isPremium: authIsPremium, updateAiQuota } = auth;
   const lastProfilePrefKeyRef = useRef('');
   // Primary script for original text: all Indian Indic scripts + IAST
   const [scriptMode, setScriptMode] = useState('devanagari');
@@ -44,7 +46,7 @@ export function ReaderProvider({ children }) {
   // Currently playing audio / speech queue tracking
   const [currentAudio, setCurrentAudio] = useState(null);
   // Local-first read tracking (hydrated after mount to preserve clean SSR hydration)
-  const [readState, setReadState] = useState({ passages: [], chaptersBySlug: {} });
+  const [readState, setReadState] = useState({ passages: [], chaptersBySlug: {}, checkpointsBySlug: {} });
 
   useEffect(() => {
     purgeSanatanaLocalStorage();
@@ -137,6 +139,24 @@ export function ReaderProvider({ children }) {
     [user?._id, user?.id]
   );
 
+  const setReadingCheckpoint = useCallback(
+    (slug, checkpoint) => {
+      if (!slug || !checkpoint) return;
+      const uid = user?._id || user?.id || null;
+      setReadState((prev) => {
+        const next = applyCheckpointChange(prev, slug, checkpoint);
+        saveLocalReadState(uid, next);
+        return next;
+      });
+    },
+    [user?._id, user?.id]
+  );
+
+  const getReadingCheckpoint = useCallback(
+    (slug) => (slug ? readState.checkpointsBySlug?.[slug] || null : null),
+    [readState.checkpointsBySlug]
+  );
+
   const savePreferences = (newPrefs) => {
     const merged = {
       scriptMode,
@@ -217,10 +237,14 @@ export function ReaderProvider({ children }) {
         currentAudio,
         setCurrentAudio,
         authUser: user || null,
+        isPremium: Boolean(authIsPremium),
+        updateAiQuota,
         readState,
         isPassageRead,
         isChapterRead,
         setPassagesReadState,
+        setReadingCheckpoint,
+        getReadingCheckpoint,
         hydrateServerReadState,
       }}
     >
