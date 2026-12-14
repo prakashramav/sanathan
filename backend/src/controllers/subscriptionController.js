@@ -2,62 +2,13 @@ const crypto = require('crypto');
 const config = require('../config/env');
 const { Plan, Subscription, Payment, User, AuditLog } = require('../models');
 const { successResponse, errorResponse } = require('../utils/response');
+const { PLAN_CATALOG, getPlanById, resolveUserEntitlement } = require('../utils/entitlements');
 
 const listPlans = async (req, res, next) => {
   try {
     let plans = await Plan.find({ isActive: true });
     if (!plans || plans.length === 0) {
-      // Default defined plans
-      plans = [
-        {
-          planId: 'free',
-          name: 'Sadhaka (Free)',
-          description: 'Explore authentic Sanskrit scriptures, multi-script Devanagari/Telugu/Hindi views, and core translations.',
-          priceINR: 0,
-          priceUSD: 0,
-          interval: 'free',
-          features: [
-            'Access all published public-domain scriptures',
-            'Devanagari, IAST, Telugu, Hindi & English translations',
-            'Basic verse search and suggestions',
-            'Personal bookmarks and reading progress',
-          ],
-          isPopular: false,
-        },
-        {
-          planId: 'monthly_pro',
-          name: 'Jigyasu (Monthly Pro)',
-          description: 'For dedicated spiritual practitioners, researchers, and Sanskrit scholars.',
-          priceINR: 299,
-          priceUSD: 4.99,
-          interval: 'month',
-          features: [
-            'All Free tier features',
-            'High-fidelity traditional audio recitations',
-            'Full structured reading plans & study schedules',
-            'Unlimited personal reflective notes with tagged collections',
-            'Advanced morpho-syntactic search and word-by-word padavibhaga',
-            'Ad-free uninterrupted scholarly reading',
-          ],
-          isPopular: true,
-        },
-        {
-          planId: 'annual_pro',
-          name: 'Acharya (Annual Pro)',
-          description: 'Complete scripture access, preservation patron badge, and early access to newly digitized recensions.',
-          priceINR: 2499,
-          priceUSD: 39.99,
-          interval: 'year',
-          features: [
-            'All Monthly Pro features',
-            '2 Months Free with Annual Billing',
-            'Offline reading and PDF export of critical notes',
-            'Patron of Digital Scripture Preservation recognition',
-            'Priority support for academic research inquiries',
-          ],
-          isPopular: false,
-        },
-      ];
+      plans = PLAN_CATALOG;
     }
     return successResponse(res, { plans }, 'Subscription plans retrieved.');
   } catch (error) {
@@ -67,17 +18,14 @@ const listPlans = async (req, res, next) => {
 
 const getSubscriptionStatus = async (req, res, next) => {
   try {
-    const subscription = await Subscription.findOne({
-      userId: req.user._id,
-      status: 'active',
-      currentPeriodEnd: { $gte: new Date() },
-    });
+    const entitlement = await resolveUserEntitlement(req.user);
 
     return successResponse(
       res,
       {
-        isPremium: req.user.role === 'premium_user' || req.user.role === 'admin' || req.user.role === 'super_admin' || !!subscription,
-        subscription: subscription || null,
+        isPremium: entitlement.isPro,
+        entitlement,
+        subscription: entitlement.subscription,
       },
       'User subscription status retrieved.'
     );
@@ -94,6 +42,11 @@ const createCheckoutSession = async (req, res, next) => {
       return errorResponse(res, 'Free plan does not require checkout.', 400, 'INVALID_PLAN');
     }
 
+    const plan = getPlanById(planId);
+    if (!plan || plan.interval === 'free') {
+      return errorResponse(res, 'Unsupported subscription plan selected.', 400, 'INVALID_PLAN');
+    }
+
     const orderId = `order_${gateway}_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
 
     // In production without external credentials, return mock session with clear instructions
@@ -101,12 +54,13 @@ const createCheckoutSession = async (req, res, next) => {
       res,
       {
         orderId,
-        amount: planId === 'annual_pro' ? 249900 : 29900,
+        amount: Math.round(plan.priceINR * 100),
+        amountUSD: plan.priceUSD,
         currency: 'INR',
         gateway,
         key: config.razorpay.keyId || 'rzp_test_placeholder',
         notes: {
-          planId,
+          planId: plan.planId,
           userId: req.user._id.toString(),
         },
       },
@@ -136,13 +90,18 @@ const verifyRazorpayPayment = async (req, res, next) => {
       }
     }
 
+    const resolvedPlan = getPlanById(planId || 'monthly_pro');
+    if (!resolvedPlan || resolvedPlan.interval === 'free') {
+      return errorResponse(res, 'Unsupported subscription plan selected.', 400, 'INVALID_PLAN');
+    }
+
     // Activate subscription
     const currentPeriodEnd = new Date();
-    currentPeriodEnd.setMonth(currentPeriodEnd.getMonth() + (planId === 'annual_pro' ? 12 : 1));
+    currentPeriodEnd.setMonth(currentPeriodEnd.getMonth() + (resolvedPlan.planId === 'annual_pro' ? 12 : 1));
 
     const subscription = await Subscription.create({
       userId: req.user._id,
-      planId: planId || 'monthly_pro',
+      planId: resolvedPlan.planId,
       gateway: 'razorpay',
       gatewaySubscriptionId: razorpay_payment_id || `pay_${Date.now()}`,
       status: 'active',
@@ -152,7 +111,7 @@ const verifyRazorpayPayment = async (req, res, next) => {
     await Payment.create({
       userId: req.user._id,
       subscriptionId: subscription._id,
-      amount: planId === 'annual_pro' ? 2499 : 299,
+      amount: resolvedPlan.priceINR,
       currency: 'INR',
       gateway: 'razorpay',
       paymentId: razorpay_payment_id || `pay_${Date.now()}`,
@@ -160,7 +119,9 @@ const verifyRazorpayPayment = async (req, res, next) => {
       status: 'captured',
     });
 
-    await User.findByIdAndUpdate(req.user._id, { role: 'premium_user' });
+    if (req.user.role === 'user' || req.user.role === 'guest') {
+      await User.findByIdAndUpdate(req.user._id, { role: 'premium_user' });
+    }
 
     await AuditLog.create({
       userId: req.user._id,

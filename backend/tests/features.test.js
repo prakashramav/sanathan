@@ -507,6 +507,54 @@ describe('Platform Features: Full Scripture, User Study, Admin CMS, Search & AI 
     expect(checkpointRes.body.data.progress.completedPassages).toContain(passage._id.toString());
     expect(checkpointRes.body.data.streak).toBeUndefined();
 
+    // Missing passageId without checkpointOnly must fail validation
+    const missingBody = await request(app)
+      .post('/api/v1/user/progress')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({
+        scriptureId: passage.scriptureId.toString(),
+        chapterId: passage.chapterId.toString(),
+      });
+    expect(missingBody.status).toBe(400);
+
+    // checkpointOnly saves exact position without marking unread verses completed
+    const checkpointPassage = await Passage.findOne({
+      scriptureId: { $ne: passage.scriptureId },
+    });
+    expect(checkpointPassage).not.toBeNull();
+
+    const silentCheckpointRes = await request(app)
+      .post('/api/v1/user/progress')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({
+        scriptureId: checkpointPassage.scriptureId.toString(),
+        chapterId: checkpointPassage.chapterId.toString(),
+        passageId: checkpointPassage._id.toString(),
+        checkpointOnly: true,
+      });
+    expect(silentCheckpointRes.status).toBe(200);
+    expect(silentCheckpointRes.body.data.progress.lastChapterId._id.toString()).toBe(
+      checkpointPassage.chapterId.toString()
+    );
+    expect(silentCheckpointRes.body.data.progress.lastPassageId._id.toString()).toBe(
+      checkpointPassage._id.toString()
+    );
+    expect(silentCheckpointRes.body.data.progress.completedPassages).toEqual([]);
+    expect(silentCheckpointRes.body.data.progress.completedChapters).toEqual([]);
+
+    // Switching to another chapter with no passageId in checkpointOnly clears stale lastPassageId
+    const chapterOnlyCheckpoint = await request(app)
+      .post('/api/v1/user/progress')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({
+        scriptureId: checkpointPassage.scriptureId.toString(),
+        chapterId: checkpointPassage.chapterId.toString(),
+        checkpointOnly: true,
+      });
+    expect(chapterOnlyCheckpoint.status).toBe(200);
+    expect(chapterOnlyCheckpoint.body.data.progress.lastPassageId).toBeNull();
+    expect(chapterOnlyCheckpoint.body.data.progress.completedPassages).toEqual([]);
+
     const plansRes = await request(app)
       .get('/api/v1/user/reading-plans')
       .set('Authorization', `Bearer ${userToken}`);
@@ -543,5 +591,220 @@ describe('Platform Features: Full Scripture, User Study, Admin CMS, Search & AI 
       .set('Authorization', `Bearer ${defaultUserToken}`);
     expect(badTts.status).toBe(400);
     expect(badTts.body.error.code).toBe('INVALID_TTS_TEXT');
+  });
+
+  test('Free vs Pro tier gating: plans, shloka chanting block, 3/day AI limit with rollback, and Pro unlock work end-to-end', async () => {
+    const regRes = await request(app)
+      .post('/api/v1/auth/register')
+      .send({
+        name: 'Tier Tester',
+        email: 'tiertester@example.com',
+        password: 'ValidPassword123!',
+      });
+    expect(regRes.status).toBe(201);
+    const freeToken = regRes.body.data.token;
+    expect(regRes.body.data.user.entitlement.isPro).toBe(false);
+    expect(regRes.body.data.user.entitlement.dailyAiLimit).toBe(3);
+    expect(regRes.body.data.user.entitlement.dailyAiRemaining).toBe(3);
+    expect(regRes.body.data.user.entitlement.chantAllowed).toBe(false);
+
+    // 1. Pricing catalog returns Free (₹0), Monthly Pro (₹299 / $4.99), and Annual Pro (₹2,499 / $39.99)
+    const plansRes = await request(app)
+      .get('/api/v1/subscriptions/plans')
+      .set('Authorization', `Bearer ${freeToken}`);
+    expect(plansRes.status).toBe(200);
+    const byId = Object.fromEntries(plansRes.body.data.plans.map((p) => [p.planId, p]));
+    expect(byId.free.priceINR).toBe(0);
+    expect(byId.monthly_pro.priceINR).toBe(299);
+    expect(byId.monthly_pro.priceUSD).toBe(4.99);
+    expect(byId.annual_pro.priceINR).toBe(2499);
+    expect(byId.annual_pro.priceUSD).toBe(39.99);
+
+    // 2. Free user is blocked from Vāgdhenu chanting & prewarm
+    const freeTts = await request(app)
+      .get('/api/v1/ai/tts?text=%E0%A5%90&lang=sa')
+      .set('Authorization', `Bearer ${freeToken}`);
+    expect(freeTts.status).toBe(403);
+    expect(freeTts.body.error.code).toBe('PRO_REQUIRED');
+
+    const freePrewarm = await request(app)
+      .post('/api/v1/ai/tts/prewarm')
+      .set('Authorization', `Bearer ${freeToken}`)
+      .send({ lang: 'sa', items: [{ text: 'कर्मण्येवाधिकारस्ते' }] });
+    expect(freePrewarm.status).toBe(403);
+    expect(freePrewarm.body.error.code).toBe('PRO_REQUIRED');
+
+    // 3. Free user AI translation daily limit (3 shlokas/day) + rollback on upstream 503
+    const fourPassages = await Passage.find({}).limit(4);
+    expect(fourPassages.length).toBe(4);
+
+    const originalFetch = global.fetch;
+    let simulateUpstreamFailure = false;
+    let lastForwardedTier = null;
+    try {
+      global.fetch = jest.fn(async (url, opts) => {
+        const parsedBody = opts?.body ? JSON.parse(opts.body) : {};
+        lastForwardedTier = parsedBody.tier || null;
+        if (simulateUpstreamFailure) {
+          return {
+            ok: false,
+            status: 503,
+            json: async () => ({ detail: 'Provider busy' }),
+            text: async () => 'Provider busy',
+            headers: { get: () => null },
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => 'audio/wav' },
+          arrayBuffer: async () => Buffer.from('RIFF0000WAVEfmt '),
+          json: async () => ({
+            success: true,
+            data: Array.isArray(parsedBody.items)
+              ? parsedBody.items.map((it) => ({
+                  passageId: it.passageId,
+                  translatedText: 'Clear meaning',
+                  explanation: 'Simple explanation',
+                }))
+              : {
+                  passageId: parsedBody.passageId,
+                  language: parsedBody.targetLanguage,
+                  translatedText: 'తెలుగు అర్థం',
+                  explanation: 'సరళమైన వివరణ',
+                  isAiGenerated: true,
+                },
+          }),
+        };
+      });
+
+      // Upstream error must NOT burn a daily free translation slot
+      simulateUpstreamFailure = true;
+      const errTx = await request(app)
+        .post('/api/v1/ai/translate-passage')
+        .set('Authorization', `Bearer ${freeToken}`)
+        .send({ passageId: fourPassages[0]._id.toString(), targetLanguage: 'te', forceAi: true });
+      expect(errTx.status).toBe(503);
+
+      const quotaAfterErr = await request(app)
+        .get('/api/v1/ai/quota')
+        .set('Authorization', `Bearer ${freeToken}`);
+      expect(quotaAfterErr.status).toBe(200);
+      expect(quotaAfterErr.body.data.used).toBe(0);
+      expect(quotaAfterErr.body.data.remaining).toBe(3);
+
+      // Translate 3 unique shlokas cleanly
+      simulateUpstreamFailure = false;
+      for (let i = 0; i < 3; i += 1) {
+        const res = await request(app)
+          .post('/api/v1/ai/translate-passage')
+          .set('Authorization', `Bearer ${freeToken}`)
+          .send({
+            passageId: fourPassages[i]._id.toString(),
+            chapterId: fourPassages[i].chapterId?.toString() || '',
+            targetLanguage: 'te',
+            forceAi: true,
+          });
+        expect(res.status).toBe(200);
+        expect(lastForwardedTier).toBe('free');
+        expect(res.body.data.quota.used).toBe(i + 1);
+        expect(res.body.data.quota.remaining).toBe(2 - i);
+      }
+
+      // Repeat already-unlocked shloka returns stored translation cleanly without failing or incrementing quota
+      const repeatRes = await request(app)
+        .post('/api/v1/ai/translate-passage')
+        .set('Authorization', `Bearer ${freeToken}`)
+        .send({ passageId: fourPassages[0]._id.toString(), targetLanguage: 'te', forceAi: true });
+      expect(repeatRes.status).toBe(200);
+      expect(repeatRes.body.data.cached).toBe(true);
+      expect(repeatRes.body.data.quota.remaining).toBe(0);
+
+      // GET /api/v1/ai/stored-translations returns all 3 stored shlokas cleanly across reloads
+      const storedListRes = await request(app)
+        .get(`/api/v1/ai/stored-translations?passageIds=${fourPassages.slice(0, 3).map((p) => p._id.toString()).join(',')}&targetLanguage=te`)
+        .set('Authorization', `Bearer ${freeToken}`);
+      expect(storedListRes.status).toBe(200);
+      expect(storedListRes.body.data.length).toBe(3);
+
+      const storedChapterRes = await request(app)
+        .get(`/api/v1/ai/stored-translations?chapterId=${fourPassages[0].chapterId.toString()}&targetLanguage=te`)
+        .set('Authorization', `Bearer ${freeToken}`);
+      expect(storedChapterRes.status).toBe(200);
+      expect(storedChapterRes.body.data.length).toBeGreaterThanOrEqual(1);
+
+      // 4th unique shloka is blocked until Pro upgrade
+      const fourthBlocked = await request(app)
+        .post('/api/v1/ai/translate-passage')
+        .set('Authorization', `Bearer ${freeToken}`)
+        .send({ passageId: fourPassages[3]._id.toString(), targetLanguage: 'te', forceAi: true });
+      expect(fourthBlocked.status).toBe(403);
+      expect(fourthBlocked.body.error.code).toBe('AI_DAILY_LIMIT_REACHED');
+
+      // Summary translation into English remains accessible cleanly for Free readers
+      const summaryEnRes = await request(app)
+        .post('/api/v1/ai/translate-batch')
+        .set('Authorization', `Bearer ${freeToken}`)
+        .send({
+          targetLanguage: 'en',
+          mode: 'summary',
+          forceAi: false,
+          items: [{ passageId: 'chapter-summary:ch-1', sourceText: 'आदौ मङ्गलाचरणं' }],
+        });
+      expect(summaryEnRes.status).toBe(200);
+
+      // 4. Checkout (annual_pro amount check + monthly_pro activation) unlocks Pro chanting & unlimited AI
+      const annualCheckout = await request(app)
+        .post('/api/v1/subscriptions/checkout')
+        .set('Authorization', `Bearer ${freeToken}`)
+        .send({ planId: 'annual_pro', gateway: 'razorpay' });
+      expect(annualCheckout.status).toBe(200);
+      expect(annualCheckout.body.data.amount).toBe(249900);
+      expect(annualCheckout.body.data.amountUSD).toBe(39.99);
+
+      const monthlyCheckout = await request(app)
+        .post('/api/v1/subscriptions/checkout')
+        .set('Authorization', `Bearer ${freeToken}`)
+        .send({ planId: 'monthly_pro', gateway: 'razorpay' });
+      expect(monthlyCheckout.status).toBe(200);
+      expect(monthlyCheckout.body.data.amount).toBe(29900);
+
+      const verifyRes = await request(app)
+        .post('/api/v1/subscriptions/verify/razorpay')
+        .set('Authorization', `Bearer ${freeToken}`)
+        .send({
+          razorpay_order_id: monthlyCheckout.body.data.orderId,
+          razorpay_payment_id: 'pay_test_12345',
+          razorpay_signature: 'valid_in_dev_test',
+          planId: 'monthly_pro',
+        });
+      expect(verifyRes.status).toBe(200);
+
+      const statusAfter = await request(app)
+        .get('/api/v1/subscriptions/status')
+        .set('Authorization', `Bearer ${freeToken}`);
+      expect(statusAfter.status).toBe(200);
+      expect(statusAfter.body.data.isPremium).toBe(true);
+      expect(statusAfter.body.data.entitlement.planId).toBe('monthly_pro');
+      expect(statusAfter.body.data.entitlement.chantAllowed).toBe(true);
+      expect(statusAfter.body.data.entitlement.dailyAiLimit).toBeNull();
+
+      // 4th verse translation & Vāgdhenu prewarm both succeed now with tier='pro'
+      const proFourthTx = await request(app)
+        .post('/api/v1/ai/translate-passage')
+        .set('Authorization', `Bearer ${freeToken}`)
+        .send({ passageId: fourPassages[3]._id.toString(), targetLanguage: 'te', forceAi: true });
+      expect(proFourthTx.status).toBe(200);
+      expect(lastForwardedTier).toBe('pro');
+      expect(proFourthTx.body.data.quota.isPro).toBe(true);
+
+      const proPrewarm = await request(app)
+        .post('/api/v1/ai/tts/prewarm')
+        .set('Authorization', `Bearer ${freeToken}`)
+        .send({ lang: 'sa', items: [{ text: 'कर्मण्येवाधिकारस्ते' }] });
+      expect(proPrewarm.status).toBe(200);
+    } finally {
+      global.fetch = originalFetch;
+    }
   });
 });

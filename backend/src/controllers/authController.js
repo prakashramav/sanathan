@@ -4,6 +4,7 @@ const config = require('../config/env');
 const { User, AuditLog } = require('../models');
 const { successResponse, errorResponse } = require('../utils/response');
 const { extractTokenFromRequest } = require('../middleware/authMiddleware');
+const { resolveUserEntitlement } = require('../utils/entitlements');
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -53,7 +54,21 @@ const generateToken = (user) => {
   );
 };
 
-const sendTokenResponse = (user, statusCode, res, message = 'Success') => {
+async function serializeAuthUser(user) {
+  const plain = typeof user.toJSON === 'function' ? user.toJSON() : { ...user };
+  const entitlement = await resolveUserEntitlement(user);
+  return {
+    _id: plain._id,
+    id: plain._id,
+    name: plain.name,
+    email: plain.email,
+    role: plain.role,
+    preferences: plain.preferences,
+    entitlement,
+  };
+}
+
+const sendTokenResponse = async (user, statusCode, res, message = 'Success') => {
   const token = generateToken(user);
   const maxAgeMs = parseDurationMs(config.jwtExpiresIn);
 
@@ -63,17 +78,12 @@ const sendTokenResponse = (user, statusCode, res, message = 'Success') => {
     expires: new Date(Date.now() + maxAgeMs),
   });
 
+  const userPayload = await serializeAuthUser(user);
+
   return successResponse(
     res,
     {
-      user: {
-        _id: user._id,
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        preferences: user.preferences,
-      },
+      user: userPayload,
       token,
     },
     message,
@@ -113,7 +123,7 @@ const register = async (req, res, next) => {
       ipAddress: req.ip || '',
     });
 
-    return sendTokenResponse(user, 201, res, 'Account created successfully.');
+    return await sendTokenResponse(user, 201, res, 'Account created successfully.');
   } catch (error) {
     next(error);
   }
@@ -138,7 +148,7 @@ const login = async (req, res, next) => {
       return errorResponse(res, 'This account has been deactivated.', 403, 'ACCOUNT_DEACTIVATED');
     }
 
-    return sendTokenResponse(user, 200, res, 'Signed in successfully.');
+    return await sendTokenResponse(user, 200, res, 'Signed in successfully.');
   } catch (error) {
     next(error);
   }
@@ -168,8 +178,13 @@ const logout = async (req, res) => {
   return successResponse(res, {}, 'Logged out successfully.');
 };
 
-const getMe = async (req, res) => {
-  return successResponse(res, { user: req.user }, 'Current user profile retrieved.');
+const getMe = async (req, res, next) => {
+  try {
+    const userPayload = await serializeAuthUser(req.user);
+    return successResponse(res, { user: userPayload }, 'Current user profile retrieved.');
+  } catch (error) {
+    next(error);
+  }
 };
 
 const updateProfile = async (req, res, next) => {
@@ -188,7 +203,8 @@ const updateProfile = async (req, res, next) => {
     }
 
     await user.save();
-    return successResponse(res, { user }, 'Profile updated successfully.');
+    const userPayload = await serializeAuthUser(user);
+    return successResponse(res, { user: userPayload }, 'Profile updated successfully.');
   } catch (error) {
     next(error);
   }

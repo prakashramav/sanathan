@@ -2,24 +2,29 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { BookOpen, Search, ChevronRight, AlertCircle } from 'lucide-react';
+import { BookOpen, Search, ChevronRight, AlertCircle, Clock } from 'lucide-react';
 import { api, extractApiError } from '@/services/api';
+import { useAuth } from '@/context/AuthContext';
+import { formatProgressItem } from '@/utils/dashboardHelpers';
 import OmLoader from '@/components/common/OmLoader';
 
 export default function ScriptureLibraryPage() {
+  const { user } = useAuth();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchFilter, setSearchFilter] = useState('');
   const [categories, setCategories] = useState([]);
   const [allScriptures, setAllScriptures] = useState([]);
+  const [progressItems, setProgressItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const loadLibrary = useCallback(async () => {
     setLoading(true);
     setError('');
-    const [catRes, scripRes] = await Promise.all([
+    const [catRes, scripRes, progRes] = await Promise.all([
       api.get('/categories'),
       api.get('/scriptures?limit=500'),
+      user ? api.get('/user/progress') : Promise.resolve(null),
     ]);
 
     if (!catRes.success || !scripRes.success) {
@@ -32,8 +37,13 @@ export default function ScriptureLibraryPage() {
     if (scripRes.success && Array.isArray(scripRes.data?.scriptures)) {
       setAllScriptures(scripRes.data.scriptures);
     }
+    if (progRes?.success && Array.isArray(progRes.data?.progress)) {
+      setProgressItems(progRes.data.progress.map(formatProgressItem).filter((p) => p.scriptureSlug));
+    } else if (!user) {
+      setProgressItems([]);
+    }
     setLoading(false);
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     loadLibrary();
@@ -48,6 +58,8 @@ export default function ScriptureLibraryPage() {
     return matchesCat && matchesSearch;
   });
 
+  const progressBySlug = new Map(progressItems.map((item) => [item.scriptureSlug, item]));
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10">
       <div className="max-w-3xl space-y-3">
@@ -58,6 +70,43 @@ export default function ScriptureLibraryPage() {
           Explore the authentic canon of Sanatana Dharma. Every text is presented with its critical edition details, structural recension, and verified multilingual translations.
         </p>
       </div>
+
+      {progressItems.length > 0 && (
+        <div className="p-5 rounded-2xl bg-amber-50/70 dark:bg-[#1A1816] border border-amber-200 dark:border-amber-800/70 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
+              <Clock className="w-4 h-4" />
+              <span>Continue Reading</span>
+            </div>
+            <Link href="/dashboard" className="text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline">
+              All Reading Progress
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {progressItems.slice(0, 3).map((item) => (
+              <Link
+                key={item._id || item.scriptureSlug}
+                href={item.resumeUrl}
+                className="p-4 rounded-xl bg-white dark:bg-[#141211] border border-stone-200 dark:border-stone-800 hover:border-amber-400 transition-all flex items-center justify-between gap-3 group"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="font-serif text-sm font-bold text-stone-900 dark:text-stone-100 truncate group-hover:text-amber-600 transition-colors">
+                    {item.scriptureTitle}
+                  </div>
+                  <div className="text-xs text-stone-500 truncate">
+                    Ch. {item.localChapterNumber || item.chapterNumber}
+                    {item.hasExactVerse ? ` • Verse ${item.passageNumber}` : ''}
+                    {item.percentCompleted > 0 ? ` • ${item.percentCompleted}%` : ''}
+                  </div>
+                </div>
+                <span className="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-[11px] font-semibold shrink-0">
+                  Resume
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 flex items-center justify-between gap-4 text-xs text-red-800 dark:text-red-200">
@@ -118,7 +167,9 @@ export default function ScriptureLibraryPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {filteredScriptures.map((scrip) => (
+          {filteredScriptures.map((scrip) => {
+            const prog = progressBySlug.get(scrip.slug);
+            return (
             <div
               key={scrip._id}
               className="bg-white dark:bg-[#1A1816] rounded-2xl border border-stone-200 dark:border-stone-800 p-6 flex flex-col justify-between shadow-card hover:border-amber-400 transition-all group"
@@ -142,24 +193,54 @@ export default function ScriptureLibraryPage() {
                   {scrip.description}
                 </p>
 
+                {prog && (
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                    <Clock className="w-3 h-3" />
+                    <span>
+                      Left off: Ch. {prog.localChapterNumber || prog.chapterNumber}
+                      {prog.hasExactVerse ? ` • Verse ${prog.passageNumber}` : ''}
+                    </span>
+                  </div>
+                )}
+
                 <div className="pt-2 border-t border-stone-100 dark:border-stone-800/80 flex items-center justify-between text-xs text-stone-500">
                   <span>Author: {scrip.traditionalAuthor}</span>
                   <span>{scrip.totalChapters} Chapters</span>
                 </div>
               </div>
 
-              <div className="pt-6">
-                <Link
-                  href={`/scriptures/${scrip.slug}`}
-                  className="w-full py-2.5 rounded-xl bg-amber-50 dark:bg-stone-800/80 text-amber-800 dark:text-amber-300 hover:bg-amber-600 hover:text-white transition-colors text-xs font-semibold flex items-center justify-center gap-1.5"
-                >
-                  <BookOpen className="w-4 h-4" />
-                  <span>Open Scripture Details</span>
-                  <ChevronRight className="w-3.5 h-3.5 ml-auto" />
-                </Link>
+              <div className="pt-6 space-y-2">
+                {prog ? (
+                  <>
+                    <Link
+                      href={prog.resumeUrl}
+                      className="w-full py-2.5 rounded-xl bg-amber-600 text-white hover:bg-amber-700 transition-colors text-xs font-semibold flex items-center justify-center gap-1.5"
+                    >
+                      <Clock className="w-4 h-4" />
+                      <span>Continue Reading</span>
+                      <ChevronRight className="w-3.5 h-3.5 ml-auto" />
+                    </Link>
+                    <Link
+                      href={`/scriptures/${scrip.slug}`}
+                      className="block text-center text-[11px] font-medium text-stone-500 hover:text-amber-600 transition-colors"
+                    >
+                      View All Chapters
+                    </Link>
+                  </>
+                ) : (
+                  <Link
+                    href={`/scriptures/${scrip.slug}`}
+                    className="w-full py-2.5 rounded-xl bg-amber-50 dark:bg-stone-800/80 text-amber-800 dark:text-amber-300 hover:bg-amber-600 hover:text-white transition-colors text-xs font-semibold flex items-center justify-center gap-1.5"
+                  >
+                    <BookOpen className="w-4 h-4" />
+                    <span>Open Scripture Details</span>
+                    <ChevronRight className="w-3.5 h-3.5 ml-auto" />
+                  </Link>
+                )}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

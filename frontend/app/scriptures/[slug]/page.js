@@ -2,11 +2,11 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import { BookOpen, Layers, ShieldCheck, ChevronRight, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { BookOpen, Layers, ShieldCheck, ChevronRight, AlertCircle, CheckCircle2, Clock } from 'lucide-react';
 import { api, extractApiError } from '@/services/api';
 import { getEpicUnitLabels } from '@/utils/scriptureLabels';
 import { useOptionalReader } from '@/context/ReaderContext';
-import { loadLocalReadState } from '@/utils/readingProgress';
+import { buildResumeUrl, loadLocalReadState } from '@/utils/readingProgress';
 import OmLoader from '@/components/common/OmLoader';
 
 const SUMMARY_TARGET_LANGUAGE = 'en';
@@ -36,6 +36,7 @@ export default function ScriptureDetailPage({ params }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [fallbackChaptersRead, setFallbackChaptersRead] = useState([]);
+  const [fallbackCheckpoint, setFallbackCheckpoint] = useState(null);
   const [localSummaryMap, setLocalSummaryMap] = useState({});
   const [visibleBatchIds, setVisibleBatchIds] = useState([]);
   const [summaryQueueSeq, setSummaryQueueSeq] = useState(0);
@@ -48,6 +49,7 @@ export default function ScriptureDetailPage({ params }) {
     if (!reader) {
       const local = loadLocalReadState(null);
       setFallbackChaptersRead(local.chaptersBySlug?.[slug] || []);
+      setFallbackCheckpoint(local.checkpointsBySlug?.[slug] || null);
     }
   }, [reader, slug]);
 
@@ -289,6 +291,29 @@ export default function ScriptureDetailPage({ params }) {
   const completedChapterNums = new Set(
     reader ? reader.readState?.chaptersBySlug?.[slug] || [] : fallbackChaptersRead
   );
+  const activeCheckpoint = reader?.getReadingCheckpoint
+    ? reader.getReadingCheckpoint(slug)
+    : fallbackCheckpoint;
+  const checkpointChapter = activeCheckpoint
+    ? chapters.find((ch) => Number(ch.chapterNumber) === Number(activeCheckpoint.chapterNumber))
+    : null;
+  const checkpointSection = checkpointChapter?.sectionId
+    ? sectionById.get(checkpointChapter.sectionId)
+    : checkpointChapter
+    ? sections.find((s) => s.sectionNumber === checkpointChapter.sectionNumber)
+    : null;
+  const cpLabels = getEpicUnitLabels(
+    checkpointSection?.sectionType || sections[0]?.sectionType,
+    scripture.slug
+  );
+  const cpDisplayUnitNum =
+    activeCheckpoint?.localChapterNumber ||
+    checkpointChapter?.localChapterNumber ||
+    activeCheckpoint?.chapterNumber ||
+    firstChapterNum;
+  const resumeHref = activeCheckpoint
+    ? buildResumeUrl(scripture.slug, activeCheckpoint.chapterNumber, activeCheckpoint.passageNumber)
+    : buildResumeUrl(scripture.slug, firstChapterNum, 0);
 
   return (
     <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8 sm:space-y-12">
@@ -337,14 +362,37 @@ export default function ScriptureDetailPage({ params }) {
             </div>
           </div>
 
-          <div className="w-full md:w-auto shrink-0">
-            <Link
-              href={`/scriptures/${scripture.slug}/chapter/${firstChapterNum}`}
-              className="w-full md:w-auto px-6 sm:px-8 py-3.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm shadow-md transition-all flex items-center justify-center gap-2"
-            >
-              <BookOpen className="w-4 h-4" />
-              <span>Start Reading ({sections.length > 0 ? `${topLabels.unitSingular} ${firstLocalNum}` : `Chapter ${firstChapterNum}`})</span>
-            </Link>
+          <div className="w-full md:w-auto shrink-0 flex flex-col items-stretch md:items-end gap-2">
+            {activeCheckpoint ? (
+              <>
+                <Link
+                  href={resumeHref}
+                  className="w-full md:w-auto px-6 sm:px-8 py-3.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm shadow-md transition-all flex items-center justify-center gap-2"
+                >
+                  <Clock className="w-4 h-4 shrink-0" />
+                  <span>
+                    Continue Reading ({cpLabels.unitShort} {cpDisplayUnitNum}
+                    {activeCheckpoint.passageNumber > 0 ? ` • Verse ${activeCheckpoint.passageNumber}` : ''})
+                  </span>
+                </Link>
+                {(activeCheckpoint.chapterNumber !== firstChapterNum || activeCheckpoint.passageNumber > 1) && (
+                  <Link
+                    href={`/scriptures/${scripture.slug}/chapter/${firstChapterNum}`}
+                    className="text-xs font-medium text-stone-500 hover:text-amber-600 transition-colors text-center md:text-right"
+                  >
+                    Or start from {topLabels.unitSingular} {firstLocalNum}
+                  </Link>
+                )}
+              </>
+            ) : (
+              <Link
+                href={`/scriptures/${scripture.slug}/chapter/${firstChapterNum}`}
+                className="w-full md:w-auto px-6 sm:px-8 py-3.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm shadow-md transition-all flex items-center justify-center gap-2"
+              >
+                <BookOpen className="w-4 h-4" />
+                <span>Start Reading ({sections.length > 0 ? `${topLabels.unitSingular} ${firstLocalNum}` : `Chapter ${firstChapterNum}`})</span>
+              </Link>
+            )}
           </div>
         </div>
 
@@ -409,6 +457,11 @@ export default function ScriptureDetailPage({ params }) {
             const chapterLabels = getEpicUnitLabels(sec?.sectionType || sections[0]?.sectionType, scripture.slug);
             const badgeNum = ch.localChapterNumber || ch.chapterNumber;
             const isChapterDone = completedChapterNums.has(Number(ch.chapterNumber));
+            const isLastReadChapter =
+              Boolean(activeCheckpoint) && Number(ch.chapterNumber) === Number(activeCheckpoint.chapterNumber);
+            const chapterHref = isLastReadChapter
+              ? buildResumeUrl(scripture.slug, ch.chapterNumber, activeCheckpoint.passageNumber)
+              : `/scriptures/${scripture.slug}/chapter/${ch.chapterNumber}`;
             const rawSummary = ch.summary || '';
             const srcLang = detectSummarySourceLang(rawSummary);
             const localizedSummaryEntry =
@@ -425,9 +478,11 @@ export default function ScriptureDetailPage({ params }) {
             <Link
               key={ch._id}
               data-summary-ch-id={ch._id}
-              href={`/scriptures/${scripture.slug}/chapter/${ch.chapterNumber}`}
+              href={chapterHref}
               className={`p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#1A1816] border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 shadow-subtle hover:shadow-card group ${
-                isChapterDone
+                isLastReadChapter
+                  ? 'border-amber-400 dark:border-amber-600 ring-1 ring-amber-400/40'
+                  : isChapterDone
                   ? 'border-emerald-300/80 dark:border-emerald-800/70 hover:border-emerald-500'
                   : 'border-stone-200 dark:border-stone-800 hover:border-amber-400'
               }`}
@@ -454,6 +509,14 @@ export default function ScriptureDetailPage({ params }) {
                   {ch.sanskritTitle && (
                     <span className="font-sanskrit text-amber-700 dark:text-amber-400 text-sm hidden sm:inline-block">
                       {ch.sanskritTitle}
+                    </span>
+                  )}
+                  {isLastReadChapter && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold">
+                      <Clock className="w-3 h-3" />
+                      <span>
+                        Continue Here{activeCheckpoint.passageNumber > 0 ? ` • Verse ${activeCheckpoint.passageNumber}` : ''}
+                      </span>
                     </span>
                   )}
                   {isChapterDone && (

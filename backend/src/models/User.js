@@ -75,6 +75,21 @@ const userSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    aiTranslationUsage: {
+      dateKey: {
+        type: String,
+        default: '',
+      },
+      count: {
+        type: Number,
+        default: 0,
+        min: 0,
+      },
+      verseKeys: {
+        type: [String],
+        default: [],
+      },
+    },
   },
   {
     timestamps: true,
@@ -88,6 +103,9 @@ userSchema.methods.toJSON = function () {
   delete obj.resetPasswordToken;
   delete obj.resetPasswordExpires;
   delete obj.tokenVersion;
+  if (obj.aiTranslationUsage) {
+    delete obj.aiTranslationUsage.verseKeys;
+  }
   return obj;
 };
 

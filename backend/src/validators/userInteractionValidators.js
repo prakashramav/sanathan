@@ -52,14 +52,16 @@ const updateProgressSchema = z
     passageIds: z.array(objectIdString).min(1).max(500).optional(),
     completed: z.boolean().optional().default(true),
     markChapterComplete: z.boolean().optional(),
+    checkpointOnly: z.boolean().optional().default(false),
     percentCompleted: z.number().min(0).max(100).optional(),
   })
   .refine(
     (data) =>
       Boolean(data.passageId) ||
       (Array.isArray(data.passageIds) && data.passageIds.length > 0) ||
-      data.markChapterComplete !== undefined,
-    { message: 'passageId, passageIds, or markChapterComplete is required' }
+      data.markChapterComplete !== undefined ||
+      data.checkpointOnly === true,
+    { message: 'passageId, passageIds, markChapterComplete, or checkpointOnly is required' }
   );
 
 module.exports = {

@@ -4,9 +4,13 @@ const isProduction = process.env.NODE_ENV === 'production';
 
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: isProduction ? 300 : 1500, // Keep public API bounded without throttling dev sessions
-  // Authenticated admin/editorial routes use adminLimiter; /auth uses authLimiter or stateless getMe checks
-  skip: (req) => req.path.startsWith('/admin') || req.path.startsWith('/auth'),
+  max: isProduction ? 1000 : 5000, // Generous reading & chapter browsing cap
+  // Dedicated /admin, /auth, /ai, and /search limiters govern their own routes without double-counting
+  skip: (req) =>
+    req.path.startsWith('/admin') ||
+    req.path.startsWith('/auth') ||
+    req.path.startsWith('/ai') ||
+    req.path.startsWith('/search'),
   standardHeaders: true,
   legacyHeaders: false,
   message: {

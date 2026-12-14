@@ -199,4 +199,111 @@ describe('Mark as Read Tracking Across Chapter Reader and Scripture Overview', (
     expect(await screen.findByText('Completed')).toBeInTheDocument();
     expect(screen.getByText(/1 \/ 2 Chapters Read/i)).toBeInTheDocument();
   });
+
+  test('surfaces Continue Reading checkpoint to exact chapter and verse and saves silent scroll checkpoint without faking completion', async () => {
+    useAuth.mockReturnValue({
+      user: { _id: 'u-cp-1', name: 'Arjun', role: 'premium_user', preferences: {} },
+      isPremium: true,
+    });
+
+    api.get.mockImplementation((url) => {
+      if (url === '/scriptures/bhagavad-gita') {
+        return Promise.resolve({
+          ...BG_SCRIPTURE_RESPONSE,
+          data: {
+            ...BG_SCRIPTURE_RESPONSE.data,
+            chapters: [
+              BG_SCRIPTURE_RESPONSE.data.chapters[0],
+              {
+                ...BG_SCRIPTURE_RESPONSE.data.chapters[1],
+                passages: [
+                  {
+                    _id: 'p-2-1',
+                    passageNumber: 1,
+                    displayReference: 'BG 2.1',
+                    sanskritText: 'संजय उवाच ।',
+                    translations: [],
+                    wordByWordMeaning: [],
+                    commentaries: [],
+                  },
+                  {
+                    _id: 'p-2-2',
+                    passageNumber: 2,
+                    displayReference: 'BG 2.2',
+                    sanskritText: 'श्रीभगवानुवाच ।',
+                    translations: [],
+                    wordByWordMeaning: [],
+                    commentaries: [],
+                  },
+                ],
+              },
+            ],
+          },
+        });
+      }
+      if (url === '/user/progress') {
+        return Promise.resolve({
+          success: true,
+          data: {
+            progress: [
+              {
+                scriptureId: { _id: 'sc-bg', slug: 'bhagavad-gita' },
+                lastChapterId: { _id: 'ch-2', chapterNumber: 2, title: 'Sankhya Yoga' },
+                lastPassageId: { _id: 'p-2-2', passageNumber: 2, displayReference: 'BG 2.2' },
+                completedPassages: [],
+                completedChapters: [],
+              },
+            ],
+          },
+        });
+      }
+      return Promise.resolve({ success: false });
+    });
+    api.post.mockResolvedValue({ success: true, data: { progress: {} } });
+
+    const scrollSpy = jest.fn();
+    Element.prototype.scrollIntoView = scrollSpy;
+    window.history.replaceState({}, '', '/scriptures/bhagavad-gita/chapter/2#verse-2');
+
+    const { unmount } = render(
+      <ReaderProvider>
+        <ScriptureDetailPage params={{ slug: 'bhagavad-gita' }} />
+      </ReaderProvider>
+    );
+
+    const continueCta = await screen.findByRole('link', { name: /Continue Reading \(Ch\. 2 • Verse 2\)/i });
+    expect(continueCta).toHaveAttribute('href', '/scriptures/bhagavad-gita/chapter/2#verse-2');
+    expect(screen.getByText('Continue Here • Verse 2')).toBeInTheDocument();
+    unmount();
+
+    const { container } = render(
+      <ReaderProvider>
+        <ChapterReaderPage params={{ slug: 'bhagavad-gita', chapterNum: '2' }} />
+      </ReaderProvider>
+    );
+
+    expect(await screen.findByText('0/2 verses read')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(scrollSpy).toHaveBeenCalled();
+    });
+
+    // Simulate clicking Speak Shloka on verse 1 inside chapter reader to trigger silent checkpointOnly sync
+    const speakButtons = container.querySelectorAll('button[title="Chant Sanskrit Shloka via Vāgdhenu"]');
+    fireEvent.click(speakButtons[0]);
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith(
+        '/user/progress',
+        {
+          scriptureId: 'sc-bg',
+          chapterId: 'ch-2',
+          passageId: 'p-2-1',
+          checkpointOnly: true,
+        },
+        undefined
+      );
+    });
+    expect(screen.getByText('0/2 verses read')).toBeInTheDocument();
+    window.history.replaceState({}, '', '/');
+  });
 });

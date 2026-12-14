@@ -8,11 +8,14 @@ import {
   ArrowLeft,
   ShieldCheck,
   AlertCircle,
-  CheckCircle2
+  CheckCircle2,
+  Sparkles,
+  Lock,
 } from 'lucide-react';
 import TypographyControls from '@/components/reader/TypographyControls';
 import VerseCard from '@/components/reader/VerseCard';
 import { useOptionalReader } from '@/context/ReaderContext';
+import { deriveAuthFlags } from '@/utils/authHelpers';
 import { api, extractApiError } from '@/services/api';
 import { getEpicUnitLabels } from '@/utils/scriptureLabels';
 import { tryLoadStaticTranslations } from '@/utils/staticCorpus';
@@ -24,12 +27,26 @@ export default function ChapterReaderPage({ params }) {
   const { slug, chapterNum } = params;
   const currentChapterNum = parseInt(chapterNum || '1', 10);
   const reader = useOptionalReader();
+  const authUser = reader?.authUser || null;
+  const authUserId = authUser?._id || authUser?.id || authUser?.email || '';
+  const isProUser = Boolean(reader?.isPremium || deriveAuthFlags(authUser).isPremium);
+  const updateAiQuota = reader?.updateAiQuota;
+  const updateAiQuotaRef = useRef(updateAiQuota);
+  updateAiQuotaRef.current = updateAiQuota;
+  const remainingDailyAi = !isProUser ? (authUser?.entitlement?.dailyAiRemaining ?? 3) : null;
+  const setReadingCheckpoint = reader?.setReadingCheckpoint;
+  const getReadingCheckpoint = reader?.getReadingCheckpoint;
   const activeAiLang = reader?.aiTargetLanguage || '';
   const cacheAiTranslationsBatch = reader?.cacheAiTranslationsBatch;
   const setBatchTranslatingLang = reader?.setBatchTranslatingLang;
   const aiTranslationsRef = useRef(reader?.aiTranslations || {});
   aiTranslationsRef.current = reader?.aiTranslations || {};
+  const authUserRef = useRef(authUser);
+  authUserRef.current = authUser;
+  const getReadingCheckpointRef = useRef(getReadingCheckpoint);
+  getReadingCheckpointRef.current = getReadingCheckpoint;
   const lastPrefetchKeyRef = useRef('');
+  const lastStoredHydrateKeyRef = useRef('');
 
   const [scripture, setScripture] = useState(null);
   const [sections, setSections] = useState([]);
@@ -39,8 +56,19 @@ export default function ChapterReaderPage({ params }) {
   const [editions, setEditions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [fallbackReadState, setFallbackReadState] = useState({ passages: [], chaptersBySlug: {} });
+  const [fallbackReadState, setFallbackReadState] = useState({ passages: [], chaptersBySlug: {}, checkpointsBySlug: {} });
+  const [resumedVerseNum, setResumedVerseNum] = useState(null);
+  const [batchFailedNotice, setBatchFailedNotice] = useState('');
+  const [batchRetrySeq, setBatchRetrySeq] = useState(0);
   const hydratedProgressSlugRef = useRef('');
+  const activeCheckpointRef = useRef(null);
+  const lastSavedSigRef = useRef('');
+  const pendingSaveTimerRef = useRef(null);
+  const dwellSaveTimerRef = useRef(null);
+  const dirtyScrollRef = useRef(false);
+  const userScrolledRef = useRef(false);
+  const scrollSettleUntilRef = useRef(0);
+  const restoredHashKeyRef = useRef('');
 
   useEffect(() => {
     if (!reader) {
@@ -88,9 +116,9 @@ export default function ChapterReaderPage({ params }) {
     loadLiveChapter();
   }, [loadLiveChapter]);
 
-  // Pre-warm chapter Sanskrit opening chunks in idle GPU worker + preload top chunk into browser RAM
+  // Pre-warm chapter Sanskrit opening chunks ONLY for Pro users (Vāgdhenu chanting requires Pro)
   useEffect(() => {
-    if (loading || !reader?.authUser || !Array.isArray(passages) || passages.length === 0) return undefined;
+    if (loading || !authUserId || !isProUser || !Array.isArray(passages) || passages.length === 0) return undefined;
     prewarmChapterChants(passages, `${slug}:${currentChapterNum}`);
     const first = passages[0];
     const firstText = first?.sanskritText || first?.transliteration;
@@ -101,15 +129,14 @@ export default function ChapterReaderPage({ params }) {
       }
     }
     return undefined;
-  }, [loading, reader?.authUser, passages, slug, currentChapterNum]);
+  }, [loading, authUserId, isProUser, passages, slug, currentChapterNum]);
 
   // Hydrate server reading progress when an authenticated reader opens a scripture
   useEffect(() => {
-    const authUser = reader?.authUser;
     const hydrateFn = reader?.hydrateServerReadState;
-    if (!authUser || !hydrateFn || chapters.length === 0) return;
+    if (!authUserId || !hydrateFn || chapters.length === 0) return;
 
-    const hydrationKey = `${authUser._id || authUser.id || authUser.email}:${slug}`;
+    const hydrationKey = `${authUserId}:${slug}`;
     if (hydratedProgressSlugRef.current === hydrationKey) return;
     hydratedProgressSlugRef.current = hydrationKey;
 
@@ -122,12 +149,13 @@ export default function ChapterReaderPage({ params }) {
     return () => {
       cancelled = true;
     };
-  }, [reader?.authUser, reader?.hydrateServerReadState, slug, chapters]);
+  }, [authUserId, reader?.hydrateServerReadState, slug, chapters]);
 
-  // Bulk-translate chapter shlokas in fast chunks whenever a target language is active
+  // Bulk-translate chapter shlokas automatically for Pro readers; Free readers choose up to 3 shlokas/day manually
   useEffect(() => {
     if (
       loading ||
+      !isProUser ||
       !activeAiLang ||
       !Array.isArray(passages) ||
       passages.length === 0 ||
@@ -138,7 +166,7 @@ export default function ChapterReaderPage({ params }) {
 
     const firstId = passages[0]?._id || passages[0]?.displayReference || '';
     const batchKey = `${slug}:${currentChapterNum}:${activeAiLang}:${passages.length}:${firstId}`;
-    if (lastPrefetchKeyRef.current === batchKey) return undefined;
+    if (lastPrefetchKeyRef.current === batchKey && batchRetrySeq === 0) return undefined;
 
     const currentCache = aiTranslationsRef.current || {};
     const uncached = passages.filter((p) => {
@@ -147,11 +175,13 @@ export default function ChapterReaderPage({ params }) {
     });
     if (uncached.length === 0) {
       lastPrefetchKeyRef.current = batchKey;
+      setBatchFailedNotice('');
       return undefined;
     }
 
     let cancelled = false;
     setBatchTranslatingLang?.(activeAiLang);
+    setBatchFailedNotice('');
 
     const buildPayloadItems = (slice) =>
       slice.map((p) => {
@@ -169,12 +199,15 @@ export default function ChapterReaderPage({ params }) {
 
     const runBatchSlice = async (slice) => {
       const payload = { targetLanguage: activeAiLang, forceAi: true, items: buildPayloadItems(slice) };
-      let res = await api.post('/ai/translate-batch', payload, { timeoutMs: 45000 });
+      let res = await api.post('/ai/translate-batch', payload, { timeoutMs: 65000 });
       if (!cancelled && !res.success && (res.status === 503 || res.status === 429)) {
         await new Promise((r) => setTimeout(r, 1500));
         if (!cancelled) {
-          res = await api.post('/ai/translate-batch', payload, { timeoutMs: 45000 });
+          res = await api.post('/ai/translate-batch', payload, { timeoutMs: 65000 });
         }
+      }
+      if (res?.quota) {
+        updateAiQuota?.(res.quota);
       }
       return res;
     };
@@ -207,8 +240,8 @@ export default function ChapterReaderPage({ params }) {
         }
 
         let allOk = firstOk;
-        for (let idx = 6; idx < remaining.length && !cancelled; idx += 12) {
-          const chunk = remaining.slice(idx, idx + 12);
+        for (let idx = 6; idx < remaining.length && !cancelled; idx += 8) {
+          const chunk = remaining.slice(idx, idx + 8);
           const chunkRes = await runBatchSlice(chunk);
           if (!cancelled && chunkRes.success && Array.isArray(chunkRes.data) && chunkRes.data.length > 0) {
             cacheAiTranslationsBatch(activeAiLang, chunkRes.data);
@@ -217,11 +250,17 @@ export default function ChapterReaderPage({ params }) {
           }
         }
 
-        if (!cancelled && allOk) {
-          lastPrefetchKeyRef.current = batchKey;
+        if (!cancelled) {
+          if (allOk) {
+            lastPrefetchKeyRef.current = batchKey;
+            setBatchFailedNotice('');
+          } else {
+            setBatchFailedNotice('Some verses are still queued for translation.');
+          }
         }
       } catch (err) {
         if (!cancelled) {
+          setBatchFailedNotice('Translation paused temporarily. Retry to complete remaining verses.');
           console.warn('Chapter batch translation prefetch notice:', err);
         }
       } finally {
@@ -236,7 +275,297 @@ export default function ChapterReaderPage({ params }) {
       clearTimeout(timerId);
       setBatchTranslatingLang?.('');
     };
-  }, [loading, activeAiLang, passages, slug, currentChapterNum, cacheAiTranslationsBatch, setBatchTranslatingLang]);
+  }, [loading, isProUser, activeAiLang, passages, slug, currentChapterNum, batchRetrySeq, cacheAiTranslationsBatch, setBatchTranslatingLang, updateAiQuota]);
+
+  // Restore any previously generated & stored translations for Free readers on open/refresh without using daily quota
+  useEffect(() => {
+    if (
+      loading ||
+      !authUserId ||
+      isProUser ||
+      !activeAiLang ||
+      !currentChapter?._id ||
+      !Array.isArray(passages) ||
+      passages.length === 0 ||
+      !cacheAiTranslationsBatch
+    ) {
+      return undefined;
+    }
+
+    const hydrateKey = `${authUserId}:${currentChapter._id}:${activeAiLang}`;
+    if (lastStoredHydrateKeyRef.current === hydrateKey) {
+      return undefined;
+    }
+
+    let cancelled = false;
+    api
+      .get(
+        `/ai/stored-translations?chapterId=${encodeURIComponent(currentChapter._id)}&targetLanguage=${encodeURIComponent(activeAiLang)}`
+      )
+      .then((res) => {
+        if (cancelled) return;
+        if (res?.success) {
+          lastStoredHydrateKeyRef.current = hydrateKey;
+          if (Array.isArray(res.data) && res.data.length > 0) {
+            cacheAiTranslationsBatch(activeAiLang, res.data);
+          }
+          if (res?.meta?.quota) {
+            updateAiQuotaRef.current?.(res.meta.quota);
+          }
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, authUserId, isProUser, activeAiLang, currentChapter?._id, passages.length, cacheAiTranslationsBatch]);
+
+  const makeCheckpointForPassage = useCallback(
+    (targetPassage = null) => {
+      if (!scripture?._id || !currentChapter?._id) return null;
+      return {
+        slug,
+        scriptureId: scripture._id,
+        scriptureTitle: scripture.title || scripture.transliteratedTitle || '',
+        chapterId: currentChapter._id,
+        chapterNumber: currentChapter.chapterNumber || currentChapterNum,
+        localChapterNumber: currentChapter.localChapterNumber || null,
+        sectionNumber: currentChapter.sectionNumber ?? null,
+        chapterTitle: currentChapter.title || '',
+        passageId: targetPassage?._id ? String(targetPassage._id) : '',
+        passageNumber: targetPassage?.passageNumber ? Number(targetPassage.passageNumber) : 0,
+        displayReference: targetPassage?.displayReference || '',
+        lastReadAt: new Date().toISOString(),
+      };
+    },
+    [scripture?._id, scripture?.title, scripture?.transliteratedTitle, currentChapter, slug, currentChapterNum]
+  );
+
+  const commitCheckpoint = useCallback(
+    (cp, { keepalive = false } = {}) => {
+      if (!cp?.scriptureId || !cp?.chapterId) return;
+      const sig = `${cp.chapterId}:${cp.passageId || 'none'}`;
+      if (lastSavedSigRef.current === sig) {
+        dirtyScrollRef.current = false;
+        return;
+      }
+      lastSavedSigRef.current = sig;
+      dirtyScrollRef.current = false;
+      setReadingCheckpoint?.(cp.slug, cp);
+
+      if (!authUserRef.current) return;
+      api.post(
+        '/user/progress',
+        {
+          scriptureId: cp.scriptureId,
+          chapterId: cp.chapterId,
+          ...(cp.passageId ? { passageId: cp.passageId } : {}),
+          checkpointOnly: true,
+        },
+        keepalive ? { keepalive: true } : undefined
+      );
+    },
+    [setReadingCheckpoint]
+  );
+
+  // Restore exact #verse-N scroll target once chapter passages finish async loading
+  useEffect(() => {
+    if (loading || !currentChapter?._id || !Array.isArray(passages) || passages.length === 0) {
+      return undefined;
+    }
+    const rawHash = typeof window !== 'undefined' ? window.location.hash || '' : '';
+    const match = rawHash.match(/^#verse-(\d+)$/i);
+    if (!match) return undefined;
+
+    const verseNum = parseInt(match[1], 10);
+    const hashKey = `${slug}:${currentChapterNum}:${verseNum}`;
+    if (restoredHashKeyRef.current === hashKey) return undefined;
+    restoredHashKeyRef.current = hashKey;
+
+    const targetPassage = passages.find((p) => Number(p.passageNumber) === verseNum);
+    if (!targetPassage) return undefined;
+
+    const cp = makeCheckpointForPassage(targetPassage);
+    if (cp) {
+      activeCheckpointRef.current = cp;
+      const existingCp = getReadingCheckpointRef.current?.(slug);
+      if (
+        existingCp &&
+        existingCp.chapterId === cp.chapterId &&
+        existingCp.passageId === cp.passageId
+      ) {
+        lastSavedSigRef.current = `${cp.chapterId}:${cp.passageId || 'none'}`;
+      }
+      setReadingCheckpoint?.(slug, cp);
+    }
+
+    scrollSettleUntilRef.current = Date.now() + 850;
+    setResumedVerseNum(verseNum);
+
+    const rafId =
+      typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function'
+        ? window.requestAnimationFrame(() => {
+            const el = document.getElementById(`verse-${verseNum}`);
+            if (el && typeof el.scrollIntoView === 'function') {
+              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          })
+        : null;
+
+    const clearHighlightTimer = setTimeout(() => {
+      setResumedVerseNum((curr) => (curr === verseNum ? null : curr));
+    }, 3500);
+
+    return () => {
+      if (rafId !== null && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(rafId);
+      }
+      clearTimeout(clearHighlightTimer);
+    };
+  }, [loading, currentChapter?._id, passages, slug, currentChapterNum, makeCheckpointForPassage, setReadingCheckpoint]);
+
+  // Track exact reading checkpoint silently via scroll intersection, dwell, and pagehide flush
+  useEffect(() => {
+    if (loading || !scripture?._id || !currentChapter?._id) return undefined;
+
+    userScrolledRef.current = false;
+    dirtyScrollRef.current = false;
+
+    const hasVerseHash =
+      typeof window !== 'undefined' && /^#verse-\d+$/i.test(window.location.hash || '');
+    if (!hasVerseHash || !activeCheckpointRef.current || activeCheckpointRef.current.chapterId !== currentChapter._id) {
+      activeCheckpointRef.current = makeCheckpointForPassage(passages[0] || null);
+    }
+
+    const passagesById = new Map(
+      (Array.isArray(passages) ? passages : []).filter((p) => p?._id).map((p) => [String(p._id), p])
+    );
+
+    const scheduleDebouncedCheckpoint = (cp) => {
+      if (!cp) return;
+      const sig = `${cp.chapterId}:${cp.passageId || 'none'}`;
+      if (sig === lastSavedSigRef.current) {
+        dirtyScrollRef.current = false;
+        return;
+      }
+      activeCheckpointRef.current = cp;
+      dirtyScrollRef.current = true;
+      setReadingCheckpoint?.(slug, cp);
+
+      if (pendingSaveTimerRef.current) clearTimeout(pendingSaveTimerRef.current);
+      pendingSaveTimerRef.current = setTimeout(() => {
+        pendingSaveTimerRef.current = null;
+        commitCheckpoint(activeCheckpointRef.current);
+      }, 1200);
+    };
+
+    dwellSaveTimerRef.current = setTimeout(() => {
+      dwellSaveTimerRef.current = null;
+      const cp = activeCheckpointRef.current;
+      if (!cp) return;
+      const existingCp = getReadingCheckpointRef.current?.(slug);
+      const existingSig = existingCp?.chapterId ? `${existingCp.chapterId}:${existingCp.passageId || 'none'}` : '';
+      const targetSig = `${cp.chapterId}:${cp.passageId || 'none'}`;
+      if (existingSig === targetSig) {
+        lastSavedSigRef.current = targetSig;
+        return;
+      }
+      commitCheckpoint(cp);
+    }, 1500);
+
+    const onScroll = () => {
+      if (Date.now() < scrollSettleUntilRef.current) return;
+      userScrolledRef.current = true;
+    };
+
+    const flushDirty = () => {
+      if (dirtyScrollRef.current && activeCheckpointRef.current) {
+        if (pendingSaveTimerRef.current) {
+          clearTimeout(pendingSaveTimerRef.current);
+          pendingSaveTimerRef.current = null;
+        }
+        commitCheckpoint(activeCheckpointRef.current, { keepalive: true });
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        flushDirty();
+      }
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('scroll', onScroll, { passive: true });
+      window.addEventListener('pagehide', flushDirty);
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+
+    let obs = null;
+    if (typeof window !== 'undefined' && typeof IntersectionObserver !== 'undefined' && passagesById.size > 0) {
+      obs = new IntersectionObserver(
+        (entries) => {
+          if (!userScrolledRef.current || Date.now() < scrollSettleUntilRef.current) return;
+          const intersecting = entries.filter((entry) => entry?.isIntersecting && entry?.target?.getAttribute);
+          if (intersecting.length === 0) return;
+
+          let bestEntry = null;
+          let bestScore = Infinity;
+          for (const entry of intersecting) {
+            const rect = entry.boundingClientRect || entry.target.getBoundingClientRect?.();
+            const top = rect ? rect.top : 0;
+            const score = top >= 48 ? top : Math.abs(top) + 400;
+            if (score < bestScore) {
+              bestScore = score;
+              bestEntry = entry;
+            }
+          }
+          const pid = bestEntry?.target?.getAttribute('data-passage-id');
+          if (!pid) return;
+          const matched = passagesById.get(String(pid));
+          if (!matched) return;
+          scheduleDebouncedCheckpoint(makeCheckpointForPassage(matched));
+        },
+        { threshold: [0.15, 0.5] }
+      );
+      document.querySelectorAll('[data-passage-id]').forEach((el) => obs.observe(el));
+    }
+
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('scroll', onScroll);
+        window.removeEventListener('pagehide', flushDirty);
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      obs?.disconnect();
+      if (dwellSaveTimerRef.current) {
+        clearTimeout(dwellSaveTimerRef.current);
+        dwellSaveTimerRef.current = null;
+      }
+      if (pendingSaveTimerRef.current) {
+        clearTimeout(pendingSaveTimerRef.current);
+        pendingSaveTimerRef.current = null;
+      }
+      flushDirty();
+    };
+  }, [loading, scripture?._id, currentChapter?._id, passages, slug, makeCheckpointForPassage, setReadingCheckpoint, commitCheckpoint]);
+
+  const handleEngageVerse = useCallback(
+    (targetPassage) => {
+      const cp = makeCheckpointForPassage(targetPassage);
+      if (!cp) return;
+      if (pendingSaveTimerRef.current) {
+        clearTimeout(pendingSaveTimerRef.current);
+        pendingSaveTimerRef.current = null;
+      }
+      activeCheckpointRef.current = cp;
+      commitCheckpoint(cp);
+    },
+    [makeCheckpointForPassage, commitCheckpoint]
+  );
 
   if (loading) {
     return (
@@ -328,6 +657,13 @@ export default function ChapterReaderPage({ params }) {
     });
 
     if (reader?.authUser && scripture?._id && currentChapter?._id) {
+      const cp = makeCheckpointForPassage(passage);
+      if (cp) {
+        activeCheckpointRef.current = cp;
+        lastSavedSigRef.current = `${cp.chapterId}:${cp.passageId || 'none'}`;
+        dirtyScrollRef.current = false;
+        setReadingCheckpoint?.(slug, cp);
+      }
       await api.post('/user/progress', {
         scriptureId: scripture._id,
         chapterId: currentChapter._id,
@@ -359,6 +695,15 @@ export default function ChapterReaderPage({ params }) {
           markChapterComplete: targetCompleted,
         });
         return;
+      }
+
+      const lastPassage = passages[passages.length - 1] || null;
+      const cp = makeCheckpointForPassage(lastPassage);
+      if (cp) {
+        activeCheckpointRef.current = cp;
+        lastSavedSigRef.current = `${cp.chapterId}:${cp.passageId || 'none'}`;
+        dirtyScrollRef.current = false;
+        setReadingCheckpoint?.(slug, cp);
       }
 
       for (let idx = 0; idx < chapterPassageIds.length; idx += 500) {
@@ -474,6 +819,41 @@ export default function ChapterReaderPage({ params }) {
 
       <TypographyControls />
 
+      {authUser && !isProUser && (
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-amber-50/70 dark:bg-[#1A1816] border border-amber-200 dark:border-amber-800/70 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-amber-900 dark:text-amber-200">
+            <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>
+              <strong>Free Plan:</strong>{' '}
+              {remainingDailyAi > 0
+                ? `${remainingDailyAi}/3 AI translations left today`
+                : '3/3 AI translations used today'}{' '}
+              • Chanting requires Pro
+            </span>
+          </div>
+          <Link
+            href="/pricing"
+            className="px-3.5 py-1.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white font-semibold text-[11px] transition-colors shrink-0 inline-flex items-center gap-1"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Upgrade to Pro</span>
+          </Link>
+        </div>
+      )}
+
+      {isProUser && batchFailedNotice && (
+        <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 flex items-center justify-between gap-3 text-xs text-amber-900 dark:text-amber-200">
+          <span>{batchFailedNotice}</span>
+          <button
+            type="button"
+            onClick={() => setBatchRetrySeq((n) => n + 1)}
+            className="px-3 py-1 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700"
+          >
+            Retry Remaining
+          </button>
+        </div>
+      )}
+
       <div className="space-y-6">
         {passages.length > 0 ? (
           passages.map((p) => (
@@ -482,9 +862,11 @@ export default function ChapterReaderPage({ params }) {
               passage={p}
               chapterTitle={currentChapter?.title}
               scriptureTitle={scripture.title}
-              chapterManagedBatch={Boolean(activeAiLang)}
+              chapterManagedBatch={Boolean(isProUser && activeAiLang)}
               isRead={activePassagesReadSet.has(String(p._id))}
               onToggleRead={handleToggleVerseRead}
+              onEngageVerse={handleEngageVerse}
+              isResumedVerse={resumedVerseNum === Number(p.passageNumber)}
             />
           ))
         ) : (

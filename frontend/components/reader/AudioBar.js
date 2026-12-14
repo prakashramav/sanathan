@@ -2,11 +2,14 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useReader } from '@/context/ReaderContext';
+import { deriveAuthFlags } from '@/utils/authHelpers';
 import { fetchTtsObjectUrl, getCachedTtsObjectUrlSync, warmTtsSegment } from '@/utils/ttsAudioCache';
 import { Play, Pause, X, Volume2, SkipForward, Loader2 } from 'lucide-react';
 
 export default function AudioBar() {
-  const { currentAudio, setCurrentAudio } = useReader();
+  const reader = useReader();
+  const { currentAudio, setCurrentAudio } = reader;
+  const canUseChant = Boolean(reader?.isPremium || deriveAuthFlags(reader?.authUser).isPremium);
   const [isPlaying, setIsPlaying] = useState(false);
   const [loadingAudio, setLoadingAudio] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
@@ -65,6 +68,13 @@ export default function AudioBar() {
       }
 
       const segment = segments[index];
+      if (!canUseChant) {
+        setLoadingAudio(false);
+        setIsPlaying(false);
+        setEngineBadge('Pro Feature');
+        setChantError('Sanskrit shloka chanting is available on Monthly Pro or Annual Pro.');
+        return;
+      }
       setLoadingAudio(true);
 
       // Pre-warm the next Sanskrit chant segment if one exists
@@ -135,7 +145,7 @@ export default function AudioBar() {
       setEngineBadge('Chant Unavailable');
       setChantError('Vāgdhenu Sanskrit chanting is currently unavailable.');
     },
-    [cleanupActiveAudio, currentAudio, segments]
+    [cleanupActiveAudio, currentAudio, segments, canUseChant]
   );
 
   useEffect(() => {

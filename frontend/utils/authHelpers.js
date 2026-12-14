@@ -30,8 +30,10 @@ export function sanitizeRedirectPath(nextPath, fallback = '/dashboard') {
 
 export function deriveAuthFlags(user) {
   const role = user?.role || null;
+  const hasEntitlement = user?.entitlement?.isPro !== undefined;
+  const isProByRole = Boolean(role && PREMIUM_ROLES.includes(role));
   return {
-    isPremium: Boolean(role && PREMIUM_ROLES.includes(role)),
+    isPremium: hasEntitlement ? Boolean(user.entitlement.isPro) : isProByRole,
     isAdmin: Boolean(role && ADMIN_ROLES.includes(role)),
     isReviewer: Boolean(role && EDITORIAL_ROLES.includes(role)),
   };
