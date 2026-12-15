@@ -259,6 +259,22 @@ const getReadingProgress = async (req, res, next) => {
   }
 };
 
+async function findOneAndUpsertProgressSafe(filter, updateQuery) {
+  try {
+    return await ReadingProgress.findOneAndUpdate(filter, updateQuery, {
+      new: true,
+      upsert: true,
+      setDefaultsOnInsert: true,
+    });
+  } catch (err) {
+    // Retry once without upsert if two simultaneous first-time requests raced on unique (userId, scriptureId)
+    if (err && err.code === 11000) {
+      return ReadingProgress.findOneAndUpdate(filter, updateQuery, { new: true });
+    }
+    throw err;
+  }
+}
+
 const updateReadingProgress = async (req, res, next) => {
   try {
     const {
@@ -288,10 +304,9 @@ const updateReadingProgress = async (req, res, next) => {
         setFields.percentCompleted = percentCompleted;
       }
 
-      progress = await ReadingProgress.findOneAndUpdate(
+      progress = await findOneAndUpsertProgressSafe(
         { userId: req.user._id, scriptureId },
-        { $set: setFields },
-        { new: true, upsert: true, setDefaultsOnInsert: true }
+        { $set: setFields }
       );
     } else if (completed !== false) {
       const setFields = {
@@ -318,10 +333,9 @@ const updateReadingProgress = async (req, res, next) => {
         updateQuery.$addToSet = addToSetFields;
       }
 
-      progress = await ReadingProgress.findOneAndUpdate(
+      progress = await findOneAndUpsertProgressSafe(
         { userId: req.user._id, scriptureId },
-        updateQuery,
-        { new: true, upsert: true, setDefaultsOnInsert: true }
+        updateQuery
       );
     } else {
       const pullFields = {};
@@ -348,7 +362,7 @@ const updateReadingProgress = async (req, res, next) => {
     }
 
     if (progress && !checkpointOnly && percentCompleted === undefined) {
-      const scripture = await Scripture.findById(scriptureId).select('totalPassages totalChapters');
+      const scripture = await Scripture.findById(scriptureId).select('totalPassages totalChapters').lean();
       let computedPercent = progress.percentCompleted || 0;
       if (scripture?.totalPassages > 0) {
         computedPercent = Math.min(100, Math.round((progress.completedPassages.length / scripture.totalPassages) * 100));
@@ -356,8 +370,11 @@ const updateReadingProgress = async (req, res, next) => {
         computedPercent = Math.min(100, Math.round((progress.completedChapters.length / scripture.totalChapters) * 100));
       }
       if (computedPercent !== progress.percentCompleted) {
-        progress.percentCompleted = computedPercent;
-        await progress.save();
+        progress = await ReadingProgress.findOneAndUpdate(
+          { _id: progress._id },
+          { $set: { percentCompleted: computedPercent } },
+          { new: true }
+        );
       }
     }
 

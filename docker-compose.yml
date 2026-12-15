@@ -5,19 +5,36 @@ services:
     image: mongo:7.0
     container_name: sanatana_mongodb
     restart: always
+    stop_grace_period: 30s
+    command: ["mongod", "--bind_ip_all", "--wiredTigerCacheSizeGB", "1.5"]
     ports:
       - "27017:27017"
     environment:
       MONGO_INITDB_DATABASE: sanatana_dharma
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     volumes:
       - mongo_data:/data/db
+      - ./backups:/backups
 
   redis:
     image: redis:7-alpine
     container_name: sanatana_redis
     restart: always
+    stop_grace_period: 15s
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
     ports:
       - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    volumes:
+      - redis_data:/data
 
   ai-service:
     build:
@@ -25,6 +42,7 @@ services:
       dockerfile: ./ai-service/Dockerfile
     container_name: sanatana_ai_service
     restart: always
+    stop_grace_period: 20s
     ports:
       - "8000:8000"
     environment:
@@ -32,8 +50,18 @@ services:
       MONGODB_URI: mongodb://mongodb:27017/sanatana_dharma
       AI_SERVICE_KEY: dev_internal_ai_service_key_2026
       REQUIRE_SERVICE_TOKEN: "true"
+      VAGDHENU_CACHE_MAX_MB: 4096
+      TRANSLATION_MAX_CONCURRENCY: 12
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ai/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
     depends_on:
-      - mongodb
+      mongodb:
+        condition: service_healthy
+    volumes:
+      - ai_chant_cache:/app/static_chant_cache
 
   backend:
     build:
@@ -41,6 +69,7 @@ services:
       dockerfile: Dockerfile
     container_name: sanatana_backend_1
     restart: always
+    stop_grace_period: 20s
     command: ["npm", "run", "start:balanced"]
     ports:
       - "5000:5000"
@@ -48,6 +77,8 @@ services:
       PORT: 5000
       CLUSTER_WORKERS: 2
       NODE_ENV: development
+      ALLOW_MEMORY_DB_FALLBACK: "false"
+      DB_MAX_POOL_SIZE: 20
       CLIENT_URL: http://localhost:3000
       MONGODB_URI: mongodb://mongodb:27017/sanatana_dharma
       REDIS_URL: redis://redis:6379
@@ -56,10 +87,18 @@ services:
       JWT_SECRET: dev_jwt_secret_key_sanatana_dharma_2026
       JWT_EXPIRES_IN: 7d
       COOKIE_SECRET: dev_cookie_secret_sanatana_dharma
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/api/v1/health/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
     depends_on:
-      - mongodb
-      - redis
-      - ai-service
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
 
   backend-2:
     build:
@@ -67,11 +106,14 @@ services:
       dockerfile: Dockerfile
     container_name: sanatana_backend_2
     restart: always
+    stop_grace_period: 20s
     command: ["npm", "run", "start:balanced"]
     environment:
       PORT: 5000
       CLUSTER_WORKERS: 2
       NODE_ENV: development
+      ALLOW_MEMORY_DB_FALLBACK: "false"
+      DB_MAX_POOL_SIZE: 20
       CLIENT_URL: http://localhost:3000
       MONGODB_URI: mongodb://mongodb:27017/sanatana_dharma
       REDIS_URL: redis://redis:6379
@@ -80,10 +122,18 @@ services:
       JWT_SECRET: dev_jwt_secret_key_sanatana_dharma_2026
       JWT_EXPIRES_IN: 7d
       COOKIE_SECRET: dev_cookie_secret_sanatana_dharma
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/api/v1/health/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
     depends_on:
-      - mongodb
-      - redis
-      - ai-service
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
 
   backend-admin:
     build:
@@ -91,12 +141,15 @@ services:
       dockerfile: Dockerfile
     container_name: sanatana_backend_admin
     restart: always
+    stop_grace_period: 20s
     command: ["npm", "run", "start:admin"]
     ports:
       - "5001:5001"
     environment:
       ADMIN_PORT: 5001
       NODE_ENV: development
+      ALLOW_MEMORY_DB_FALLBACK: "false"
+      DB_MAX_POOL_SIZE: 10
       CLIENT_URL: http://localhost:3000
       MONGODB_URI: mongodb://mongodb:27017/sanatana_dharma
       REDIS_URL: redis://redis:6379
@@ -105,10 +158,18 @@ services:
       JWT_SECRET: dev_jwt_secret_key_sanatana_dharma_2026
       JWT_EXPIRES_IN: 7d
       COOKIE_SECRET: dev_cookie_secret_sanatana_dharma
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5001/api/v1/health/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
     depends_on:
-      - mongodb
-      - redis
-      - ai-service
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
 
   frontend:
     build:
@@ -116,6 +177,7 @@ services:
       dockerfile: Dockerfile
     container_name: sanatana_frontend
     restart: always
+    stop_grace_period: 15s
     ports:
       - "3000:3000"
     environment:
@@ -123,17 +185,21 @@ services:
       NEXT_PUBLIC_ADMIN_API_URL: http://localhost:5001/api/v1
       NEXT_PUBLIC_APP_URL: http://localhost:3000
     depends_on:
-      - backend
-      - backend-admin
+      backend:
+        condition: service_healthy
+      backend-admin:
+        condition: service_healthy
 
   nginx:
     image: nginx:1.27-alpine
     container_name: sanatana_load_balancer
     restart: always
+    stop_grace_period: 15s
     ports:
       - "80:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - nginx_cache:/var/cache/nginx/api
     depends_on:
       - frontend
       - backend
@@ -142,3 +208,6 @@ services:
 
 volumes:
   mongo_data:
+  redis_data:
+  ai_chant_cache:
+  nginx_cache:

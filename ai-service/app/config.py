@@ -14,8 +14,13 @@ class Settings(BaseSettings):
     ai_service_key: str = "dev_internal_ai_service_key_2026"
     require_service_token: bool = False
 
-    # MongoDB
+    # MongoDB & Concurrency Caps (100k-scale stability)
     mongodb_uri: str = "mongodb://localhost:27017/sanatana_dharma"
+    mongo_max_pool_size: int = 50
+    mongo_min_pool_size: int = 2
+    translation_max_concurrency: int = 12
+    vagdhenu_max_concurrency: int = 4
+    vagdhenu_cache_max_mb: int = 4096
 
     # Optional LLM API keys for direct native-quality Indian-language meanings & explanations
     google_api_key: Optional[str] = None

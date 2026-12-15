@@ -13,6 +13,7 @@ const {
 } = require('../models');
 const config = require('../config/env');
 const { successResponse, errorResponse } = require('../utils/response');
+const { bumpCatalogVersion } = require('../services/cacheService');
 
 const EDITORIAL_ENTITIES = ['Passage', 'Translation', 'Edition', 'Scripture', 'Commentary', 'IngestionBatch', 'SourceRegistry'];
 const FULL_ADMIN_ROLES = new Set(['admin', 'super_admin']);
@@ -388,6 +389,7 @@ const decideReview = async (req, res, next) => {
 
     await review.populate('submittedBy', 'name email role');
     await review.populate('reviewerId', 'name email role');
+    await bumpCatalogVersion();
 
     return successResponse(res, { review, auditLog }, `Review marked as ${decision}.`);
   } catch (error) {

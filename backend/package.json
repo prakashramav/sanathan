@@ -9,10 +9,13 @@
     "start:admin": "node adminServer.js",
     "dev": "node --watch server.js",
     "seed": "node scripts/seed.js",
+    "backup:db": "node scripts/backupDatabase.js",
+    "indexes:sync": "node scripts/syncIndexes.js",
     "test": "jest --detectOpenHandles --forceExit"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
+    "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
@@ -21,6 +24,7 @@
     "fast-xml-parser": "^5.12.1",
     "geoip-lite": "^2.0.3",
     "helmet": "^8.0.0",
+    "ioredis": "^6.2.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.9.5",
     "morgan": "^1.10.0",

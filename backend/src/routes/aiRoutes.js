@@ -385,6 +385,9 @@ router.post('/translate-batch', aiReaderLimiter, async (req, res) => {
   if (!req.body || !req.body.targetLanguage || !Array.isArray(req.body.items)) {
     return errorResponse(res, 'Parameters "targetLanguage" and "items" array are required.', 400, 'INVALID_BATCH_TRANSLATE');
   }
+  if (req.body.items.length === 0 || req.body.items.length > 50) {
+    return errorResponse(res, 'Parameter "items" must contain between 1 and 50 items per request.', 400, 'INVALID_BATCH_SIZE');
+  }
 
   let entitlement;
   try {

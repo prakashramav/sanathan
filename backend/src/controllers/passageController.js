@@ -1,90 +1,97 @@
 const { Scripture, Passage, Translation, Commentary, AudioRecording, ContentVersion, AuditLog } = require('../models');
 const { successResponse, errorResponse } = require('../utils/response');
+const { buildCatalogCacheKey, bumpCatalogVersion, cacheAside } = require('../services/cacheService');
 
 const getPassagesByChapter = async (req, res, next) => {
   try {
     const { chapterId } = req.params;
     const { lang } = req.query; // optional preferred translation filter
+    const cacheKey = await buildCatalogCacheKey(`passages:ch:${chapterId}:lang:${lang || 'all'}`);
 
-    const passages = await Passage.find({ chapterId, status: 'PUBLISHED' })
-      .populate('editionId', 'name editor publisher publicationYear copyrightStatus spdxLicenseId license verificationStatus')
-      .sort({ passageNumber: 1 });
-    const passageIds = passages.map(p => p._id);
-    const canonicalVerseIds = passages.map(p => p.canonicalVerseId).filter(Boolean);
-    const editionIds = [...new Set(passages.map(p => (p.editionId?._id || p.editionId)?.toString()).filter(Boolean))];
+    const enhancedPassages = await cacheAside(cacheKey, 180, async () => {
+      const passages = await Passage.find({ chapterId, status: 'PUBLISHED' })
+        .populate('editionId', 'name editor publisher publicationYear copyrightStatus spdxLicenseId license verificationStatus')
+        .sort({ passageNumber: 1 })
+        .lean();
+      const passageIds = passages.map((p) => p._id);
+      const canonicalVerseIds = passages.map((p) => p.canonicalVerseId).filter(Boolean);
+      const editionIds = [...new Set(passages.map((p) => (p.editionId?._id || p.editionId)?.toString()).filter(Boolean))];
 
-    // Fetch all published translations (direct passageId OR span coverage via canonicalSpanIds), commentaries, and audio
-    const orClauses = [{ passageId: { $in: passageIds } }];
-    if (canonicalVerseIds.length && editionIds.length) {
-      orClauses.push({ editionId: { $in: editionIds }, canonicalSpanIds: { $in: canonicalVerseIds } });
-    }
-    const translationQuery = {
-      $or: orClauses,
-      status: 'PUBLISHED',
-    };
-    if (lang) {
-      translationQuery.language = lang;
-    }
-
-    const [translations, commentaries, audioList, scriptureDoc] = await Promise.all([
-      Translation.find(translationQuery),
-      Commentary.find({ passageId: { $in: passageIds }, status: 'PUBLISHED' }),
-      AudioRecording.find({ passageId: { $in: passageIds } }),
-      passages[0]?.scriptureId
-        ? Scripture.findById(passages[0].scriptureId).select('slug').lean()
-        : Promise.resolve(null),
-    ]);
-
-    const omitTraditionalCommentaries = scriptureDoc?.slug === 'vyasa-mahabharata';
-
-    const passageByCanonicalId = new Map();
-    for (const p of passages) {
-      if (p.canonicalVerseId) passageByCanonicalId.set(p.canonicalVerseId, p._id.toString());
-    }
-
-    // Group translations, commentaries, and audio by passageId (expanding span translations onto member passages)
-    const translationsMap = {};
-    const addTranslation = (pidStr, t) => {
-      if (!translationsMap[pidStr]) translationsMap[pidStr] = [];
-      if (!translationsMap[pidStr].some((existing) => existing._id.toString() === t._id.toString())) {
-        translationsMap[pidStr].push(t);
+      // Fetch all published translations (direct passageId OR span coverage via canonicalSpanIds), commentaries, and audio
+      const orClauses = [{ passageId: { $in: passageIds } }];
+      if (canonicalVerseIds.length && editionIds.length) {
+        orClauses.push({ editionId: { $in: editionIds }, canonicalSpanIds: { $in: canonicalVerseIds } });
       }
-    };
-
-    translations.forEach(t => {
-      const directPid = t.passageId?.toString();
-      if (directPid && passageIds.some((id) => id.toString() === directPid)) {
-        addTranslation(directPid, t);
+      const translationQuery = {
+        $or: orClauses,
+        status: 'PUBLISHED',
+      };
+      if (lang) {
+        translationQuery.language = lang;
       }
-      if (Array.isArray(t.canonicalSpanIds) && t.canonicalSpanIds.length > 0) {
-        for (const cid of t.canonicalSpanIds) {
-          const mappedPid = passageByCanonicalId.get(cid);
-          if (mappedPid) addTranslation(mappedPid, t);
+
+      const [translations, commentaries, audioList, scriptureDoc] = await Promise.all([
+        Translation.find(translationQuery).lean(),
+        Commentary.find({ passageId: { $in: passageIds }, status: 'PUBLISHED' }).lean(),
+        AudioRecording.find({ passageId: { $in: passageIds } }).lean(),
+        passages[0]?.scriptureId
+          ? Scripture.findById(passages[0].scriptureId).select('slug').lean()
+          : Promise.resolve(null),
+      ]);
+
+      const omitTraditionalCommentaries = scriptureDoc?.slug === 'vyasa-mahabharata';
+
+      const passageByCanonicalId = new Map();
+      const passageIdSet = new Set(passageIds.map((id) => id.toString()));
+      for (const p of passages) {
+        if (p.canonicalVerseId) passageByCanonicalId.set(p.canonicalVerseId, p._id.toString());
+      }
+
+      // Group translations, commentaries, and audio by passageId (expanding span translations onto member passages)
+      const translationsMap = {};
+      const addTranslation = (pidStr, t) => {
+        if (!translationsMap[pidStr]) translationsMap[pidStr] = [];
+        if (!translationsMap[pidStr].some((existing) => existing._id.toString() === t._id.toString())) {
+          translationsMap[pidStr].push(t);
         }
-      }
-    });
+      };
 
-    const commentariesMap = {};
-    if (!omitTraditionalCommentaries) {
-      commentaries.forEach(c => {
-        if (!commentariesMap[c.passageId]) commentariesMap[c.passageId] = [];
-        commentariesMap[c.passageId].push(c);
+      translations.forEach((t) => {
+        const directPid = t.passageId?.toString();
+        if (directPid && passageIdSet.has(directPid)) {
+          addTranslation(directPid, t);
+        }
+        if (Array.isArray(t.canonicalSpanIds) && t.canonicalSpanIds.length > 0) {
+          for (const cid of t.canonicalSpanIds) {
+            const mappedPid = passageByCanonicalId.get(cid);
+            if (mappedPid) addTranslation(mappedPid, t);
+          }
+        }
       });
-    }
 
-    const audioMap = {};
-    audioList.forEach(a => {
-      audioMap[a.passageId] = a;
+      const commentariesMap = {};
+      if (!omitTraditionalCommentaries) {
+        commentaries.forEach((c) => {
+          const cid = String(c.passageId);
+          if (!commentariesMap[cid]) commentariesMap[cid] = [];
+          commentariesMap[cid].push(c);
+        });
+      }
+
+      const audioMap = {};
+      audioList.forEach((a) => {
+        audioMap[String(a.passageId)] = a;
+      });
+
+      return passages.map((p) => ({
+        ...p,
+        translations: translationsMap[String(p._id)] || [],
+        commentaries: commentariesMap[String(p._id)] || [],
+        audio: audioMap[String(p._id)] || null,
+      }));
     });
 
-    const enhancedPassages = passages.map(p => {
-      const pObj = p.toObject();
-      pObj.translations = translationsMap[p._id] || [];
-      pObj.commentaries = commentariesMap[p._id] || [];
-      pObj.audio = audioMap[p._id] || null;
-      return pObj;
-    });
-
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
     return successResponse(res, { passages: enhancedPassages }, 'Passages retrieved successfully.');
   } catch (error) {
     next(error);
@@ -94,34 +101,34 @@ const getPassagesByChapter = async (req, res, next) => {
 const getPassageById = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const passage = await Passage.findById(id)
-      .populate('chapterId')
-      .populate('scriptureId')
-      .populate('editionId');
+    const cacheKey = await buildCatalogCacheKey(`passage:id:${id}`);
+    const payload = await cacheAside(cacheKey, 180, async () => {
+      const passage = await Passage.findById(id)
+        .populate('chapterId')
+        .populate('scriptureId')
+        .populate('editionId')
+        .lean();
 
-    if (!passage) {
+      if (!passage) return null;
+
+      const omitTraditionalCommentaries = passage.scriptureId?.slug === 'vyasa-mahabharata';
+      const [translations, commentaries, audio] = await Promise.all([
+        Translation.find({ passageId: passage._id, status: 'PUBLISHED' }).lean(),
+        omitTraditionalCommentaries
+          ? Promise.resolve([])
+          : Commentary.find({ passageId: passage._id, status: 'PUBLISHED' }).lean(),
+        AudioRecording.findOne({ passageId: passage._id }).lean(),
+      ]);
+
+      return { passage, translations, commentaries, audio };
+    });
+
+    if (!payload) {
       return errorResponse(res, 'Passage not found.', 404, 'PASSAGE_NOT_FOUND');
     }
 
-    const omitTraditionalCommentaries = passage.scriptureId?.slug === 'vyasa-mahabharata';
-    const [translations, commentaries, audio] = await Promise.all([
-      Translation.find({ passageId: passage._id, status: 'PUBLISHED' }),
-      omitTraditionalCommentaries
-        ? Promise.resolve([])
-        : Commentary.find({ passageId: passage._id, status: 'PUBLISHED' }),
-      AudioRecording.findOne({ passageId: passage._id }),
-    ]);
-
-    return successResponse(
-      res,
-      {
-        passage,
-        translations,
-        commentaries,
-        audio,
-      },
-      'Passage details retrieved.'
-    );
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    return successResponse(res, payload, 'Passage details retrieved.');
   } catch (error) {
     next(error);
   }
@@ -140,6 +147,7 @@ const createPassage = async (req, res, next) => {
       ipAddress: req.ip || '',
     });
 
+    await bumpCatalogVersion();
     return successResponse(res, { passage }, 'Passage created successfully.', 201);
   } catch (error) {
     next(error);
@@ -177,6 +185,7 @@ const updatePassage = async (req, res, next) => {
       ipAddress: req.ip || '',
     });
 
+    await bumpCatalogVersion();
     return successResponse(res, { passage }, 'Passage updated successfully.');
   } catch (error) {
     next(error);

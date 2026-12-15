@@ -3,6 +3,7 @@ import base64
 import hashlib
 import json
 import logging
+import os
 import re
 import time
 import unicodedata
@@ -79,6 +80,7 @@ class VagdhenuClient:
         hf_token: Optional[str] = None,
         audio_dir: Optional[str] = None,
         timeout_seconds: Optional[float] = None,
+        max_cache_bytes: Optional[int] = None,
     ):
         self.base_url: str = (base_url if base_url is not None else (settings.vagdhenu_url or "")).strip().rstrip("/")
         self.hf_token: Optional[str] = hf_token if hf_token is not None else settings.vagdhenu_hf_token
@@ -86,6 +88,8 @@ class VagdhenuClient:
         self.timeout_seconds: float = float(
             timeout_seconds if timeout_seconds is not None else settings.vagdhenu_timeout_seconds
         )
+        default_max_bytes = max(1, int(getattr(settings, "vagdhenu_cache_max_mb", 4096))) * 1024 * 1024
+        self.max_cache_bytes: int = int(max_cache_bytes if max_cache_bytes is not None else default_max_bytes)
         self._cooldown_until: float = 0.0
         self._inflight: Dict[str, Tuple[asyncio.Future, bool]] = {}
         self._interactive_count: int = 0
@@ -95,6 +99,8 @@ class VagdhenuClient:
         self._prewarm_pending: Set[str] = set()
         self._http_client: Optional[httpx.AsyncClient] = None
         self._http_client_loop: Optional[asyncio.AbstractEventLoop] = None
+        self._remote_sem: Optional[asyncio.Semaphore] = None
+        self._remote_sem_loop: Optional[asyncio.AbstractEventLoop] = None
 
     @property
     def audio_dir(self) -> Path:
@@ -133,10 +139,53 @@ class VagdhenuClient:
                 try:
                     data = candidate.read_bytes()
                     media_type, _ = sniff_audio_media_type(data, candidate.name)
+                    try:
+                        os.utime(candidate, None)
+                    except OSError:
+                        pass
                     return data, media_type, "vagdhenu-chant"
                 except OSError as exc:
                     logger.warning("Failed reading cached Vagdhenu file %s: %s", candidate, exc)
         return None
+
+    def enforce_cache_limit(self) -> int:
+        """Evict oldest cached audio files when static_chant_cache exceeds max_cache_bytes (ENOSPC prevention)."""
+        if self.max_cache_bytes <= 0:
+            return 0
+        cache_dir = self.audio_dir
+        if not cache_dir.is_dir():
+            return 0
+
+        entries = []
+        total_bytes = 0
+        for p in cache_dir.iterdir():
+            if not p.is_file() or p.suffix.lower() not in _SUPPORTED_EXTENSIONS:
+                continue
+            try:
+                st = p.stat()
+                total_bytes += st.st_size
+                entries.append((st.st_mtime, st.st_size, p))
+            except OSError:
+                continue
+
+        if total_bytes <= self.max_cache_bytes:
+            return 0
+
+        target_bytes = int(self.max_cache_bytes * 0.85)
+        entries.sort(key=lambda item: item[0])
+        removed = 0
+        for _, fsize, fpath in entries:
+            if total_bytes <= target_bytes:
+                break
+            try:
+                fpath.unlink()
+                total_bytes -= fsize
+                removed += 1
+            except OSError:
+                continue
+        if removed:
+            logger.info("Evicted %d old Vagdhenu audio cache files to stay under %d MB cap.", removed, self.max_cache_bytes // (1024 * 1024))
+        return removed
 
     def save_cached_audio(self, text: str, data: bytes, filename_hint: Optional[str] = None) -> Optional[Path]:
         key = canonical_chant_key(text)
@@ -149,6 +198,7 @@ class VagdhenuClient:
         tmp_path = cache_dir / f".{key}.tmp"
         tmp_path.write_bytes(data)
         tmp_path.replace(target)
+        self.enforce_cache_limit()
         return target
 
     def _resolve_file_url(self, file_obj: object) -> Optional[str]:
@@ -195,12 +245,20 @@ class VagdhenuClient:
         self._http_client_loop = loop
         return self._http_client
 
+    def _get_remote_semaphore(self) -> asyncio.Semaphore:
+        loop = asyncio.get_running_loop()
+        if self._remote_sem is None or self._remote_sem_loop is not loop:
+            limit = max(1, int(getattr(settings, "vagdhenu_max_concurrency", 4)))
+            self._remote_sem = asyncio.Semaphore(limit)
+            self._remote_sem_loop = loop
+        return self._remote_sem
+
     async def _call_remote_synthesize(
         self, prepared_text: str, meter_choice: str, seed: int, priority: str = "high"
     ) -> Tuple[bytes, str, str]:
         headers = self._auth_headers()
         client = await self._get_http_client()
-        if True:
+        async with self._get_remote_semaphore():
             if self.base_url.endswith("/synthesize") and "/gradio_api/" not in self.base_url:
                 resp = await client.post(
                     self.base_url,

@@ -54,5 +54,6 @@ const paymentSchema = new mongoose.Schema(
 );
 
 paymentSchema.index({ status: 1, createdAt: -1 });
+paymentSchema.index({ gateway: 1, paymentId: 1 }, { unique: true });
 
 module.exports = mongoose.models.Payment || mongoose.model('Payment', paymentSchema);

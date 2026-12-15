@@ -28,6 +28,7 @@ frontend/public/audio/chants/
 backend/storage/pilots/
 backend/storage/quarantine/
 backend/uploads/
+backups/
 *.log
 *.pem
 *.key

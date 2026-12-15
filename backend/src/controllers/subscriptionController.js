@@ -95,6 +95,29 @@ const verifyRazorpayPayment = async (req, res, next) => {
       return errorResponse(res, 'Unsupported subscription plan selected.', 400, 'INVALID_PLAN');
     }
 
+    const resolvedPaymentId = String(razorpay_payment_id || `pay_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`).trim();
+    const resolvedOrderId = String(razorpay_order_id || `order_${Date.now()}`).trim();
+
+    // Idempotent guard: prevent duplicate subscriptions/payments when user double-clicks or gateway retries
+    const existingPayment = await Payment.findOne({ gateway: 'razorpay', paymentId: resolvedPaymentId }).lean();
+    if (existingPayment) {
+      const existingSubscription = existingPayment.subscriptionId
+        ? await Subscription.findById(existingPayment.subscriptionId)
+        : await Subscription.findOne({ userId: req.user._id, status: 'active' }).sort({ currentPeriodEnd: -1 });
+
+      if (existingPayment.userId && String(existingPayment.userId) !== String(req.user._id)) {
+        return errorResponse(res, 'Payment record belongs to a different account.', 409, 'PAYMENT_CONFLICT');
+      }
+      if (req.user.role === 'user' || req.user.role === 'guest') {
+        await User.findByIdAndUpdate(req.user._id, { role: 'premium_user' });
+      }
+      return successResponse(
+        res,
+        { subscription: existingSubscription, idempotent: true },
+        'Payment already verified and Premium subscription is active!'
+      );
+    }
+
     // Activate subscription
     const currentPeriodEnd = new Date();
     currentPeriodEnd.setMonth(currentPeriodEnd.getMonth() + (resolvedPlan.planId === 'annual_pro' ? 12 : 1));
@@ -103,21 +126,38 @@ const verifyRazorpayPayment = async (req, res, next) => {
       userId: req.user._id,
       planId: resolvedPlan.planId,
       gateway: 'razorpay',
-      gatewaySubscriptionId: razorpay_payment_id || `pay_${Date.now()}`,
+      gatewaySubscriptionId: resolvedPaymentId,
       status: 'active',
       currentPeriodEnd,
     });
 
-    await Payment.create({
-      userId: req.user._id,
-      subscriptionId: subscription._id,
-      amount: resolvedPlan.priceINR,
-      currency: 'INR',
-      gateway: 'razorpay',
-      paymentId: razorpay_payment_id || `pay_${Date.now()}`,
-      orderId: razorpay_order_id || `order_${Date.now()}`,
-      status: 'captured',
-    });
+    try {
+      await Payment.create({
+        userId: req.user._id,
+        subscriptionId: subscription._id,
+        amount: resolvedPlan.priceINR,
+        currency: 'INR',
+        gateway: 'razorpay',
+        paymentId: resolvedPaymentId,
+        orderId: resolvedOrderId,
+        status: 'captured',
+      });
+    } catch (payErr) {
+      if (payErr && payErr.code === 11000) {
+        // Concurrent identical payment verification won the race; clean up redundant subscription
+        await Subscription.findByIdAndDelete(subscription._id).catch(() => {});
+        const winnerPayment = await Payment.findOne({ gateway: 'razorpay', paymentId: resolvedPaymentId }).lean();
+        const winnerSub = winnerPayment?.subscriptionId
+          ? await Subscription.findById(winnerPayment.subscriptionId)
+          : null;
+        return successResponse(
+          res,
+          { subscription: winnerSub || subscription, idempotent: true },
+          'Payment already verified and Premium subscription is active!'
+        );
+      }
+      throw payErr;
+    }
 
     if (req.user.role === 'user' || req.user.role === 'guest') {
       await User.findByIdAndUpdate(req.user._id, { role: 'premium_user' });
@@ -128,7 +168,7 @@ const verifyRazorpayPayment = async (req, res, next) => {
       action: 'PAYMENT_SUCCESS_PREMIUM_ACTIVATED',
       targetEntity: 'Subscription',
       targetId: subscription._id,
-      metadata: { planId, paymentId: razorpay_payment_id },
+      metadata: { planId, paymentId: resolvedPaymentId },
       ipAddress: req.ip || '',
     });
 
