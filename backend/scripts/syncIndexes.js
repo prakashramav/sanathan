@@ -1,36 +1,47 @@
-const path = require('path');
+#!/usr/bin/env node
+'use strict';
+
 const mongoose = require('mongoose');
-const dotenv = require('dotenv');
+const config = require('../src/config/env');
 const models = require('../src/models');
 
-dotenv.config({ path: path.resolve(__dirname, '../.env') });
-
 async function syncAllIndexes() {
-  const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/sanatana_dharma';
-  await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 });
+  const ownConnection = mongoose.connection.readyState !== 1;
+  if (ownConnection) {
+    await mongoose.connect(config.mongodbUri, { serverSelectionTimeoutMS: 5000 });
+  }
 
   try {
-    const summary = {};
+    const synced = [];
     for (const [name, Model] of Object.entries(models)) {
-      await Model.syncIndexes();
-      const indexes = await Model.collection.indexes();
-      summary[name] = indexes.map((idx) => ({
-        name: idx.name,
-        key: idx.key,
-        unique: Boolean(idx.unique),
-      }));
+      await Model.createIndexes();
+      synced.push(name);
     }
-    console.log(JSON.stringify(summary, null, 2));
+
+    const db = mongoose.connection.db;
+    await db.collection('ai_translations_cache').createIndex(
+      { passageId: 1, language: 1 },
+      { unique: true, background: true }
+    );
+    synced.push('ai_translations_cache');
+    return synced;
   } finally {
-    await mongoose.disconnect();
+    if (ownConnection) {
+      await mongoose.disconnect().catch(() => {});
+    }
   }
 }
 
 if (require.main === module) {
-  syncAllIndexes().catch((err) => {
-    console.error('[Sync Indexes Error]:', err);
-    process.exit(1);
-  });
+  syncAllIndexes()
+    .then((synced) => {
+      console.log(`[Indexes Synced] Verified ${synced.length} collections cleanly.`);
+      process.exit(0);
+    })
+    .catch((err) => {
+      console.error('[Indexes Sync FAILED]', err.message);
+      process.exit(1);
+    });
 }
 
-module.exports = syncAllIndexes;
+module.exports = { syncAllIndexes };

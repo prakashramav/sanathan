@@ -18,6 +18,7 @@ const crypto = require('crypto');
 const multer = require('multer');
 
 const { successResponse, errorResponse } = require('../utils/response');
+const { bumpCatalogVersion } = require('../services/cacheService');
 const {
   SourceRegistry,
   IngestionBatch,
@@ -1242,6 +1243,7 @@ const approveBatch = async (req, res) => {
 
     batch.status = 'APPROVED';
     await batch.save();
+    await bumpCatalogVersion();
 
     await AuditLog.create({
       userId: req.user._id,

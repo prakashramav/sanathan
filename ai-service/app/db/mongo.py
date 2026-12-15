@@ -33,9 +33,33 @@ def _normalize_ref_key(reference: str) -> str:
 
 class MongoRepository:
     def __init__(self):
-        self.client = MongoClient(settings.mongodb_uri, serverSelectionTimeoutMS=2500)
+        self.client = MongoClient(
+            settings.mongodb_uri,
+            maxPoolSize=max(5, int(settings.mongo_max_pool_size)),
+            minPoolSize=max(1, int(settings.mongo_min_pool_size)),
+            socketTimeoutMS=30000,
+            connectTimeoutMS=5000,
+            serverSelectionTimeoutMS=2500,
+            retryWrites=True,
+            w="majority",
+        )
         self.db = self.client.get_database()
         self._fallback_by_ref: Optional[Dict[str, Dict[str, Any]]] = None
+        self._indexes_ensured: bool = False
+        self._ensure_indexes()
+
+    def _ensure_indexes(self) -> None:
+        if self._indexes_ensured:
+            return
+        try:
+            self.db.ai_translations_cache.create_index(
+                [("passageId", 1), ("language", 1)],
+                unique=True,
+                background=True,
+            )
+            self._indexes_ensured = True
+        except Exception as exc:
+            logger.debug("Deferred ai_translations_cache index check: %s", exc)
 
     def _enrich_passages(
         self,

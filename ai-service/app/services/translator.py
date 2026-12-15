@@ -309,6 +309,12 @@ def _sanitize_archaic_english(text: str) -> str:
 class PassageTranslator:
     def __init__(self):
         self._memory_cache: "OrderedDict[Tuple[str, str, str], Dict[str, Any]]" = OrderedDict()
+        self._cache_lock = threading.Lock()
+        self._inflight_lock = threading.Lock()
+        self._inflight_translations: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
+        self._provider_semaphore = threading.BoundedSemaphore(
+            max(1, int(getattr(settings, "translation_max_concurrency", 12)))
+        )
         self._gemini_client = None
         self._genai_types = None
         self._gemini_lock = threading.Lock()
@@ -345,11 +351,22 @@ class PassageTranslator:
     def has_api_key(self) -> bool:
         return bool(settings.resolved_gemini_key or settings.openai_api_key or settings.groq_api_key)
 
+    def _get_memory_cache(self, key: Optional[Tuple[str, str, str]]) -> Optional[Dict[str, Any]]:
+        if not key:
+            return None
+        with self._cache_lock:
+            entry = self._memory_cache.get(key)
+            if entry is None:
+                return None
+            self._memory_cache.move_to_end(key)
+            return dict(entry)
+
     def _put_memory_cache(self, key: Tuple[str, str, str], val: Dict[str, Any]) -> None:
-        self._memory_cache[key] = val
-        self._memory_cache.move_to_end(key)
-        while len(self._memory_cache) > 2000:
-            self._memory_cache.popitem(last=False)
+        with self._cache_lock:
+            self._memory_cache[key] = val
+            self._memory_cache.move_to_end(key)
+            while len(self._memory_cache) > 2000:
+                self._memory_cache.popitem(last=False)
 
     def _pick_source_context(
         self,
@@ -952,16 +969,90 @@ class PassageTranslator:
 
         cache_variant = "explained" if force_ai else "default"
         cache_key = (resolved_id, target_code, cache_variant) if resolved_id else None
-        if cache_key and cache_key in self._memory_cache:
-            cached = dict(self._memory_cache[cache_key])
-            cached["cached"] = True
-            return cached
+        mem_hit = self._get_memory_cache(cache_key)
+        if mem_hit is not None:
+            mem_hit["cached"] = True
+            return mem_hit
 
+        if not cache_key:
+            return self._compute_and_cache_single_translation(
+                passage=passage,
+                resolved_id=resolved_id,
+                resolved_ref=resolved_ref,
+                resolved_sanskrit=resolved_sanskrit,
+                sanskrit_text=sanskrit_text,
+                source_text=source_text,
+                source_language=source_language,
+                target_code=target_code,
+                target_meta=target_meta,
+                force_ai=force_ai,
+                cache_key=None,
+            )
+
+        # Singleflight coalescing: N simultaneous misses for identical (verse, lang, variant) share 1 upstream call
+        is_leader = False
+        with self._inflight_lock:
+            flight = self._inflight_translations.get(cache_key)
+            if flight is None:
+                flight = {"event": threading.Event(), "result": None, "error": None}
+                self._inflight_translations[cache_key] = flight
+                is_leader = True
+
+        if not is_leader:
+            flight["event"].wait(timeout=75.0)
+            if flight.get("result") is not None:
+                shared = dict(flight["result"])
+                shared["cached"] = True
+                return shared
+            if flight.get("error") is not None:
+                raise flight["error"]
+            raise TranslationServiceBusyError("Translation request timed out while waiting in queue.")
+
+        try:
+            computed = self._compute_and_cache_single_translation(
+                passage=passage,
+                resolved_id=resolved_id,
+                resolved_ref=resolved_ref,
+                resolved_sanskrit=resolved_sanskrit,
+                sanskrit_text=sanskrit_text,
+                source_text=source_text,
+                source_language=source_language,
+                target_code=target_code,
+                target_meta=target_meta,
+                force_ai=force_ai,
+                cache_key=cache_key,
+            )
+            flight["result"] = computed
+            return dict(computed)
+        except Exception as exc:
+            flight["error"] = exc
+            raise
+        finally:
+            with self._inflight_lock:
+                self._inflight_translations.pop(cache_key, None)
+            flight["event"].set()
+
+    def _compute_and_cache_single_translation(
+        self,
+        *,
+        passage: Optional[Dict[str, Any]],
+        resolved_id: str,
+        resolved_ref: str,
+        resolved_sanskrit: str,
+        sanskrit_text: Optional[str],
+        source_text: Optional[str],
+        source_language: Optional[str],
+        target_code: str,
+        target_meta: Dict[str, Any],
+        force_ai: bool,
+        cache_key: Optional[Tuple[str, str, str]],
+    ) -> Dict[str, Any]:
         if resolved_id:
             db_cached = mongo_repo.get_cached_ai_translation(resolved_id, target_code, TRANSLATION_CACHE_VERSION)
             if db_cached and db_cached.get("translatedText") and (not force_ai or db_cached.get("explanation") or not self.has_api_key()):
                 hydrated = self._hydrate_db_cached(db_cached, target_meta)
-                self._put_memory_cache(cache_key, hydrated)
+                if cache_key:
+                    self._put_memory_cache(cache_key, hydrated)
                 return hydrated
 
         anchor_text, src_dt, origin_label = self._pick_source_context(
@@ -979,15 +1070,23 @@ class PassageTranslator:
             src_dt=src_dt,
         )
 
-        translated_text, explanation_text, engine_name = self._generate_single_pair(
-            resolved_sanskrit=resolved_sanskrit,
-            rich_context=rich_context,
-            resolved_ref=resolved_ref,
-            anchor_text=anchor_text,
-            src_dt=src_dt,
-            target_code=target_code,
-            target_meta=target_meta,
-        )
+        acquired = self._provider_semaphore.acquire(timeout=25.0)
+        if not acquired:
+            raise TranslationServiceBusyError(
+                "Translation queue is temporarily full under peak load. Please retry in a few seconds."
+            )
+        try:
+            translated_text, explanation_text, engine_name = self._generate_single_pair(
+                resolved_sanskrit=resolved_sanskrit,
+                rich_context=rich_context,
+                resolved_ref=resolved_ref,
+                anchor_text=anchor_text,
+                src_dt=src_dt,
+                target_code=target_code,
+                target_meta=target_meta,
+            )
+        finally:
+            self._provider_semaphore.release()
 
         result = self._build_ai_result(
             resolved_id=resolved_id,
@@ -1057,10 +1156,10 @@ class PassageTranslator:
                     continue
 
             cache_key = (resolved_id, target_code, cache_variant) if resolved_id else None
-            if cache_key and cache_key in self._memory_cache:
-                cached = dict(self._memory_cache[cache_key])
-                cached["cached"] = True
-                results[idx] = cached
+            mem_hit = self._get_memory_cache(cache_key)
+            if mem_hit is not None:
+                mem_hit["cached"] = True
+                results[idx] = mem_hit
                 continue
 
             need_db_check.append({

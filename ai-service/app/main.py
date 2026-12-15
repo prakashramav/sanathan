@@ -1,4 +1,5 @@
-from fastapi import FastAPI, Request, HTTPException
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import logging
@@ -41,7 +42,10 @@ async def verify_internal_service_token(request: Request, call_next):
     if settings.require_service_token and not request.url.path.endswith("/health"):
         token = request.headers.get("X-Service-Token")
         if token != settings.ai_service_key:
-            raise HTTPException(status_code=403, detail="Forbidden: Invalid internal service token.")
+            return JSONResponse(
+                status_code=403,
+                content={"success": False, "detail": "Forbidden: Invalid internal service token."},
+            )
     return await call_next(request)
 
 

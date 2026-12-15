@@ -1,11 +1,22 @@
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
+const compression = require('compression');
 const cookieParser = require('cookie-parser');
 const morgan = require('morgan');
 const config = require('../config/env');
 const errorHandler = require('../middleware/errorHandler');
 const { errorResponse } = require('./response');
+
+function shouldCompressResponse(req, res) {
+  if (req.headers['x-no-compression']) return false;
+  if (req.path.startsWith('/api/v1/ai/tts')) return false;
+  const contentType = String(res.getHeader('Content-Type') || '').toLowerCase();
+  if (contentType.startsWith('audio/') || contentType.includes('text/event-stream')) {
+    return false;
+  }
+  return compression.filter(req, res);
+}
 
 function buildAllowedOrigins() {
   const devOrigins =
@@ -31,6 +42,7 @@ function createBaseExpressApp({ serviceName = 'SANATANA DHARMA API', mountRoutes
 
   app.set('trust proxy', 1);
   app.use(helmet());
+  app.use(compression({ threshold: 1024, filter: shouldCompressResponse }));
 
   app.use(
     cors({

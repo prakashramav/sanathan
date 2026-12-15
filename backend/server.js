@@ -1,6 +1,8 @@
 const app = require('./src/app');
 const config = require('./src/config/env');
 const { connectDB, disconnectDB } = require('./src/config/db');
+const { closeCacheConnections } = require('./src/services/cacheService');
+const { configureHttpServerTimeouts, attachProcessLifecycle } = require('./src/utils/serverLifecycle');
 
 let server;
 
@@ -17,27 +19,21 @@ const startServer = async () => {
       console.log(`   API Endpoint: http://localhost:${config.port}/api/v1`);
       console.log(`====================================================`);
     });
+    configureHttpServerTimeouts(server);
   } catch (error) {
     console.error('Fatal server startup error:', error);
     process.exit(1);
   }
 };
 
-const handleShutdown = async (signal) => {
-  console.log(`\nReceived ${signal}. Gracefully shutting down SANATANA DHARMA API...`);
-  if (server) {
-    server.close(async () => {
-      console.log('HTTP server closed.');
-      await disconnectDB();
-      process.exit(0);
-    });
-  } else {
-    process.exit(0);
-  }
-};
-
-process.on('SIGTERM', () => handleShutdown('SIGTERM'));
-process.on('SIGINT', () => handleShutdown('SIGINT'));
+attachProcessLifecycle({
+  serviceName: 'SANATANA DHARMA API',
+  getServer: () => server,
+  onShutdown: async () => {
+    await closeCacheConnections();
+    await disconnectDB();
+  },
+});
 
 if (require.main === module) {
   startServer();

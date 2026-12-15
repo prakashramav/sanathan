@@ -15,6 +15,9 @@ const ingestionRoutes = require('./ingestionRoutes');
 const aiRoutes = require('./aiRoutes');
 const { authenticate } = require('../middleware/authMiddleware');
 const { adminLimiter } = require('../middleware/rateLimiter');
+const { getDbHealth } = require('../config/db');
+const { getCacheHealth } = require('../services/cacheService');
+const { getMemoryTelemetry } = require('../utils/serverLifecycle');
 
 router.use('/auth', authRoutes);
 router.use('/categories', authenticate, categoryRoutes);
@@ -37,6 +40,21 @@ router.get('/health', (req, res) => {
     pid: process.pid,
     workerRole: process.env.SERVER_ROLE || 'public-api',
     platform: 'SANATANA DHARMA API v1',
+    memory: getMemoryTelemetry(),
+  });
+});
+
+router.get('/health/ready', async (req, res) => {
+  const [db, cache] = await Promise.all([getDbHealth(), getCacheHealth()]);
+  const ready = Boolean(db.connected && db.pingOk);
+  res.status(ready ? 200 : 503).json({
+    status: ready ? 'ready' : 'not_ready',
+    timestamp: new Date().toISOString(),
+    pid: process.pid,
+    workerRole: process.env.SERVER_ROLE || 'public-api',
+    db,
+    cache,
+    memory: getMemoryTelemetry(),
   });
 });
 

@@ -5,6 +5,9 @@ const adminRoutes = require('./routes/adminRoutes');
 const ingestionRoutes = require('./routes/ingestionRoutes');
 const { adminLimiter } = require('./middleware/rateLimiter');
 const createBaseExpressApp = require('./utils/createBaseExpressApp');
+const { getDbHealth } = require('./config/db');
+const { getCacheHealth } = require('./services/cacheService');
+const { getMemoryTelemetry } = require('./utils/serverLifecycle');
 
 const adminRouter = express.Router();
 
@@ -21,6 +24,20 @@ adminRouter.get('/health', (req, res) => {
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
     platform: 'SANATANA DHARMA ADMIN API v1',
+    memory: getMemoryTelemetry(),
+  });
+});
+
+adminRouter.get('/health/ready', async (req, res) => {
+  const [db, cache] = await Promise.all([getDbHealth(), getCacheHealth()]);
+  const ready = Boolean(db.connected && db.pingOk);
+  res.status(ready ? 200 : 503).json({
+    status: ready ? 'ready' : 'not_ready',
+    role: 'admin-server',
+    pid: process.pid,
+    db,
+    cache,
+    memory: getMemoryTelemetry(),
   });
 });
 

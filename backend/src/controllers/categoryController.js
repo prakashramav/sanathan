@@ -1,9 +1,14 @@
 const { ScriptureCategory, Scripture } = require('../models');
 const { successResponse, errorResponse } = require('../utils/response');
+const { buildCatalogCacheKey, bumpCatalogVersion, cacheAside } = require('../services/cacheService');
 
 const listCategories = async (req, res, next) => {
   try {
-    const categories = await ScriptureCategory.find({ isActive: true }).sort({ displayOrder: 1, name: 1 });
+    const cacheKey = await buildCatalogCacheKey('categories:active');
+    const categories = await cacheAside(cacheKey, 300, async () =>
+      ScriptureCategory.find({ isActive: true }).sort({ displayOrder: 1, name: 1 }).lean()
+    );
+    res.setHeader('Cache-Control', 'public, max-age=120, stale-while-revalidate=600');
     return successResponse(res, { categories }, 'Scripture categories retrieved.');
   } catch (error) {
     next(error);
@@ -13,15 +18,22 @@ const listCategories = async (req, res, next) => {
 const getCategoryBySlug = async (req, res, next) => {
   try {
     const { slug } = req.params;
-    const category = await ScriptureCategory.findOne({ slug, isActive: true });
+    const cacheKey = await buildCatalogCacheKey(`category:${slug}`);
+    const cached = await cacheAside(cacheKey, 300, async () => {
+      const category = await ScriptureCategory.findOne({ slug, isActive: true }).lean();
+      if (!category) return null;
+      const scriptures = await Scripture.find({ categoryId: category._id, status: 'PUBLISHED' })
+        .sort({ displayOrder: 1, title: 1 })
+        .lean();
+      return { category, scriptures };
+    });
 
-    if (!category) {
+    if (!cached) {
       return errorResponse(res, 'Scripture category not found.', 404, 'CATEGORY_NOT_FOUND');
     }
 
-    const scriptures = await Scripture.find({ categoryId: category._id, status: 'PUBLISHED' }).sort({ displayOrder: 1, title: 1 });
-
-    return successResponse(res, { category, scriptures }, 'Category details retrieved.');
+    res.setHeader('Cache-Control', 'public, max-age=120, stale-while-revalidate=600');
+    return successResponse(res, cached, 'Category details retrieved.');
   } catch (error) {
     next(error);
   }
@@ -30,6 +42,7 @@ const getCategoryBySlug = async (req, res, next) => {
 const createCategory = async (req, res, next) => {
   try {
     const category = await ScriptureCategory.create(req.body);
+    await bumpCatalogVersion();
     return successResponse(res, { category }, 'Category created successfully.', 201);
   } catch (error) {
     next(error);
